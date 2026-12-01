@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-secondary-fixed": "#00210b", "surface": "#FFFEFC", "on-primary-container": "#fffbff", "surfaceElevated": "#EEE9E0", "inverse-primary": "#ffb68c", "inverse-surface": "#33302e", "surface-bright": "#fff8f4", "on-background": "#1d1b19", "on-tertiary": "#ffffff", "on-tertiary-fixed-variant": "#004f54", "surface-dim": "#dfd9d5", "secondary-fixed": "#c6ecc8", "tertiary-fixed-dim": "#73d5de", "surface-tint": "#8f4d20", "outline": "#867369", "on-primary-fixed-variant": "#723609", "on-error-container": "#93000a", "on-secondary-fixed-variant": "#2d4e33", "surface-container-lowest": "#ffffff", "success": "#7A9E7E", "dividerMuted": "#C9B89D", "outline-variant": "#d9c2b6", "accent": "#C97B4A", "error": "#ba1a1a", "on-primary-fixed": "#321200", "on-surface-variant": "#53433b", "surface-container-highest": "#e8e1dd", "inverse-on-surface": "#f6efec", "tertiary-container": "#008189", "canvas": "#FAF8F4", "surface-variant": "#e8e1dd", "primary-fixed": "#ffdbc9", "secondary": "#44664a", "surface-container-high": "#ede7e3", "tertiary-fixed": "#90f2fa", "on-primary": "#ffffff", "primary": "#8c4a1e", "surface-container-low": "#f9f2ee", "secondary-fixed-dim": "#aad0ad", "secondary-container": "#c3e9c5", "primary-container": "#aa6233", "surface-container": "#f3ede9", "on-secondary": "#ffffff", "tertiary": "#00666d", "on-tertiary-container": "#f5feff", "textSecondary": "#3A2E27", "error-container": "#ffdad6", "textPrimary": "#171513", "on-error": "#ffffff", "on-tertiary-fixed": "#002022", "on-surface": "#1d1b19", "on-secondary-container": "#486a4e", "primary-fixed-dim": "#ffb68c", "background": "#fff8f4" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1rem", "space-xl": "1.5rem", "gutter": "1rem", "space-xs": "0.25rem", "margin": "1rem", "space-sm": "0.5rem", "space-md": "0.75rem" }, "fontFamily": { "label-lg": ["Hanken Grotesk"], "body-md": ["Hanken Grotesk"], "label-sm": ["Hanken Grotesk"], "label-md": ["Hanken Grotesk"], "body-sm": ["Hanken Grotesk"], "body-lg": ["Hanken Grotesk"], "headline-sm": ["Hanken Grotesk"], "headline-md": ["Hanken Grotesk"], "headline-lg-mobile": ["Hanken Grotesk"], "headline-lg": ["Hanken Grotesk"] }, "fontSize": { "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "500" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }] } } } }</script><style>@layer base { html, body { min-height: 100%; margin: 0; padding: 0; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; } } ::-webkit-scrollbar { display: none; }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-canvas text-textPrimary font-body-md text-body-md antialiased min-h-screen flex flex-col"><main class="flex-1 flex flex-col relative w-full bg-canvas pt-safe pb-safe px-margin"><div class="flex flex-col w-full max-w-[390px] mx-auto pb-6">
+<!-- Top Navigation & Branding -->
+<header class="flex items-center justify-between py-2 mb-3">
+<button aria-label="Go back" class="w-10 h-10 -ml-2 rounded-lg flex items-center justify-center text-textPrimary hover:bg-surfaceElevated transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[24px]">arrow_back</span>
+</button>
+<div class="flex flex-col items-center justify-center text-center">
+<div class="flex items-baseline tracking-tight font-headline-sm text-textPrimary leading-none">
+<span class="font-bold text-[19px]">Kairon</span>
+<span class="w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5"></span>
+</div>
+<span class="font-label-sm text-textSecondary uppercase tracking-[0.14em] text-[9px] mt-1 font-semibold">
+        Personal Planning System
+      </span>
+</div>
+<!-- Balance spacer for symmetric header centering -->
+<div aria-hidden="true" class="w-10 h-10 -mr-2"></div>
+</header>
+<!-- 5-Step Progress Bar -->
+<nav aria-label="Onboarding Progress" class="w-full flex items-center gap-1.5 mb-7">
+<div class="h-1 flex-[1.6] rounded-full bg-accent transition-all duration-300" title="Step 1: Current"></div>
+<div class="h-1 flex-1 rounded-full bg-dividerMuted/60" title="Step 2"></div>
+<div class="h-1 flex-1 rounded-full bg-dividerMuted/60" title="Step 3"></div>
+<div class="h-1 flex-1 rounded-full bg-dividerMuted/60" title="Step 4"></div>
+<div class="h-1 flex-1 rounded-full bg-dividerMuted/60" title="Step 5"></div>
+</nav>
+<!-- Headline & Editorial Intro Copy -->
+<section class="flex flex-col mb-6">
+<h1 class="font-headline-lg-mobile text-textPrimary font-bold tracking-tight text-[28px] leading-[34px] mb-2">
+      Let’s make Kairon yours.
+    </h1>
+<p class="font-body-md text-textSecondary text-[15px] leading-[22px]">
+      Tell us what matters most to you, and we’ll shape your planning experience around it.
+    </p>
+</section>
+<!-- Category Section Header -->
+<div class="flex flex-col mb-3.5">
+<h2 class="font-headline-sm text-textPrimary font-semibold text-[17px] leading-snug">
+      What do you want to manage with Kairon?
+    </h2>
+<span class="font-body-sm text-textSecondary text-[13px] mt-0.5">
+      Choose all that apply
+    </span>
+</div>
+<!-- Category Selection 2-Column Grid -->
+<fieldset class="grid grid-cols-2 gap-3 mb-8 border-none p-0 m-0">
+<legend class="sr-only">Select life domains to manage</legend>
+<!-- Card 1: University / Studies (Selected) -->
+<button aria-checked="true" class="group relative flex flex-col justify-between items-start text-left p-4 h-[126px] rounded-2xl transition-all duration-200 bg-surface-bright shadow-[0_0_0_1.5px_#C97B4A] active:scale-[0.98]" data-domain-card="" role="checkbox" type="button">
+<div class="w-full flex items-start justify-between">
+<span class="material-symbols-outlined text-[26px] text-accent select-none" style="font-variation-settings: 'wght' 300;">
+          school
+        </span>
+<span class="flex items-center justify-center w-5 h-5 rounded-full bg-accent text-surface">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'wght' 700;">check</span>
+</span>
+</div>
+<div class="mt-auto">
+<span class="font-headline-sm text-[14px] leading-tight font-semibold text-textPrimary block">
+          University / Studies
+        </span>
+<span class="font-label-sm text-[11px] text-accent font-medium mt-0.5 block">Active focus</span>
+</div>
+</button>
+<!-- Card 2: Learning (Selected) -->
+<button aria-checked="true" class="group relative flex flex-col justify-between items-start text-left p-4 h-[126px] rounded-2xl transition-all duration-200 bg-surface-bright shadow-[0_0_0_1.5px_#C97B4A] active:scale-[0.98]" data-domain-card="" role="checkbox" type="button">
+<div class="w-full flex items-start justify-between">
+<span class="material-symbols-outlined text-[26px] text-accent select-none" style="font-variation-settings: 'wght' 300;">
+          menu_book
+        </span>
+<span class="flex items-center justify-center w-5 h-5 rounded-full bg-accent text-surface">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'wght' 700;">check</span>
+</span>
+</div>
+<div class="mt-auto">
+<span class="font-headline-sm text-[14px] leading-tight font-semibold text-textPrimary block">
+          Learning
+        </span>
+<span class="font-label-sm text-[11px] text-accent font-medium mt-0.5 block">Active focus</span>
+</div>
+</button>
+<!-- Card 3: Work (Unselected) -->
+<button aria-checked="false" class="group relative flex flex-col justify-between items-start text-left p-4 h-[126px] rounded-2xl transition-all duration-200 bg-surface shadow-[0_0_0_1px_rgba(201,184,157,0.55)] active:scale-[0.98]" data-domain-card="" role="checkbox" type="button">
+<div class="w-full flex items-start justify-between">
+<span class="material-symbols-outlined text-[26px] text-textSecondary select-none transition-colors" style="font-variation-settings: 'wght' 300;">
+          work_outline
+        </span>
+<span class="check-icon hidden items-center justify-center w-5 h-5 rounded-full bg-accent text-surface">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'wght' 700;">check</span>
+</span>
+</div>
+<div class="mt-auto">
+<span class="font-body-md text-[14px] leading-tight font-medium text-textPrimary block">
+          Work
+        </span>
+<span class="subtext-label font-label-sm text-[11px] text-textSecondary/60 mt-0.5 block">Career &amp; roles</span>
+</div>
+</button>
+<!-- Card 4: Personal (Selected) -->
+<button aria-checked="true" class="group relative flex flex-col justify-between items-start text-left p-4 h-[126px] rounded-2xl transition-all duration-200 bg-surface-bright shadow-[0_0_0_1.5px_#C97B4A] active:scale-[0.98]" data-domain-card="" role="checkbox" type="button">
+<div class="w-full flex items-start justify-between">
+<span class="material-symbols-outlined text-[26px] text-accent select-none" style="font-variation-settings: 'wght' 300;">
+          person_outline
+        </span>
+<span class="flex items-center justify-center w-5 h-5 rounded-full bg-accent text-surface">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'wght' 700;">check</span>
+</span>
+</div>
+<div class="mt-auto">
+<span class="font-headline-sm text-[14px] leading-tight font-semibold text-textPrimary block">
+          Personal
+        </span>
+<span class="font-label-sm text-[11px] text-accent font-medium mt-0.5 block">Active focus</span>
+</div>
+</button>
+<!-- Card 5: Fitness (Unselected) -->
+<button aria-checked="false" class="group relative flex flex-col justify-between items-start text-left p-4 h-[126px] rounded-2xl transition-all duration-200 bg-surface shadow-[0_0_0_1px_rgba(201,184,157,0.55)] active:scale-[0.98]" data-domain-card="" role="checkbox" type="button">
+<div class="w-full flex items-start justify-between">
+<span class="material-symbols-outlined text-[26px] text-textSecondary select-none transition-colors" style="font-variation-settings: 'wght' 300;">
+          favorite_border
+        </span>
+<span class="check-icon hidden items-center justify-center w-5 h-5 rounded-full bg-accent text-surface">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'wght' 700;">check</span>
+</span>
+</div>
+<div class="mt-auto">
+<span class="font-body-md text-[14px] leading-tight font-medium text-textPrimary block">
+          Fitness
+        </span>
+<span class="subtext-label font-label-sm text-[11px] text-textSecondary/60 mt-0.5 block">Health &amp; vitality</span>
+</div>
+</button>
+<!-- Card 6: Projects (Unselected) -->
+<button aria-checked="false" class="group relative flex flex-col justify-between items-start text-left p-4 h-[126px] rounded-2xl transition-all duration-200 bg-surface shadow-[0_0_0_1px_rgba(201,184,157,0.55)] active:scale-[0.98]" data-domain-card="" role="checkbox" type="button">
+<div class="w-full flex items-start justify-between">
+<span class="material-symbols-outlined text-[26px] text-textSecondary select-none transition-colors" style="font-variation-settings: 'wght' 300;">
+          folder_open
+        </span>
+<span class="check-icon hidden items-center justify-center w-5 h-5 rounded-full bg-accent text-surface">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'wght' 700;">check</span>
+</span>
+</div>
+<div class="mt-auto">
+<span class="font-body-md text-[14px] leading-tight font-medium text-textPrimary block">
+          Projects
+        </span>
+<span class="subtext-label font-label-sm text-[11px] text-textSecondary/60 mt-0.5 block">Side quests</span>
+</div>
+</button>
+</fieldset>
+<!-- Bottom Primary Action & Reassurance -->
+<div class="flex flex-col gap-2.5 mt-auto pt-2">
+<button class="w-full h-[50px] rounded-[10px] bg-accent hover:opacity-95 active:scale-[0.99] text-surface font-label-lg font-semibold text-[16px] flex items-center justify-center transition-all shadow-[0_4px_16px_-2px_rgba(201,123,74,0.32)]" id="continue-btn" type="button">
+<span>Continue</span>
+<span class="material-symbols-outlined text-[20px] ml-1.5 transition-transform group-hover:translate-x-0.5">arrow_forward</span>
+</button>
+<p class="font-label-sm text-textSecondary text-[12px] text-center tracking-normal opacity-85">
+      You can change these anytime in settings.
+    </p>
+</div>
+</div>
+<script>
+  (function initCardToggles() {
+    const cards = document.querySelectorAll('[data-domain-card]');
+    cards.forEach(card => {
+      card.addEventListener('click', () => {
+        const isChecked = card.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        card.setAttribute('aria-checked', String(nextState));
+
+        const icon = card.querySelector('.material-symbols-outlined');
+        let checkPill = card.querySelector('.check-icon, .bg-accent.rounded-full');
+        const titleSpan = card.querySelector('div.mt-auto > span:first-child');
+        const subSpan = card.querySelector('div.mt-auto > span:last-child');
+
+        if (nextState) {
+          card.classList.remove('bg-surface', 'shadow-[0_0_0_1px_rgba(201,184,157,0.55)]');
+          card.classList.add('bg-surface-bright', 'shadow-[0_0_0_1.5px_#C97B4A]');
+          if (icon) {
+            icon.classList.remove('text-textSecondary');
+            icon.classList.add('text-accent');
+          }
+          if (checkPill) {
+            checkPill.classList.remove('hidden');
+            checkPill.classList.add('flex');
+          }
+          if (titleSpan) {
+            titleSpan.classList.remove('font-medium');
+            titleSpan.classList.add('font-semibold');
+          }
+          if (subSpan) {
+            subSpan.dataset.original = subSpan.textContent;
+            subSpan.textContent = 'Active focus';
+            subSpan.className = 'font-label-sm text-[11px] text-accent font-medium mt-0.5 block';
+          }
+        } else {
+          card.classList.remove('bg-surface-bright', 'shadow-[0_0_0_1.5px_#C97B4A]');
+          card.classList.add('bg-surface', 'shadow-[0_0_0_1px_rgba(201,184,157,0.55)]');
+          if (icon) {
+            icon.classList.remove('text-accent');
+            icon.classList.add('text-textSecondary');
+          }
+          if (checkPill) {
+            checkPill.classList.remove('flex');
+            checkPill.classList.add('hidden');
+          }
+          if (titleSpan) {
+            titleSpan.classList.remove('font-semibold');
+            titleSpan.classList.add('font-medium');
+          }
+          if (subSpan) {
+            const fallback = subSpan.dataset.original || 'Tap to select';
+            subSpan.textContent = fallback;
+            subSpan.className = 'subtext-label font-label-sm text-[11px] text-textSecondary/60 mt-0.5 block';
+          }
+        }
+      });
+    });
+  })();
+</script></main></body></html>

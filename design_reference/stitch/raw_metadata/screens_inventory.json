@@ -1,0 +1,395 @@
+{
+  "screens": [
+    {
+      "name": "projects/14267675965939396569/screens/16590470084492223305",
+      "title": "DESIGN (1).md",
+      "screenshot": {},
+      "htmlCode": {
+        "name": "projects/14267675965939396569/files/16590470084492225374",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/16590470084492225374:download",
+        "mimeType": "text/markdown"
+      },
+      "width": "780",
+      "height": "1768",
+      "screenType": "DOCUMENT"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/9fddebf9833346db88645ab535686f32",
+      "title": "Screen 01 — Splash Screen",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/9fddebf9833346db88645ab535686f32/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bee5ec42a1409688fc7ef374f43:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/9fddebf9833346db88645ab535686f32/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/9fddebf9833346db88645ab535686f32:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/ccf0a61b296e42bdada3eb01d57aa24c",
+      "title": "Screen 02 — Welcome / First Introduction",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/ccf0a61b296e42bdada3eb01d57aa24c/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bee8193e31e0479fac41c3d9b43:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/ccf0a61b296e42bdada3eb01d57aa24c/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/ccf0a61b296e42bdada3eb01d57aa24c:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/9f307a7bc59948ed8d1c75a1f3434ff6",
+      "title": "Screen 03 — Authentication",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/9f307a7bc59948ed8d1c75a1f3434ff6/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bee90ea016e023bf7af092deaf5:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/9f307a7bc59948ed8d1c75a1f3434ff6/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/9f307a7bc59948ed8d1c75a1f3434ff6:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/c097fdefe4ed40889cb5010b99454367",
+      "title": "Screen 04 — Onboarding / Personalization",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/c097fdefe4ed40889cb5010b99454367/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bf82c3348e80479fac41c3d9b43:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/c097fdefe4ed40889cb5010b99454367/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/c097fdefe4ed40889cb5010b99454367:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/5aeea88e66144ec2b2d70e50a58363dd",
+      "title": "Screen 05 — Timetable Setup / Import",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/5aeea88e66144ec2b2d70e50a58363dd/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bf835e80296044f4b7ae2187a43:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/5aeea88e66144ec2b2d70e50a58363dd/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/5aeea88e66144ec2b2d70e50a58363dd:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/1c56181457c7466e93039222530f64bb",
+      "title": "Screen 06 — Goals & Priorities Setup",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/1c56181457c7466e93039222530f64bb/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bf841e869480356c6372b28aa55:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/1c56181457c7466e93039222530f64bb/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/1c56181457c7466e93039222530f64bb:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/b5594a8cfb1d4359a66df94a787dcbcb",
+      "title": "Screen 07 — Roadmap / Learning Path Setup",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/b5594a8cfb1d4359a66df94a787dcbcb/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bf860da5a57045adcb3880d9497:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/b5594a8cfb1d4359a66df94a787dcbcb/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/b5594a8cfb1d4359a66df94a787dcbcb:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1822",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/467ba21c6c4b4ac9b207726127bd954b",
+      "title": "Screen 08 — Resources Setup",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/467ba21c6c4b4ac9b207726127bd954b/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065bf8725277fa023bf7af092deaf5:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/467ba21c6c4b4ac9b207726127bd954b/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/467ba21c6c4b4ac9b207726127bd954b:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1850",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/0dc0f9cb787c4ab99b761432520449e0",
+      "title": "Screen 09 — Review & Confirm Setup",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/0dc0f9cb787c4ab99b761432520449e0/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c00af4b76d3096890348927b164:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/0dc0f9cb787c4ab99b761432520449e0/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/0dc0f9cb787c4ab99b761432520449e0:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "2722",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/fe42a615f4834fb49ca4ae30905716a5",
+      "title": "Screen 10 — Initial Plan Generation",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/fe42a615f4834fb49ca4ae30905716a5/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c00c2be94f7096891e19c069c18:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/fe42a615f4834fb49ca4ae30905716a5/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/fe42a615f4834fb49ca4ae30905716a5:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "1768",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/ac6aac28bff24741b466cb0b90c3e444",
+      "title": "Screen 11 — Initial Plan Review",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/ac6aac28bff24741b466cb0b90c3e444/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c00d4cc8d62044f45e3e22208b7:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/ac6aac28bff24741b466cb0b90c3e444/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/ac6aac28bff24741b466cb0b90c3e444:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "2290",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/d99d7f60c4644f929cc3876dadebfbbd",
+      "title": "Screen 12 — Main Workspace / Today",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/d99d7f60c4644f929cc3876dadebfbbd/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c00ed4b449e04e74029f501d87e:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/d99d7f60c4644f929cc3876dadebfbbd/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/d99d7f60c4644f929cc3876dadebfbbd:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "2344",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/1e747ff419fc4963b79031b944399470",
+      "title": "Screen 13 — Full Plan / Schedule",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/1e747ff419fc4963b79031b944399470/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c00fdc1604f04e74029f501d87e:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/1e747ff419fc4963b79031b944399470/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/1e747ff419fc4963b79031b944399470:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "3706",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/7c4671d7b7c440c7b0f0b9aebf543d6f",
+      "title": "Screen 14 — Goals & Roadmaps",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/7c4671d7b7c440c7b0f0b9aebf543d6f/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c011c4285b3023beca50937c5eb:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/7c4671d7b7c440c7b0f0b9aebf543d6f/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/7c4671d7b7c440c7b0f0b9aebf543d6f:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "2966",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/259cb2f3c744496ca64f001f628f2e28",
+      "title": "Screen 15 — Goal Detail / Roadmap",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/259cb2f3c744496ca64f001f628f2e28/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c012b6ba29b096890348927b164:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/259cb2f3c744496ca64f001f628f2e28/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/259cb2f3c744496ca64f001f628f2e28:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "3930",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/78df5a4facb641dea6bd924e4178a44c",
+      "title": "Screen 16 — Roadmap Step Detail / Work Breakdown",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/78df5a4facb641dea6bd924e4178a44c/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c013a0526e0096891e19c069c18:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/78df5a4facb641dea6bd924e4178a44c/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/78df5a4facb641dea6bd924e4178a44c:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "3280",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/2527f9bbb2da41e6a5229a41ef8edc63",
+      "title": "Screen 17 — Task Detail / Focus Session",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/2527f9bbb2da41e6a5229a41ef8edc63/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c0148eb1c7d023be09f1b27d1de:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/2527f9bbb2da41e6a5229a41ef8edc63/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/2527f9bbb2da41e6a5229a41ef8edc63:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "3338",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/0e5585e18cc44bb6a22509d07a1aeb14",
+      "title": "Screen 18 — Focus Mode / Active Work Session",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/0e5585e18cc44bb6a22509d07a1aeb14/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c0161649fa4023bd5de251aa000:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/0e5585e18cc44bb6a22509d07a1aeb14/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/0e5585e18cc44bb6a22509d07a1aeb14:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "2334",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/b3e1ec97241740d09bd66205a2af188e",
+      "title": "Screen 19 — Session Summary & Adaptive Plan Update",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/b3e1ec97241740d09bd66205a2af188e/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c018a6ecb11044f45e3e22208b7:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/b3e1ec97241740d09bd66205a2af188e/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/b3e1ec97241740d09bd66205a2af188e:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "3142",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/34d83dd3be6f41238768a6305cf4c21d",
+      "title": "Screen 20 — Updated Daily Plan / Adaptive Schedule Review",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/34d83dd3be6f41238768a6305cf4c21d/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c01bc5a0341044f45e3e22208b7:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/34d83dd3be6f41238768a6305cf4c21d/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/34d83dd3be6f41238768a6305cf4c21d:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "4082",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    },
+    {
+      "name": "projects/14267675965939396569/screens/fd4d14b402de414798931791ee2f00ed",
+      "title": "Screen 21 — Full Plan / Upcoming Schedule",
+      "screenshot": {
+        "name": "projects/14267675965939396569/screens/fd4d14b402de414798931791ee2f00ed/fileEntries/screenshot",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/screenshot_00065c01d6641d8d023beca50937c5eb:download",
+        "mimeType": "image/png"
+      },
+      "htmlCode": {
+        "name": "projects/14267675965939396569/screens/fd4d14b402de414798931791ee2f00ed/fileEntries/html",
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/14267675965939396569/files/fd4d14b402de414798931791ee2f00ed:download",
+        "mimeType": "text/html"
+      },
+      "width": "780",
+      "height": "4084",
+      "deviceType": "MOBILE",
+      "screenType": "DESIGN"
+    }
+  ]
+}

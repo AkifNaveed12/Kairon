@@ -1,0 +1,356 @@
+{
+  "name": "projects/14267675965939396569",
+  "title": "Kairon",
+  "visibility": "PRIVATE",
+  "createTime": "2026-09-20T18:32:50.794091Z",
+  "updateTime": "2026-12-01T03:49:42.920650Z",
+  "projectType": "TEXT_TO_UI_PRO",
+  "thumbnailScreenshot": {
+    "name": "projects/14267675965939396569/screens/9fddebf9833346db88645ab535686f32/fileEntries/screenshot",
+    "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrC92fB70B50ofS_Ve-ZXWyGaJJVhSHZIlooPBU-MlMaUedqn3pn0CpXlrzt147vs6KSXGUrNgVAPtbFzfKKXr_rX6acXEYT_41MZXWGNYygOuVsiTpT_Tz0eLFV5lMHmS251Aca8GXjIAaJF2cUC0NGDrENOGh6Ixeb2r36TSaPopzYlIT0-OSQC1ntkSKwCSCQTDgwkvZJjbW7QuPUzRBr5IQdsPwsxwpf-P32YXcGoMxX49q7r0wbYE14"
+  },
+  "origin": "STITCH",
+  "deviceType": "MOBILE",
+  "designTheme": {
+    "colorMode": "LIGHT",
+    "font": "HANKEN_GROTESK",
+    "roundness": "ROUND_EIGHT",
+    "customColor": "#c97b4a",
+    "headlineFont": "HANKEN_GROTESK",
+    "bodyFont": "HANKEN_GROTESK",
+    "labelFont": "HANKEN_GROTESK",
+    "namedColors": {
+      "surface_tint": "#8f4d20",
+      "on_primary_container": "#fffbff",
+      "surface": "#FFFEFC",
+      "inverse_on_surface": "#f6efec",
+      "inverse_surface": "#33302e",
+      "error": "#ba1a1a",
+      "textSecondary": "#3A2E27",
+      "on_surface": "#1d1b19",
+      "on_secondary_fixed_variant": "#2d4e33",
+      "accent": "#C97B4A",
+      "surface_container": "#f3ede9",
+      "error_container": "#ffdad6",
+      "primary_fixed_dim": "#ffb68c",
+      "primary_fixed": "#ffdbc9",
+      "surface_bright": "#fff8f4",
+      "dividerMuted": "#C9B89D",
+      "on_secondary_container": "#486a4e",
+      "tertiary_fixed_dim": "#73d5de",
+      "surface_dim": "#dfd9d5",
+      "surface_container_high": "#ede7e3",
+      "secondary_fixed": "#c6ecc8",
+      "on_tertiary_fixed_variant": "#004f54",
+      "tertiary_container": "#008189",
+      "secondary_fixed_dim": "#aad0ad",
+      "on_primary_fixed_variant": "#723609",
+      "on_primary": "#ffffff",
+      "secondary": "#44664a",
+      "outline": "#867369",
+      "surface_variant": "#e8e1dd",
+      "secondary_container": "#c3e9c5",
+      "on_error_container": "#93000a",
+      "success": "#7A9E7E",
+      "inverse_primary": "#ffb68c",
+      "on_background": "#1d1b19",
+      "tertiary": "#00666d",
+      "tertiary_fixed": "#90f2fa",
+      "surface_container_lowest": "#ffffff",
+      "outline_variant": "#d9c2b6",
+      "primary_container": "#aa6233",
+      "on_secondary": "#ffffff",
+      "surfaceElevated": "#EEE9E0",
+      "canvas": "#FAF8F4",
+      "on_tertiary_container": "#f5feff",
+      "surface_container_highest": "#e8e1dd",
+      "on_tertiary_fixed": "#002022",
+      "on_primary_fixed": "#321200",
+      "surface_container_low": "#f9f2ee",
+      "on_tertiary": "#ffffff",
+      "on_error": "#ffffff",
+      "on_secondary_fixed": "#00210b",
+      "primary": "#8c4a1e",
+      "textPrimary": "#171513",
+      "on_surface_variant": "#53433b",
+      "background": "#fff8f4"
+    },
+    "designMd": "---\nname: Calm Adaptive Planning\ncolors:\n  surface: '#FFFEFC'\n  surface-dim: '#dfd9d5'\n  surface-bright: '#fff8f4'\n  surface-container-lowest: '#ffffff'\n  surface-container-low: '#f9f2ee'\n  surface-container: '#f3ede9'\n  surface-container-high: '#ede7e3'\n  surface-container-highest: '#e8e1dd'\n  on-surface: '#1d1b19'\n  on-surface-variant: '#53433b'\n  inverse-surface: '#33302e'\n  inverse-on-surface: '#f6efec'\n  outline: '#867369'\n  outline-variant: '#d9c2b6'\n  surface-tint: '#8f4d20'\n  primary: '#8c4a1e'\n  on-primary: '#ffffff'\n  primary-container: '#aa6233'\n  on-primary-container: '#fffbff'\n  inverse-primary: '#ffb68c'\n  secondary: '#44664a'\n  on-secondary: '#ffffff'\n  secondary-container: '#c3e9c5'\n  on-secondary-container: '#486a4e'\n  tertiary: '#00666d'\n  on-tertiary: '#ffffff'\n  tertiary-container: '#008189'\n  on-tertiary-container: '#f5feff'\n  error: '#ba1a1a'\n  on-error: '#ffffff'\n  error-container: '#ffdad6'\n  on-error-container: '#93000a'\n  primary-fixed: '#ffdbc9'\n  primary-fixed-dim: '#ffb68c'\n  on-primary-fixed: '#321200'\n  on-primary-fixed-variant: '#723609'\n  secondary-fixed: '#c6ecc8'\n  secondary-fixed-dim: '#aad0ad'\n  on-secondary-fixed: '#00210b'\n  on-secondary-fixed-variant: '#2d4e33'\n  tertiary-fixed: '#90f2fa'\n  tertiary-fixed-dim: '#73d5de'\n  on-tertiary-fixed: '#002022'\n  on-tertiary-fixed-variant: '#004f54'\n  background: '#fff8f4'\n  on-background: '#1d1b19'\n  surface-variant: '#e8e1dd'\n  canvas: '#FAF8F4'\n  surfaceElevated: '#EEE9E0'\n  dividerMuted: '#C9B89D'\n  textPrimary: '#171513'\n  textSecondary: '#3A2E27'\n  accent: '#C97B4A'\n  success: '#7A9E7E'\ntypography:\n  headline-lg:\n    fontFamily: Hanken Grotesk\n    fontSize: 32px\n    fontWeight: '600'\n    lineHeight: 40px\n    letterSpacing: -0.02em\n  headline-lg-mobile:\n    fontFamily: Hanken Grotesk\n    fontSize: 26px\n    fontWeight: '600'\n    lineHeight: 34px\n    letterSpacing: -0.02em\n  headline-md:\n    fontFamily: Hanken Grotesk\n    fontSize: 22px\n    fontWeight: '600'\n    lineHeight: 28px\n    letterSpacing: -0.01em\n  headline-sm:\n    fontFamily: Hanken Grotesk\n    fontSize: 18px\n    fontWeight: '600'\n    lineHeight: 24px\n  body-lg:\n    fontFamily: Hanken Grotesk\n    fontSize: 16px\n    fontWeight: '400'\n    lineHeight: 24px\n  body-md:\n    fontFamily: Hanken Grotesk\n    fontSize: 14px\n    fontWeight: '400'\n    lineHeight: 20px\n  body-sm:\n    fontFamily: Hanken Grotesk\n    fontSize: 12px\n    fontWeight: '400'\n    lineHeight: 16px\n  label-lg:\n    fontFamily: Hanken Grotesk\n    fontSize: 14px\n    fontWeight: '500'\n    lineHeight: 20px\n  label-md:\n    fontFamily: Hanken Grotesk\n    fontSize: 12px\n    fontWeight: '500'\n    lineHeight: 16px\n    letterSpacing: 0.02em\n  label-sm:\n    fontFamily: Hanken Grotesk\n    fontSize: 11px\n    fontWeight: '500'\n    lineHeight: 14px\n    letterSpacing: 0.04em\nrounded:\n  sm: 0.25rem\n  DEFAULT: 0.5rem\n  md: 0.75rem\n  lg: 1rem\n  xl: 1.5rem\n  full: 9999px\nspacing:\n  gutter: 1rem\n  margin: 1rem\n  space-xs: 0.25rem\n  space-sm: 0.5rem\n  space-md: 0.75rem\n  space-lg: 1rem\n  space-xl: 1.5rem\n---\n\n# DESIGN.md — Adaptive Personal Planning System\n\n**Status:** UI/UX Design System Baseline  \n**Product:** Adaptive Personal Planning System  \n**Client:** Flutter mobile application  \n**Design source:** Approved product palette + provided visual reference + product architecture  \n**Design workflow:** DESIGN.md → Stitch → approved screens → Flutter implementation → visual verification  \n**Primary design principle:** Simple, calm, adaptive, useful.\n\n---\n\n# Approved Color System\n| Token | Hex | Role |\n|---|---|---|\n| `canvas` | `#FAF8F4` | Main application background |\n| `surface` | `#FFFEFC` | Cards, sheets, list items |\n| `surfaceElevated` | `#EEE9E0` | Elevated containers, modal surfaces, secondary surfaces |\n| `dividerMuted` | `#C9B89D` | Borders, separators, inactive structural elements |\n| `textPrimary` | `#171513` | Headings, primary text, important values |\n| `textSecondary` | `#3A2E27` | Supporting text, metadata, timestamps |\n| `accent` | `#C97B4A` | CTA, active states, selected controls, progress, streak emphasis |\n| `success` | `#7A9E7E` | Completed state, successful actions, positive progress |\n\n---\n\n# Typography\nPrimary font: Schibsted Grotesk\nNo secondary UI font.\nClean, editorial, warm, minimal, functional.\n",
+    "colorVariant": "FIDELITY",
+    "overridePrimaryColor": "#c97b4a",
+    "overrideSecondaryColor": "#7a9e7e",
+    "overrideNeutralColor": "#171513",
+    "spacingScale": 2,
+    "typography": {
+      "headline-lg": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "32px",
+        "fontWeight": "600",
+        "lineHeight": "40px",
+        "letterSpacing": "-0.02em"
+      },
+      "label-lg": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "14px",
+        "fontWeight": "500",
+        "lineHeight": "20px"
+      },
+      "headline-sm": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "18px",
+        "fontWeight": "600",
+        "lineHeight": "24px"
+      },
+      "body-sm": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "lineHeight": "16px"
+      },
+      "label-sm": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "11px",
+        "fontWeight": "500",
+        "lineHeight": "14px",
+        "letterSpacing": "0.04em"
+      },
+      "headline-md": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "22px",
+        "fontWeight": "600",
+        "lineHeight": "28px",
+        "letterSpacing": "-0.01em"
+      },
+      "body-lg": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "lineHeight": "24px"
+      },
+      "body-md": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "lineHeight": "20px"
+      },
+      "headline-lg-mobile": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "26px",
+        "fontWeight": "600",
+        "lineHeight": "34px",
+        "letterSpacing": "-0.02em"
+      },
+      "label-md": {
+        "fontFamily": "Hanken Grotesk",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "lineHeight": "16px",
+        "letterSpacing": "0.02em"
+      }
+    },
+    "spacing": {
+      "space-xs": "0.25rem",
+      "space-md": "0.75rem",
+      "space-sm": "0.5rem",
+      "space-xl": "1.5rem",
+      "gutter": "1rem",
+      "margin": "1rem",
+      "space-lg": "1rem"
+    },
+    "headlineFontFamily": "Hanken Grotesk",
+    "bodyFontFamily": "Hanken Grotesk",
+    "labelFontFamily": "Hanken Grotesk"
+  },
+  "screenInstances": [
+    {
+      "id": "0dc0f9cb787c4ab99b761432520449e0",
+      "sourceScreen": "projects/14267675965939396569/screens/0dc0f9cb787c4ab99b761432520449e0",
+      "x": 454,
+      "y": 4265,
+      "width": 390,
+      "height": 1361
+    },
+    {
+      "id": "0e5585e18cc44bb6a22509d07a1aeb14",
+      "sourceScreen": "projects/14267675965939396569/screens/0e5585e18cc44bb6a22509d07a1aeb14",
+      "x": 4540,
+      "y": 4265,
+      "width": 390,
+      "height": 1167
+    },
+    {
+      "id": "1c56181457c7466e93039222530f64bb",
+      "sourceScreen": "projects/14267675965939396569/screens/1c56181457c7466e93039222530f64bb",
+      "x": 908,
+      "y": 2024,
+      "width": 390,
+      "height": 884
+    },
+    {
+      "id": "1e747ff419fc4963b79031b944399470",
+      "sourceScreen": "projects/14267675965939396569/screens/1e747ff419fc4963b79031b944399470",
+      "x": 2270,
+      "y": 4265,
+      "width": 390,
+      "height": 1853
+    },
+    {
+      "id": "2527f9bbb2da41e6a5229a41ef8edc63",
+      "sourceScreen": "projects/14267675965939396569/screens/2527f9bbb2da41e6a5229a41ef8edc63",
+      "x": 4086,
+      "y": 4265,
+      "width": 390,
+      "height": 1669
+    },
+    {
+      "id": "259cb2f3c744496ca64f001f628f2e28",
+      "sourceScreen": "projects/14267675965939396569/screens/259cb2f3c744496ca64f001f628f2e28",
+      "x": 3178,
+      "y": 4265,
+      "width": 390,
+      "height": 1965
+    },
+    {
+      "id": "34d83dd3be6f41238768a6305cf4c21d",
+      "sourceScreen": "projects/14267675965939396569/screens/34d83dd3be6f41238768a6305cf4c21d",
+      "x": 5448,
+      "y": 4265,
+      "width": 390,
+      "height": 2041
+    },
+    {
+      "id": "467ba21c6c4b4ac9b207726127bd954b",
+      "sourceScreen": "projects/14267675965939396569/screens/467ba21c6c4b4ac9b207726127bd954b",
+      "y": 4265,
+      "width": 390,
+      "height": 925
+    },
+    {
+      "id": "5aeea88e66144ec2b2d70e50a58363dd",
+      "sourceScreen": "projects/14267675965939396569/screens/5aeea88e66144ec2b2d70e50a58363dd",
+      "x": 454,
+      "y": 2024,
+      "width": 390,
+      "height": 884
+    },
+    {
+      "id": "6f1b6357-5029-43ae-a72f-f1cfdc52b16c",
+      "sourceScreen": "projects/14267675965939396569/screens/16590470084492223305",
+      "width": 780,
+      "height": 1768,
+      "type": "SCREEN_INSTANCE"
+    },
+    {
+      "id": "78df5a4facb641dea6bd924e4178a44c",
+      "sourceScreen": "projects/14267675965939396569/screens/78df5a4facb641dea6bd924e4178a44c",
+      "x": 3632,
+      "y": 4265,
+      "width": 390,
+      "height": 1640
+    },
+    {
+      "id": "7c4671d7b7c440c7b0f0b9aebf543d6f",
+      "sourceScreen": "projects/14267675965939396569/screens/7c4671d7b7c440c7b0f0b9aebf543d6f",
+      "x": 2724,
+      "y": 4265,
+      "width": 390,
+      "height": 1483
+    },
+    {
+      "id": "9f307a7bc59948ed8d1c75a1f3434ff6",
+      "sourceScreen": "projects/14267675965939396569/screens/9f307a7bc59948ed8d1c75a1f3434ff6",
+      "x": 2776,
+      "width": 390,
+      "height": 884
+    },
+    {
+      "id": "9fddebf9833346db88645ab535686f32",
+      "sourceScreen": "projects/14267675965939396569/screens/9fddebf9833346db88645ab535686f32",
+      "x": 1868,
+      "width": 390,
+      "height": 884
+    },
+    {
+      "id": "ac6aac28bff24741b466cb0b90c3e444",
+      "sourceScreen": "projects/14267675965939396569/screens/ac6aac28bff24741b466cb0b90c3e444",
+      "x": 1362,
+      "y": 4265,
+      "width": 390,
+      "height": 1145
+    },
+    {
+      "id": "assets_ea548146c11c43d9a05e691f06a01414",
+      "x": 844,
+      "width": 960,
+      "height": 540,
+      "sourceAsset": "assets/ea548146c11c43d9a05e691f06a01414",
+      "type": "DESIGN_SYSTEM_INSTANCE"
+    },
+    {
+      "id": "b3e1ec97241740d09bd66205a2af188e",
+      "sourceScreen": "projects/14267675965939396569/screens/b3e1ec97241740d09bd66205a2af188e",
+      "x": 4994,
+      "y": 4265,
+      "width": 390,
+      "height": 1550
+    },
+    {
+      "id": "b5594a8cfb1d4359a66df94a787dcbcb",
+      "sourceScreen": "projects/14267675965939396569/screens/b5594a8cfb1d4359a66df94a787dcbcb",
+      "y": 3098,
+      "width": 390,
+      "height": 910
+    },
+    {
+      "id": "c097fdefe4ed40889cb5010b99454367",
+      "sourceScreen": "projects/14267675965939396569/screens/c097fdefe4ed40889cb5010b99454367",
+      "y": 2024,
+      "width": 390,
+      "height": 884
+    },
+    {
+      "id": "ccf0a61b296e42bdada3eb01d57aa24c",
+      "sourceScreen": "projects/14267675965939396569/screens/ccf0a61b296e42bdada3eb01d57aa24c",
+      "x": 2322,
+      "width": 390,
+      "height": 884
+    },
+    {
+      "id": "d99d7f60c4644f929cc3876dadebfbbd",
+      "sourceScreen": "projects/14267675965939396569/screens/d99d7f60c4644f929cc3876dadebfbbd",
+      "x": 1816,
+      "y": 4265,
+      "width": 390,
+      "height": 1173
+    },
+    {
+      "id": "fd4d14b402de414798931791ee2f00ed",
+      "sourceScreen": "projects/14267675965939396569/screens/fd4d14b402de414798931791ee2f00ed",
+      "x": 5902,
+      "y": 4265,
+      "width": 390,
+      "height": 2042
+    },
+    {
+      "id": "fe42a615f4834fb49ca4ae30905716a5",
+      "sourceScreen": "projects/14267675965939396569/screens/fe42a615f4834fb49ca4ae30905716a5",
+      "x": 908,
+      "y": 4265,
+      "width": 390,
+      "height": 884
+    }
+  ],
+  "metadata": {
+    "userRole": "OWNER"
+  },
+  "sharingSettings": {
+    "permissions": [
+      {
+        "id": "114766947880",
+        "role": "OWNER",
+        "email": "hamzatalwarali712@gmail.com"
+      }
+    ],
+    "accessType": "RESTRICTED"
+  }
+}

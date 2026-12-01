@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;family=Schibsted+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#FAF8F4;color:#171513;-webkit-font-smoothing:antialiased;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}body{min-height:max(884px,100dvh);}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "outline": "#867369", "on-tertiary": "#ffffff", "tertiary-fixed-dim": "#73d5de", "on-secondary-fixed": "#00210b", "error-container": "#ffdad6", "primary-fixed": "#ffdbc9", "inverse-primary": "#ffb68c", "on-tertiary-container": "#f5feff", "tertiary-container": "#008189", "on-secondary-container": "#486a4e", "surface": "#FFFEFC", "on-error-container": "#93000a", "on-primary-container": "#fffbff", "error": "#ba1a1a", "surface-container-highest": "#e8e1dd", "on-primary-fixed": "#321200", "on-secondary": "#ffffff", "dividerMuted": "#C9B89D", "secondary-fixed": "#c6ecc8", "surface-bright": "#fff8f4", "textPrimary": "#171513", "secondary-fixed-dim": "#aad0ad", "tertiary-fixed": "#90f2fa", "accent": "#C97B4A", "on-background": "#1d1b19", "primary": "#8c4a1e", "surface-container-low": "#f9f2ee", "secondary-container": "#c3e9c5", "surface-tint": "#8f4d20", "textSecondary": "#3A2E27", "on-tertiary-fixed-variant": "#004f54", "outline-variant": "#d9c2b6", "canvas": "#FAF8F4", "on-surface": "#1d1b19", "inverse-surface": "#33302e", "primary-fixed-dim": "#ffb68c", "on-primary": "#ffffff", "background": "#fff8f4", "on-secondary-fixed-variant": "#2d4e33", "surface-variant": "#e8e1dd", "inverse-on-surface": "#f6efec", "success": "#7A9E7E", "on-surface-variant": "#53433b", "primary-container": "#aa6233", "surface-container-lowest": "#ffffff", "surface-container-high": "#ede7e3", "tertiary": "#00666d", "secondary": "#44664a", "on-primary-fixed-variant": "#723609", "surfaceElevated": "#EEE9E0", "on-tertiary-fixed": "#002022", "surface-dim": "#dfd9d5", "surface-container": "#f3ede9", "on-error": "#ffffff" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-sm": "0.5rem", "margin": "1rem", "space-xl": "1.5rem", "gutter": "1rem", "space-xs": "0.25rem", "space-md": "0.75rem", "space-lg": "1rem" }, fontFamily: { "body-sm": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "headline-sm": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "label-lg": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "headline-lg": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "label-md": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "body-lg": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "headline-lg-mobile": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "body-md": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "headline-md": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"], "label-sm": ["Schibsted Grotesk", "Hanken Grotesk", "sans-serif"] }, fontSize: { "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }], "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-lg-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "500" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-canvas font-body-md text-body-md text-textPrimary flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 bg-canvas/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(58,46,39,0.04)]"><div class="h-16 px-gutter flex items-center justify-between"><div class="flex items-center gap-space-sm"><span class="font-headline-sm text-headline-sm text-textPrimary tracking-tight">Kairon</span><span class="w-1.5 h-1.5 rounded-full bg-accent mb-0.5"></span><span class="font-body-sm text-body-sm text-textSecondary ml-space-xs">|</span><span class="font-label-md text-label-md text-textSecondary">Screen 14 — Goals &amp; Roadmaps</span></div><div class="flex items-center gap-space-xs"><button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center text-textSecondary hover:text-textPrimary rounded-full transition-colors"><span class="material-symbols-outlined text-[22px]">notifications</span></button><a aria-label="Profile" class="w-11 h-11 flex items-center justify-center" data-path="settings" href="#"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-canvas px-gutter"><div class="flex flex-col w-full">
+<!-- Top Context Navigation (In-Screen Continuity Breadcrumb) -->
+<div class="flex items-center justify-between pb-space-md pt-space-xs">
+<a class="inline-flex items-center gap-space-xs text-textSecondary hover:text-textPrimary transition-colors py-space-xs -ml-space-xs px-space-xs rounded-lg" href="#">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+<span class="font-label-md text-label-md">Python &amp; ML</span>
+</a>
+<div class="relative">
+<button aria-label="Step options" class="w-9 h-9 rounded-full flex items-center justify-center text-textSecondary hover:bg-surfaceElevated transition-colors" id="stepMenuBtn">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+<div class="hidden absolute right-0 top-10 w-44 bg-surface rounded-xl shadow-md p-space-xs z-30 flex-col gap-0.5" id="stepMenuDropdown">
+<button class="w-full text-left px-space-sm py-space-xs rounded font-label-md text-label-md text-textPrimary hover:bg-surfaceElevated">Edit step</button>
+<button class="w-full text-left px-space-sm py-space-xs rounded font-label-md text-label-md text-textPrimary hover:bg-surfaceElevated">Reschedule all</button>
+<button class="w-full text-left px-space-sm py-space-xs rounded font-label-md text-label-md text-textPrimary hover:bg-surfaceElevated">Skip step</button>
+<button class="w-full text-left px-space-sm py-space-xs rounded font-label-md text-label-md text-error hover:bg-error-container/30">Delete step</button>
+</div>
+</div>
+</div>
+<!-- Step Identity & Header -->
+<section class="flex flex-col gap-space-xs mb-space-lg">
+<div class="flex items-center justify-between gap-space-sm">
+<span class="font-label-sm text-label-sm text-textSecondary tracking-wider uppercase">Step 02 of 20 · In Progress</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+        In progress
+      </span>
+</div>
+<h1 class="font-headline-md text-headline-md text-textPrimary">
+      Binary Search Trees Implementation
+    </h1>
+<p class="font-body-md text-body-md text-textSecondary leading-relaxed">
+      Implement recursive binary search, tree traversals (in-order, pre-order, post-order), and node balance factor calculations.
+    </p>
+<div class="flex items-center gap-space-xs mt-0.5 text-textSecondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px] text-accent">schedule</span>
+<span>Estimated: 4h 30m · Logged: 1h 45m</span>
+</div>
+</section>
+<!-- Step Progress Card -->
+<section class="bg-surface rounded-xl p-space-lg shadow-sm mb-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-textPrimary font-semibold">Progress</span>
+<span class="font-label-md text-label-md text-textSecondary">3 of 6 tasks (50%)</span>
+</div>
+<div class="w-full h-1.5 bg-surfaceElevated rounded-full overflow-hidden">
+<div class="h-full bg-accent rounded-full" style="width: 50%;"></div>
+</div>
+</section>
+<!-- Adaptive Planning Context Banner -->
+<section class="bg-surfaceElevated rounded-xl p-space-md mb-space-lg flex items-start gap-space-sm shadow-sm">
+<span class="material-symbols-outlined text-[20px] text-accent mt-0.5 shrink-0">tune</span>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-medium text-textPrimary">Schedule balanced</span>
+<p class="font-body-sm text-body-sm text-textSecondary mt-0.5 leading-snug">
+        Tree Traversal Practice was moved to Friday to preserve your evening study window after lecture overtime.
+      </p>
+</div>
+</section>
+<!-- Work Breakdown (Primary Interactive Checklist) -->
+<section class="flex flex-col mb-space-xl">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-textPrimary">Work Breakdown</h2>
+<span class="font-label-sm text-label-sm text-textSecondary bg-surfaceElevated px-1.5 py-0.5 rounded-full">6</span>
+</div>
+<button class="inline-flex items-center gap-1 px-space-sm py-1 rounded-full bg-surfaceElevated hover:bg-surface text-textPrimary font-label-md text-label-md shadow-sm transition-colors">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Add task</span>
+</button>
+</div>
+<div class="flex flex-col gap-space-xs">
+<!-- Task 1 (Completed) -->
+<label class="group flex items-start gap-space-sm p-space-md bg-surface rounded-xl shadow-sm transition-colors cursor-pointer">
+<input checked="" class="task-check sr-only" type="checkbox"/>
+<div class="checkbox-visual w-5 h-5 rounded mt-0.5 shrink-0 bg-success flex items-center justify-center text-on-secondary">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="task-label font-body-md text-body-md text-textSecondary line-through">
+            Define Node and BinarySearchTree classes
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary opacity-80 mt-0.5">
+            Completed · 45 min
+          </span>
+</div>
+</label>
+<!-- Task 2 (Completed) -->
+<label class="group flex items-start gap-space-sm p-space-md bg-surface rounded-xl shadow-sm transition-colors cursor-pointer">
+<input checked="" class="task-check sr-only" type="checkbox"/>
+<div class="checkbox-visual w-5 h-5 rounded mt-0.5 shrink-0 bg-success flex items-center justify-center text-on-secondary">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="task-label font-body-md text-body-md text-textSecondary line-through">
+            Recursive insertion &amp; search algorithms
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary opacity-80 mt-0.5">
+            Completed · 60 min
+          </span>
+</div>
+</label>
+<!-- Task 3 (Completed) -->
+<label class="group flex items-start gap-space-sm p-space-md bg-surface rounded-xl shadow-sm transition-colors cursor-pointer">
+<input checked="" class="task-check sr-only" type="checkbox"/>
+<div class="checkbox-visual w-5 h-5 rounded mt-0.5 shrink-0 bg-success flex items-center justify-center text-on-secondary">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="task-label font-body-md text-body-md text-textSecondary line-through">
+            In-order, pre-order &amp; post-order traversals
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary opacity-80 mt-0.5">
+            Completed · 30 min
+          </span>
+</div>
+</label>
+<!-- Task 4 (Active / Next up) -->
+<label class="group relative flex items-start gap-space-sm p-space-md bg-surface rounded-xl shadow-sm transition-colors cursor-pointer overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-accent"></div>
+<input class="task-check sr-only" type="checkbox"/>
+<div class="checkbox-visual w-5 h-5 rounded mt-0.5 shrink-0 bg-surfaceElevated flex items-center justify-center text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="task-label font-body-md text-body-md text-textPrimary font-medium">
+              Delete node operation &amp; edge cases
+            </span>
+<span class="inline-flex items-center px-1.5 py-0.2 rounded bg-surfaceElevated text-textPrimary font-label-sm text-label-sm">
+              Today 17:00
+            </span>
+</div>
+<span class="font-body-sm text-body-sm text-textSecondary mt-0.5">
+            Scheduled Today · 45 min
+          </span>
+</div>
+</label>
+<!-- Task 5 (Upcoming) -->
+<label class="group flex items-start gap-space-sm p-space-md bg-surface rounded-xl shadow-sm transition-colors cursor-pointer">
+<input class="task-check sr-only" type="checkbox"/>
+<div class="checkbox-visual w-5 h-5 rounded mt-0.5 shrink-0 bg-surfaceElevated flex items-center justify-center text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="task-label font-body-md text-body-md text-textPrimary">
+            Tree height and balance factor check
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary mt-0.5">
+            Scheduled Tomorrow · 14:30 · 60 min
+          </span>
+</div>
+</label>
+<!-- Task 6 (Upcoming) -->
+<label class="group flex items-start gap-space-sm p-space-md bg-surface rounded-xl shadow-sm transition-colors cursor-pointer">
+<input class="task-check sr-only" type="checkbox"/>
+<div class="checkbox-visual w-5 h-5 rounded mt-0.5 shrink-0 bg-surfaceElevated flex items-center justify-center text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="task-label font-body-md text-body-md text-textPrimary">
+            LeetCode: 5 practice tree traversal problems
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary mt-0.5">
+            Scheduled Friday · 16:00 · 45 min
+          </span>
+</div>
+</label>
+</div>
+</section>
+<!-- Scheduled Sessions (Linked with Calendar) -->
+<section class="flex flex-col mb-space-xl">
+<div class="flex items-center justify-between mb-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-textPrimary">Scheduled Sessions (3)</h2>
+<a class="font-label-md text-label-md text-accent hover:underline flex items-center gap-0.5" href="#">
+<span>See plan</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</a>
+</div>
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between p-space-md bg-surface rounded-xl shadow-sm">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-8 h-8 rounded-lg bg-surfaceElevated flex items-center justify-center text-textSecondary shrink-0">
+<span class="material-symbols-outlined text-[18px]">calendar_today</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-textPrimary font-semibold truncate">Delete node operation &amp; edge cases</span>
+<span class="font-body-sm text-body-sm text-textSecondary">Today · 17:00 – 17:45 (45 min)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surfaceElevated text-textSecondary shrink-0">Planned</span>
+</div>
+<div class="flex items-center justify-between p-space-md bg-surface rounded-xl shadow-sm">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-8 h-8 rounded-lg bg-surfaceElevated flex items-center justify-center text-textSecondary shrink-0">
+<span class="material-symbols-outlined text-[18px]">event</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-textPrimary font-semibold truncate">Tree height and balance factor check</span>
+<span class="font-body-sm text-body-sm text-textSecondary">Tomorrow · 14:30 – 15:30 (1h)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surfaceElevated text-textSecondary shrink-0">Planned</span>
+</div>
+<div class="flex items-center justify-between p-space-md bg-surface rounded-xl shadow-sm">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-8 h-8 rounded-lg bg-surfaceElevated flex items-center justify-center text-textSecondary shrink-0">
+<span class="material-symbols-outlined text-[18px]">event</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-textPrimary font-semibold truncate">LeetCode: 5 practice problems</span>
+<span class="font-body-sm text-body-sm text-textSecondary">Friday · 16:00 – 16:45 (45 min)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surfaceElevated text-textSecondary shrink-0">Planned</span>
+</div>
+</div>
+</section>
+<!-- Resources Relevant to This Step -->
+<section class="flex flex-col mb-space-xl">
+<div class="flex items-center justify-between mb-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-textPrimary">Resources (2)</h2>
+<button class="inline-flex items-center gap-1 font-label-md text-label-md text-accent hover:underline">
+<span class="material-symbols-outlined text-[16px]">add_link</span>
+<span>Add link</span>
+</button>
+</div>
+<div class="flex flex-col gap-space-xs">
+<a class="flex items-center justify-between p-space-md bg-surface rounded-xl shadow-sm hover:bg-surfaceElevated/50 transition-colors" href="#">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded-lg bg-surfaceElevated flex items-center justify-center text-textSecondary shrink-0">
+<span class="material-symbols-outlined text-[18px]">menu_book</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-textPrimary font-medium truncate">Python Official Docs: Data Structures</span>
+<span class="font-body-sm text-body-sm text-textSecondary">Documentation · Active review</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[18px] text-textSecondary shrink-0">open_in_new</span>
+</a>
+<a class="flex items-center justify-between p-space-md bg-surface rounded-xl shadow-sm hover:bg-surfaceElevated/50 transition-colors" href="#">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded-lg bg-surfaceElevated flex items-center justify-center text-textSecondary shrink-0">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-textPrimary font-medium truncate">LeetCode Trees &amp; Graphs Problem Set</span>
+<span class="font-body-sm text-body-sm text-textSecondary">Problem set · 4 of 8 solved</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[18px] text-textSecondary shrink-0">open_in_new</span>
+</a>
+</div>
+</section>
+<!-- Dependencies -->
+<section class="bg-surface rounded-xl p-space-md shadow-sm mb-space-xl flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-textSecondary uppercase tracking-wider">Step Continuity</span>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-textSecondary">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-success">check_circle</span>
+<span>Depends on: <strong class="text-textPrimary font-medium">Step 01</strong></span>
+</span>
+<span class="flex items-center gap-1">
+<span>Next: <strong class="text-textPrimary font-medium">Step 03</strong></span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</span>
+</div>
+</section>
+<!-- Step Completion Action (Bottom CTA Area) -->
+<section class="flex flex-col items-center gap-space-xs mb-space-lg">
+<button class="w-full h-12 bg-accent text-on-primary rounded-lg font-label-lg text-label-lg shadow-sm hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-space-xs" id="completeStepBtn">
+<span class="material-symbols-outlined text-[20px]">done_all</span>
+<span>Mark Step Complete</span>
+</button>
+<p class="font-body-sm text-body-sm text-textSecondary text-center px-space-md">
+      Completing this step automatically advances your roadmap to Step 03 and redistributes remaining sessions.
+    </p>
+</section>
+</div>
+<script>
+  (function() {
+    // Dropdown toggle
+    const menuBtn = document.getElementById('stepMenuBtn');
+    const dropdown = document.getElementById('stepMenuDropdown');
+
+    if (menuBtn && dropdown) {
+      menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.classList.toggle('hidden');
+        dropdown.classList.toggle('flex');
+      });
+
+      document.addEventListener('click', () => {
+        dropdown.classList.add('hidden');
+        dropdown.classList.remove('flex');
+      });
+    }
+
+    // Task checkbox toggle interaction
+    const checkInputs = document.querySelectorAll('.task-check');
+    checkInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        const visual = input.closest('label').querySelector('.checkbox-visual');
+        const icon = visual.querySelector('.material-symbols-outlined');
+        const label = input.closest('label').querySelector('.task-label');
+
+        if (input.checked) {
+          visual.classList.remove('bg-surfaceElevated');
+          visual.classList.add('bg-success');
+          icon.classList.remove('hidden');
+          label.classList.add('line-through', 'text-textSecondary');
+          label.classList.remove('text-textPrimary', 'font-medium');
+        } else {
+          visual.classList.add('bg-surfaceElevated');
+          visual.classList.remove('bg-success');
+          icon.classList.add('hidden');
+          label.classList.remove('line-through');
+          label.classList.add('text-textPrimary');
+        }
+      });
+    });
+
+    // Mark complete button feedback
+    const completeBtn = document.getElementById('completeStepBtn');
+    if (completeBtn) {
+      completeBtn.addEventListener('click', function() {
+        this.innerHTML = '<span class="material-symbols-outlined text-[20px]">check</span><span>Step Completed</span>';
+        this.classList.remove('bg-accent');
+        this.classList.add('bg-success');
+      });
+    }
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/95 backdrop-blur-xl shadow-[0_-2px_12px_rgba(58,46,39,0.04)]" data-active-classes="text-textPrimary font-semibold after:content-[''] after:w-1 after:h-1 after:rounded-full after:bg-accent after:mt-0.5"><div class="flex items-center justify-around h-16 px-space-xs"><a class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-space-xs text-textSecondary hover:text-textPrimary transition-colors" data-path="today" href="#"><span class="material-symbols-outlined text-[22px]">home</span><span class="font-label-sm text-label-sm mt-0.5">Today</span></a><a class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-space-xs text-textSecondary hover:text-textPrimary transition-colors" data-path="plan" href="#"><span class="material-symbols-outlined text-[22px]">calendar_today</span><span class="font-label-sm text-label-sm mt-0.5">Plan</span></a><a class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-space-xs text-textPrimary font-semibold after:content-[''] after:w-1 after:h-1 after:rounded-full after:bg-accent after:mt-0.5 transition-colors" data-path="goals" href="#"><span class="material-symbols-outlined text-[22px]">adjust</span><span class="font-label-sm text-label-sm mt-0.5">Goals</span></a><a class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-space-xs text-textSecondary hover:text-textPrimary transition-colors" data-path="resources" href="#"><span class="material-symbols-outlined text-[22px]">menu_book</span><span class="font-label-sm text-label-sm mt-0.5">Resources</span></a><a class="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-space-xs text-textSecondary hover:text-textPrimary transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[22px]">settings</span><span class="font-label-sm text-label-sm mt-0.5">Settings</span></a></div></nav></body></html>

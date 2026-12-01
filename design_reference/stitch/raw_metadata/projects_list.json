@@ -1,0 +1,798 @@
+{
+  "projects": [
+    {
+      "name": "projects/14267675965939396569",
+      "title": "Kairon",
+      "visibility": "PRIVATE",
+      "createTime": "2026-09-20T18:32:50.794091Z",
+      "updateTime": "2026-12-01T03:49:42.920650Z",
+      "projectType": "TEXT_TO_UI_PRO",
+      "thumbnailScreenshot": {
+        "name": "projects/14267675965939396569/screens/9fddebf9833346db88645ab535686f32/fileEntries/screenshot",
+        "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrC92fB70B50ofS_Ve-ZXWyGaJJVhSHZIlooPBU-MlMaUedqn3pn0CpXlrzt147vs6KSXGUrNgVAPtbFzfKKXr_rX6acXEYT_41MZXWGNYygOuVsiTpT_Tz0eLFV5lMHmS251Aca8GXjIAaJF2cUC0NGDrENOGh6Ixeb2r36TSaPopzYlIT0-OSQC1ntkSKwCSCQTDgwkvZJjbW7QuPUzRBr5IQdsPwsxwpf-P32YXcGoMxX49q7r0wbYE14"
+      },
+      "origin": "STITCH",
+      "deviceType": "MOBILE",
+      "designTheme": {
+        "colorMode": "LIGHT",
+        "font": "HANKEN_GROTESK",
+        "roundness": "ROUND_EIGHT",
+        "customColor": "#c97b4a",
+        "headlineFont": "HANKEN_GROTESK",
+        "bodyFont": "HANKEN_GROTESK",
+        "labelFont": "HANKEN_GROTESK",
+        "namedColors": {
+          "tertiary_container": "#008189",
+          "inverse_primary": "#ffb68c",
+          "inverse_on_surface": "#f6efec",
+          "outline_variant": "#d9c2b6",
+          "surface_container": "#f3ede9",
+          "surface": "#FFFEFC",
+          "textSecondary": "#3A2E27",
+          "tertiary": "#00666d",
+          "surface_variant": "#e8e1dd",
+          "success": "#7A9E7E",
+          "tertiary_fixed_dim": "#73d5de",
+          "on_primary_container": "#fffbff",
+          "surface_container_low": "#f9f2ee",
+          "on_primary": "#ffffff",
+          "surface_tint": "#8f4d20",
+          "canvas": "#FAF8F4",
+          "secondary_fixed_dim": "#aad0ad",
+          "surface_container_high": "#ede7e3",
+          "textPrimary": "#171513",
+          "on_error": "#ffffff",
+          "surface_bright": "#fff8f4",
+          "on_background": "#1d1b19",
+          "tertiary_fixed": "#90f2fa",
+          "error": "#ba1a1a",
+          "secondary": "#44664a",
+          "on_surface": "#1d1b19",
+          "secondary_fixed": "#c6ecc8",
+          "on_tertiary_fixed_variant": "#004f54",
+          "on_secondary_fixed_variant": "#2d4e33",
+          "on_secondary_fixed": "#00210b",
+          "on_tertiary_container": "#f5feff",
+          "secondary_container": "#c3e9c5",
+          "error_container": "#ffdad6",
+          "primary_fixed_dim": "#ffb68c",
+          "on_secondary_container": "#486a4e",
+          "background": "#fff8f4",
+          "on_tertiary": "#ffffff",
+          "inverse_surface": "#33302e",
+          "on_primary_fixed": "#321200",
+          "accent": "#C97B4A",
+          "surfaceElevated": "#EEE9E0",
+          "on_tertiary_fixed": "#002022",
+          "on_primary_fixed_variant": "#723609",
+          "primary_container": "#aa6233",
+          "on_secondary": "#ffffff",
+          "surface_container_highest": "#e8e1dd",
+          "on_surface_variant": "#53433b",
+          "outline": "#867369",
+          "surface_dim": "#dfd9d5",
+          "on_error_container": "#93000a",
+          "surface_container_lowest": "#ffffff",
+          "primary_fixed": "#ffdbc9",
+          "primary": "#8c4a1e",
+          "dividerMuted": "#C9B89D"
+        },
+        "colorVariant": "FIDELITY",
+        "overridePrimaryColor": "#c97b4a",
+        "overrideSecondaryColor": "#7a9e7e",
+        "overrideNeutralColor": "#171513",
+        "spacingScale": 2,
+        "typography": {
+          "headline-md": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "22px",
+            "fontWeight": "600",
+            "lineHeight": "28px",
+            "letterSpacing": "-0.01em"
+          },
+          "body-lg": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "16px",
+            "fontWeight": "400",
+            "lineHeight": "24px"
+          },
+          "body-sm": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "12px",
+            "fontWeight": "400",
+            "lineHeight": "16px"
+          },
+          "headline-sm": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "18px",
+            "fontWeight": "600",
+            "lineHeight": "24px"
+          },
+          "label-md": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "12px",
+            "fontWeight": "500",
+            "lineHeight": "16px",
+            "letterSpacing": "0.02em"
+          },
+          "label-lg": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "14px",
+            "fontWeight": "500",
+            "lineHeight": "20px"
+          },
+          "label-sm": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "11px",
+            "fontWeight": "500",
+            "lineHeight": "14px",
+            "letterSpacing": "0.04em"
+          },
+          "body-md": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "14px",
+            "fontWeight": "400",
+            "lineHeight": "20px"
+          },
+          "headline-lg-mobile": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "26px",
+            "fontWeight": "600",
+            "lineHeight": "34px",
+            "letterSpacing": "-0.02em"
+          },
+          "headline-lg": {
+            "fontFamily": "Hanken Grotesk",
+            "fontSize": "32px",
+            "fontWeight": "600",
+            "lineHeight": "40px",
+            "letterSpacing": "-0.02em"
+          }
+        },
+        "spacing": {
+          "space-lg": "1rem",
+          "margin": "1rem",
+          "space-xs": "0.25rem",
+          "space-sm": "0.5rem",
+          "gutter": "1rem",
+          "space-xl": "1.5rem",
+          "space-md": "0.75rem"
+        },
+        "headlineFontFamily": "Hanken Grotesk",
+        "bodyFontFamily": "Hanken Grotesk",
+        "labelFontFamily": "Hanken Grotesk"
+      },
+      "metadata": {
+        "userRole": "OWNER"
+      }
+    },
+    {
+      "name": "projects/8649851257051553186",
+      "title": "HackData V2 Synthetic Data Platform",
+      "visibility": "PRIVATE",
+      "createTime": "2026-09-29T12:07:04.902317Z",
+      "updateTime": "2026-09-29T12:09:30.293226Z",
+      "projectType": "PROJECT_DESIGN",
+      "thumbnailScreenshot": {
+        "name": "projects/8649851257051553186/files/a5db66c63afe4d1da17bfc79992a8b02",
+        "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrCVk1rec4cIhNMDHJPIgYTENdtBo7FoVJzJ9qQAT9LksgnC7hHpzwn73Et71yLmDDdg91c1oY6bivLDZVAhbG61OWoHT1RP5K3ZKbxUOCzrmgAiP4B6hieGYGMgsflVpLpmiPQaPbXGbNlt_SS8Wc2z5LWxl2i6OpZAyQ4rWg1GZPoy3lPl9FV_Sd6sRGzWg15CnHAO5rMopV0TDJpjihY8ZErLsYkgriBLqebb1kVBW3OFVNl59rtWpQ"
+      },
+      "origin": "STITCH",
+      "deviceType": "DESKTOP",
+      "designTheme": {
+        "colorMode": "LIGHT",
+        "font": "INTER",
+        "roundness": "ROUND_EIGHT",
+        "customColor": "#0d9488",
+        "headlineFont": "INTER",
+        "bodyFont": "INTER",
+        "labelFont": "JETBRAINS_MONO",
+        "namedColors": {
+          "tertiary_fixed_dim": "#bcc9c7",
+          "primary_fixed": "#89f5e7",
+          "on_background": "#1b1c1e",
+          "on_secondary_fixed": "#131b2e",
+          "on_surface": "#1b1c1e",
+          "on_primary_fixed_variant": "#005049",
+          "on_secondary_container": "#5c647a",
+          "on_tertiary_container": "#f3fffc",
+          "on_tertiary_fixed": "#121e1c",
+          "on_primary_container": "#f4fffc",
+          "inverse_on_surface": "#f2f0f3",
+          "surface_container_highest": "#e3e2e4",
+          "on_error": "#ffffff",
+          "tertiary_container": "#6a7775",
+          "error": "#ba1a1a",
+          "primary_fixed_dim": "#6bd8cb",
+          "background": "#faf9fb",
+          "surface_container": "#efedf0",
+          "surface_dim": "#dbd9dc",
+          "surface": "#faf9fb",
+          "secondary_container": "#dae2fd",
+          "surface_container_lowest": "#ffffff",
+          "inverse_primary": "#6bd8cb",
+          "primary": "#00685f",
+          "secondary_fixed_dim": "#bec6e0",
+          "outline_variant": "#bcc9c6",
+          "secondary_fixed": "#dae2fd",
+          "on_tertiary": "#ffffff",
+          "on_tertiary_fixed_variant": "#3d4947",
+          "on_surface_variant": "#3d4947",
+          "on_secondary_fixed_variant": "#3f465c",
+          "on_primary_fixed": "#00201d",
+          "surface_container_low": "#f5f3f5",
+          "on_primary": "#ffffff",
+          "error_container": "#ffdad6",
+          "surface_variant": "#e3e2e4",
+          "outline": "#6d7a77",
+          "inverse_surface": "#2f3032",
+          "tertiary": "#525f5d",
+          "surface_tint": "#006a61",
+          "secondary": "#565e74",
+          "surface_container_high": "#e9e8ea",
+          "on_secondary": "#ffffff",
+          "primary_container": "#008378",
+          "on_error_container": "#93000a",
+          "surface_bright": "#faf9fb",
+          "tertiary_fixed": "#d7e5e2"
+        },
+        "colorVariant": "FIDELITY",
+        "overridePrimaryColor": "#0d9488",
+        "overrideSecondaryColor": "#0f172a",
+        "overrideTertiaryColor": "#e6f4f1",
+        "overrideNeutralColor": "#1c1d1f",
+        "spacingScale": 2,
+        "typography": {
+          "body-md": {
+            "fontFamily": "Inter",
+            "fontSize": "13px",
+            "fontWeight": "400",
+            "lineHeight": "18px",
+            "letterSpacing": "-0.005em"
+          },
+          "label-code-md": {
+            "fontFamily": "JetBrains Mono",
+            "fontSize": "12px",
+            "fontWeight": "400",
+            "lineHeight": "16px",
+            "letterSpacing": "-0.005em"
+          },
+          "label-ui": {
+            "fontFamily": "Inter",
+            "fontSize": "11px",
+            "fontWeight": "600",
+            "lineHeight": "14px",
+            "letterSpacing": "0.04em"
+          },
+          "headline-md": {
+            "fontFamily": "Inter",
+            "fontSize": "16px",
+            "fontWeight": "600",
+            "lineHeight": "22px",
+            "letterSpacing": "-0.01em"
+          },
+          "headline-xl": {
+            "fontFamily": "Inter",
+            "fontSize": "28px",
+            "fontWeight": "600",
+            "lineHeight": "34px",
+            "letterSpacing": "-0.02em"
+          },
+          "label-code-sm": {
+            "fontFamily": "JetBrains Mono",
+            "fontSize": "11px",
+            "fontWeight": "500",
+            "lineHeight": "14px",
+            "letterSpacing": "0em"
+          },
+          "label-code-lg": {
+            "fontFamily": "JetBrains Mono",
+            "fontSize": "13px",
+            "fontWeight": "500",
+            "lineHeight": "18px",
+            "letterSpacing": "-0.01em"
+          },
+          "body-lg": {
+            "fontFamily": "Inter",
+            "fontSize": "14px",
+            "fontWeight": "400",
+            "lineHeight": "20px",
+            "letterSpacing": "-0.006em"
+          },
+          "body-sm": {
+            "fontFamily": "Inter",
+            "fontSize": "12px",
+            "fontWeight": "400",
+            "lineHeight": "16px",
+            "letterSpacing": "0em"
+          },
+          "headline-lg": {
+            "fontFamily": "Inter",
+            "fontSize": "20px",
+            "fontWeight": "600",
+            "lineHeight": "26px",
+            "letterSpacing": "-0.015em"
+          }
+        },
+        "spacing": {
+          "gutter": "12px",
+          "space-xs": "4px",
+          "space-sm": "8px",
+          "space-md": "12px",
+          "space-xl": "24px",
+          "gutter-dense": "8px",
+          "margin-panel": "24px",
+          "margin": "16px",
+          "space-lg": "16px"
+        },
+        "headlineFontFamily": "Inter",
+        "bodyFontFamily": "Inter",
+        "labelFontFamily": "JetBrains Mono"
+      },
+      "metadata": {
+        "userRole": "OWNER"
+      }
+    },
+    {
+      "name": "projects/1341166162649483692",
+      "title": "Campus Connect University Portal",
+      "visibility": "PRIVATE",
+      "createTime": "2026-09-09T10:01:03.731756Z",
+      "updateTime": "2026-09-09T10:22:25.043823Z",
+      "projectType": "TEXT_TO_UI_PRO",
+      "thumbnailScreenshot": {
+        "name": "projects/1341166162649483692/screens/f091ca460d1f49ea82c6a6214ae064a4/fileEntries/screenshot",
+        "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrAx6UYQCh65rlQ6T8nh4Td_q6qDVxF--siWlBP6kYrxwj5ArrPZFsSFAOwGV-mIKbtFNufgIaDKApyQ6zv7NIzoO4puKtgcZMZ_8vFrKW1rz3DsyaaFQxjvbBohDYKfcgXB15tXrIvDGWSIl3fDwFF-V02Rd-0xWYhAUP_JsgFu57Sle8Pswbp7Xm_xUkb--Wws395C9I8KBdDrbM6Jd51BHGd791QLMYC41bazEK-Shcp744ywiLCuc5A"
+      },
+      "origin": "STITCH",
+      "deviceType": "DESKTOP",
+      "designTheme": {
+        "colorMode": "LIGHT",
+        "font": "PLUS_JAKARTA_SANS",
+        "roundness": "ROUND_EIGHT",
+        "customColor": "#1a365d",
+        "headlineFont": "PLUS_JAKARTA_SANS",
+        "bodyFont": "PLUS_JAKARTA_SANS",
+        "labelFont": "INTER",
+        "namedColors": {
+          "on_tertiary_fixed": "#051c33",
+          "on_error": "#ffffff",
+          "surface": "#f8f9ff",
+          "error": "#ba1a1a",
+          "on_error_container": "#93000a",
+          "on_primary_container": "#86a0cd",
+          "secondary": "#904d00",
+          "on_primary_fixed_variant": "#2d476f",
+          "secondary_fixed_dim": "#ffb77d",
+          "on_surface_variant": "#43474e",
+          "primary_fixed_dim": "#adc7f7",
+          "surface_container_high": "#dee9fc",
+          "surface_dim": "#d0dbed",
+          "on_tertiary_fixed_variant": "#344861",
+          "on_tertiary_container": "#8ca0bd",
+          "surface_container": "#e6eeff",
+          "on_primary": "#ffffff",
+          "tertiary_fixed": "#d2e4ff",
+          "surface_bright": "#f8f9ff",
+          "inverse_surface": "#27313f",
+          "background": "#f8f9ff",
+          "on_tertiary": "#ffffff",
+          "on_secondary_container": "#663500",
+          "primary_fixed": "#d6e3ff",
+          "on_background": "#121c2a",
+          "on_secondary_fixed_variant": "#6e3900",
+          "secondary_container": "#fe932c",
+          "outline": "#74777f",
+          "surface_container_lowest": "#ffffff",
+          "outline_variant": "#c4c6cf",
+          "secondary_fixed": "#ffdcc3",
+          "on_surface": "#121c2a",
+          "surface_container_low": "#eff4ff",
+          "surface_container_highest": "#d9e3f6",
+          "surface_tint": "#455f88",
+          "tertiary_container": "#23374f",
+          "inverse_primary": "#adc7f7",
+          "inverse_on_surface": "#eaf1ff",
+          "on_secondary_fixed": "#2f1500",
+          "error_container": "#ffdad6",
+          "surface_variant": "#d9e3f6",
+          "tertiary_fixed_dim": "#b3c8e6",
+          "primary_container": "#1a365d",
+          "on_primary_fixed": "#001b3c",
+          "tertiary": "#0b2238",
+          "on_secondary": "#ffffff",
+          "primary": "#002045"
+        },
+        "colorVariant": "FIDELITY",
+        "overridePrimaryColor": "#1a365d",
+        "overrideSecondaryColor": "#d97706",
+        "overrideTertiaryColor": "#0d233a",
+        "overrideNeutralColor": "#1f2937",
+        "spacingScale": 2,
+        "typography": {
+          "body-lg": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "16px",
+            "fontWeight": "400",
+            "lineHeight": "26px"
+          },
+          "body-sm": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "13px",
+            "fontWeight": "400",
+            "lineHeight": "18px"
+          },
+          "code-sm": {
+            "fontFamily": "Inter",
+            "fontSize": "12px",
+            "fontWeight": "500",
+            "lineHeight": "16px"
+          },
+          "label-md": {
+            "fontFamily": "Inter",
+            "fontSize": "13px",
+            "fontWeight": "500",
+            "lineHeight": "16px",
+            "letterSpacing": "0.01em"
+          },
+          "headline-lg": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "24px",
+            "fontWeight": "600",
+            "lineHeight": "32px",
+            "letterSpacing": "-0.01em"
+          },
+          "display-lg": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "48px",
+            "fontWeight": "700",
+            "lineHeight": "56px",
+            "letterSpacing": "-0.02em"
+          },
+          "label-sm": {
+            "fontFamily": "Inter",
+            "fontSize": "11px",
+            "fontWeight": "600",
+            "lineHeight": "14px",
+            "letterSpacing": "0.04em"
+          },
+          "headline-md": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "20px",
+            "fontWeight": "600",
+            "lineHeight": "28px",
+            "letterSpacing": "-0.005em"
+          },
+          "title-sm": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "16px",
+            "fontWeight": "600",
+            "lineHeight": "24px"
+          },
+          "headline-xl": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "32px",
+            "fontWeight": "700",
+            "lineHeight": "40px",
+            "letterSpacing": "-0.015em"
+          },
+          "body-md": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "14px",
+            "fontWeight": "400",
+            "lineHeight": "22px"
+          },
+          "display-lg-mobile": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "36px",
+            "fontWeight": "700",
+            "lineHeight": "44px",
+            "letterSpacing": "-0.015em"
+          }
+        },
+        "spacing": {
+          "space-3xl": "4rem",
+          "gutter-desktop": "1.5rem",
+          "space-2xs": "0.25rem",
+          "margin-tablet": "1.5rem",
+          "margin-mobile": "1rem",
+          "space-md": "1rem",
+          "margin-desktop": "2rem",
+          "space-2xl": "3rem",
+          "space-lg": "1.5rem",
+          "space-xl": "2rem",
+          "gutter-mobile": "1rem",
+          "space-xs": "0.5rem",
+          "space-sm": "0.75rem"
+        },
+        "headlineFontFamily": "Plus Jakarta Sans",
+        "bodyFontFamily": "Plus Jakarta Sans",
+        "labelFontFamily": "Inter"
+      },
+      "metadata": {
+        "userRole": "OWNER"
+      }
+    },
+    {
+      "name": "projects/12704028776343177089",
+      "title": "Noshahi Steel Works Digital Blueprint",
+      "visibility": "PRIVATE",
+      "createTime": "2026-07-14T14:29:03.332440Z",
+      "updateTime": "2026-07-14T14:30:50.540018Z",
+      "projectType": "TEXT_TO_UI_PRO",
+      "thumbnailScreenshot": {
+        "name": "projects/12704028776343177089/screens/194e0e15951d45248448f88a22e33551/fileEntries/screenshot",
+        "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrDhHac3BX-VfjdxVmE4FmXLRYLtgdQuF4pPjpoaD09mQ04Ayjv44dKU3jMoR1Xu5cO4EggzF_eqPpbWDJ8BGW7YaqArdEIdm4wJqr-Qs_JjMLSrzhHCwe_Cpz1rW64yv3nWjV4dlGhWd1FzTFCNjzcjfplY_a4ojWWS6bO4VBIglySKy664JK2URrNuGpOTZL32FPDBSrYtWyfRV9wPA4ciCv9wHw1iFIzCbdIw5tpuXWQhWP19TfdzSyY"
+      },
+      "origin": "STITCH",
+      "deviceType": "DESKTOP",
+      "designTheme": {
+        "colorMode": "DARK",
+        "font": "OSWALD",
+        "customColor": "#1e2124",
+        "headlineFont": "OSWALD",
+        "bodyFont": "INTER",
+        "labelFont": "JETBRAINS_MONO",
+        "namedColors": {
+          "secondary_fixed": "#dde3ed",
+          "outline_variant": "#44474a",
+          "primary_container": "#1e2124",
+          "secondary": "#c1c7d1",
+          "on_tertiary_fixed_variant": "#4e4540",
+          "on_secondary_fixed": "#161c23",
+          "tertiary_fixed_dim": "#d1c4bd",
+          "on_primary_fixed_variant": "#44474a",
+          "inverse_primary": "#5c5f62",
+          "error_container": "#93000a",
+          "surface_variant": "#353435",
+          "tertiary_container": "#261f1b",
+          "inverse_on_surface": "#313030",
+          "secondary_fixed_dim": "#c1c7d1",
+          "tertiary": "#d1c4bd",
+          "on_tertiary": "#372f2a",
+          "on_tertiary_container": "#918680",
+          "primary_fixed": "#e1e2e6",
+          "on_background": "#e5e2e1",
+          "on_secondary_container": "#b3b9c2",
+          "inverse_surface": "#e5e2e1",
+          "surface_bright": "#3a3939",
+          "error": "#ffb4ab",
+          "tertiary_fixed": "#eee0d9",
+          "on_primary": "#2e3134",
+          "surface": "#131313",
+          "background": "#131313",
+          "surface_container_lowest": "#0e0e0e",
+          "surface_container": "#201f20",
+          "primary": "#c5c6ca",
+          "on_primary_container": "#86888c",
+          "surface_container_high": "#2a2a2a",
+          "surface_dim": "#131313",
+          "primary_fixed_dim": "#c5c6ca",
+          "on_surface_variant": "#c5c6ca",
+          "on_error": "#690005",
+          "surface_container_highest": "#353435",
+          "secondary_container": "#444a52",
+          "on_surface": "#e5e2e1",
+          "outline": "#8f9194",
+          "surface_tint": "#c5c6ca",
+          "on_tertiary_fixed": "#211a16",
+          "on_secondary": "#2b3139",
+          "on_secondary_fixed_variant": "#41474f",
+          "on_error_container": "#ffdad6",
+          "on_primary_fixed": "#191c1f",
+          "surface_container_low": "#1c1b1c"
+        },
+        "colorVariant": "FIDELITY",
+        "overridePrimaryColor": "#1e2124",
+        "overrideSecondaryColor": "#3a4048",
+        "spacingScale": 2,
+        "typography": {
+          "label-sm": {
+            "fontFamily": "JetBrains Mono",
+            "fontSize": "12px",
+            "fontWeight": "500",
+            "lineHeight": "16px",
+            "letterSpacing": "0.05em"
+          },
+          "body-md": {
+            "fontFamily": "Inter",
+            "fontSize": "16px",
+            "fontWeight": "400",
+            "lineHeight": "24px"
+          },
+          "headline-lg-mobile": {
+            "fontFamily": "Oswald",
+            "fontSize": "32px",
+            "fontWeight": "600",
+            "lineHeight": "40px"
+          },
+          "headline-lg": {
+            "fontFamily": "Oswald",
+            "fontSize": "48px",
+            "fontWeight": "600",
+            "lineHeight": "56px"
+          },
+          "body-lg": {
+            "fontFamily": "Inter",
+            "fontSize": "18px",
+            "fontWeight": "400",
+            "lineHeight": "28px"
+          },
+          "display-lg": {
+            "fontFamily": "Oswald",
+            "fontSize": "72px",
+            "fontWeight": "700",
+            "lineHeight": "80px",
+            "letterSpacing": "-0.02em"
+          },
+          "headline-md": {
+            "fontFamily": "Oswald",
+            "fontSize": "32px",
+            "fontWeight": "500",
+            "lineHeight": "40px"
+          }
+        },
+        "spacing": {
+          "margin-desktop": "64px",
+          "gutter": "24px",
+          "container-max": "1280px",
+          "margin-mobile": "20px",
+          "unit": "8px"
+        },
+        "headlineFontFamily": "Oswald",
+        "bodyFontFamily": "Inter",
+        "labelFontFamily": "Jetbrains Mono"
+      },
+      "metadata": {
+        "userRole": "OWNER"
+      }
+    },
+    {
+      "name": "projects/8702992195898787203",
+      "title": "Campus Ride Connect",
+      "visibility": "PRIVATE",
+      "createTime": "2026-07-07T13:42:38.922950Z",
+      "updateTime": "2026-07-07T13:48:31.771041Z",
+      "projectType": "TEXT_TO_UI_PRO",
+      "thumbnailScreenshot": {
+        "name": "projects/8702992195898787203/screens/25b3e2efbfae47ee9022ea905fc22f21/fileEntries/screenshot",
+        "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrBdcOAbQ8mDoX9Ob1eKWxMTmxesWA90M71-L0qju_riddO71BHrHsiVPPfj3eYuj22UjEf4Bixb6fUTmsi6w6EiYJWUnogJUqppnxGGksxukzDb0UYbe44uZd4QI85ruxwUg5fG3CqOywW8kHA2fs79zWIVewIeDt02zaDu9wLVLQXIkyt33XiFcsNLCXl3hgFBnRtdEPgMvSzpbRySmW3zhlYaB-70WdizIkdbEVFVvIs3qNhPtJCRJw"
+      },
+      "origin": "STITCH",
+      "deviceType": "DESKTOP",
+      "designTheme": {
+        "colorMode": "LIGHT",
+        "font": "PLUS_JAKARTA_SANS",
+        "roundness": "ROUND_EIGHT",
+        "customColor": "#2563eb",
+        "headlineFont": "PLUS_JAKARTA_SANS",
+        "bodyFont": "PLUS_JAKARTA_SANS",
+        "labelFont": "PLUS_JAKARTA_SANS",
+        "namedColors": {
+          "on_secondary_fixed": "#00201d",
+          "surface_tint": "#0053db",
+          "tertiary_fixed_dim": "#c4c7c9",
+          "surface_container_highest": "#d5e3fc",
+          "on_surface": "#0d1c2e",
+          "primary_container": "#2563eb",
+          "inverse_surface": "#233144",
+          "on_tertiary": "#ffffff",
+          "surface_container_high": "#dce9ff",
+          "tertiary_container": "#6b6e70",
+          "inverse_on_surface": "#eaf1ff",
+          "on_secondary": "#ffffff",
+          "primary_fixed": "#dbe1ff",
+          "on_background": "#0d1c2e",
+          "tertiary": "#525657",
+          "surface": "#f8f9ff",
+          "background": "#f8f9ff",
+          "secondary_container": "#86f2e4",
+          "tertiary_fixed": "#e0e3e5",
+          "surface_bright": "#f8f9ff",
+          "on_tertiary_container": "#eff1f3",
+          "error_container": "#ffdad6",
+          "surface_variant": "#d5e3fc",
+          "on_primary_container": "#eeefff",
+          "inverse_primary": "#b4c5ff",
+          "outline_variant": "#c3c6d7",
+          "secondary_fixed": "#89f5e7",
+          "on_primary_fixed_variant": "#003ea8",
+          "error": "#ba1a1a",
+          "outline": "#737686",
+          "primary_fixed_dim": "#b4c5ff",
+          "on_surface_variant": "#434655",
+          "on_tertiary_fixed_variant": "#444749",
+          "on_primary": "#ffffff",
+          "on_secondary_fixed_variant": "#005049",
+          "secondary_fixed_dim": "#6bd8cb",
+          "on_primary_fixed": "#00174b",
+          "surface_container": "#e6eeff",
+          "on_error": "#ffffff",
+          "on_tertiary_fixed": "#191c1e",
+          "primary": "#004ac6",
+          "on_secondary_container": "#006f66",
+          "surface_dim": "#ccdbf3",
+          "surface_container_lowest": "#ffffff",
+          "surface_container_low": "#eff4ff",
+          "secondary": "#006a61",
+          "on_error_container": "#93000a"
+        },
+        "colorVariant": "FIDELITY",
+        "overridePrimaryColor": "#2563eb",
+        "overrideSecondaryColor": "#0d9488",
+        "overrideTertiaryColor": "#f8fafc",
+        "overrideNeutralColor": "#475569",
+        "spacingScale": 2,
+        "typography": {
+          "headline-lg": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "32px",
+            "fontWeight": "700",
+            "lineHeight": "40px",
+            "letterSpacing": "-0.01em"
+          },
+          "label-md": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "14px",
+            "fontWeight": "600",
+            "lineHeight": "20px",
+            "letterSpacing": "0.01em"
+          },
+          "body-lg": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "18px",
+            "fontWeight": "400",
+            "lineHeight": "28px"
+          },
+          "headline-lg-mobile": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "24px",
+            "fontWeight": "700",
+            "lineHeight": "32px"
+          },
+          "headline-md": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "24px",
+            "fontWeight": "600",
+            "lineHeight": "32px"
+          },
+          "label-sm": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "12px",
+            "fontWeight": "500",
+            "lineHeight": "16px"
+          },
+          "display-lg": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "48px",
+            "fontWeight": "700",
+            "lineHeight": "56px",
+            "letterSpacing": "-0.02em"
+          },
+          "body-md": {
+            "fontFamily": "Plus Jakarta Sans",
+            "fontSize": "16px",
+            "fontWeight": "400",
+            "lineHeight": "24px"
+          }
+        },
+        "spacing": {
+          "md": "16px",
+          "base": "4px",
+          "gutter": "16px",
+          "xl": "32px",
+          "lg": "24px",
+          "container-margin": "20px",
+          "sm": "8px",
+          "xs": "4px"
+        },
+        "headlineFontFamily": "Plus Jakarta Sans",
+        "bodyFontFamily": "Plus Jakarta Sans",
+        "labelFontFamily": "Plus Jakarta Sans"
+      },
+      "metadata": {
+        "userRole": "OWNER"
+      }
+    }
+  ]
+}

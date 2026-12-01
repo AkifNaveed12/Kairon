@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base { html, body { width: 100vw; margin: 0; padding: 0; } body { overscroll-behavior: none; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; } } ::-webkit-scrollbar { display: none; }</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "tertiary-container": "#008189", "surface-variant": "#e8e1dd", "on-tertiary-container": "#f5feff", "primary": "#8c4a1e", "surface-container-high": "#ede7e3", "primary-container": "#aa6233", "on-tertiary": "#ffffff", "surface-container-lowest": "#ffffff", "on-primary-fixed": "#321200", "on-secondary-fixed": "#00210b", "on-tertiary-fixed-variant": "#004f54", "inverse-surface": "#33302e", "inverse-on-surface": "#f6efec", "on-error": "#ffffff", "tertiary": "#00666d", "on-primary-container": "#fffbff", "secondary": "#44664a", "outline-variant": "#d9c2b6", "on-primary-fixed-variant": "#723609", "secondary-container": "#c3e9c5", "background": "#fff8f4", "primary-fixed-dim": "#ffb68c", "on-surface-variant": "#53433b", "surface-container": "#f3ede9", "textSecondary": "#3A2E27", "accent": "#C97B4A", "surface-dim": "#dfd9d5", "on-surface": "#1d1b19", "surfaceElevated": "#EEE9E0", "surface": "#FFFEFC", "outline": "#867369", "inverse-primary": "#ffb68c", "error-container": "#ffdad6", "on-primary": "#ffffff", "canvas": "#FAF8F4", "textPrimary": "#171513", "on-background": "#1d1b19", "tertiary-fixed-dim": "#73d5de", "error": "#ba1a1a", "on-secondary-fixed-variant": "#2d4e33", "on-secondary-container": "#486a4e", "on-error-container": "#93000a", "surface-container-highest": "#e8e1dd", "secondary-fixed-dim": "#aad0ad", "primary-fixed": "#ffdbc9", "success": "#7A9E7E", "dividerMuted": "#C9B89D", "secondary-fixed": "#c6ecc8", "surface-tint": "#8f4d20", "surface-container-low": "#f9f2ee", "on-tertiary-fixed": "#002022", "on-secondary": "#ffffff", "tertiary-fixed": "#90f2fa", "surface-bright": "#fff8f4" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-lg": "1rem", "space-xs": "0.25rem", "space-xl": "1.5rem", "space-md": "0.75rem", "space-sm": "0.5rem", "margin": "1rem", "gutter": "1rem" }, fontFamily: { "body-md": ["Hanken Grotesk"], "headline-sm": ["Hanken Grotesk"], "label-lg": ["Hanken Grotesk"], "body-sm": ["Hanken Grotesk"], "body-lg": ["Hanken Grotesk"], "headline-lg": ["Hanken Grotesk"], "label-sm": ["Hanken Grotesk"], "label-md": ["Hanken Grotesk"], "headline-lg-mobile": ["Hanken Grotesk"], "headline-md": ["Hanken Grotesk"] }, fontSize: { "body-md": ["14px", { lineHeight: "20px", fontWeight: "400" }], "headline-sm": ["18px", { lineHeight: "24px", fontWeight: "600" }], "label-lg": ["14px", { lineHeight: "20px", fontWeight: "500" }], "body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }], "body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }], "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "600" }], "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "500" }], "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "500" }], "headline-lg-mobile": ["26px", { lineHeight: "34px", letterSpacing: "-0.02em", fontWeight: "600" }], "headline-md": ["22px", { lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "600" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-canvas text-textPrimary antialiased flex flex-col min-h-screen"><header class="fixed top-0 inset-x-0 z-50 bg-canvas/80 backdrop-blur-xl pt-safe"><div class="h-16 px-margin flex items-center justify-center relative"><div class="flex items-center gap-space-xs"><span class="w-2 h-2 rounded-full bg-accent"></span><span class="font-label-lg text-label-lg tracking-[0.2em] uppercase text-textPrimary font-semibold">Kairon</span></div></div></header><main class="flex-1 flex flex-col w-full pt-16 pb-safe bg-canvas"><div class="flex flex-col w-full px-margin pb-space-xl">
+<!-- Brand Header Sub-lockup -->
+<div class="flex flex-col items-center justify-center pt-space-md pb-space-lg text-center select-none">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-textPrimary tracking-tight font-semibold">Kairon</span>
+<span class="w-1.5 h-1.5 rounded-full bg-accent mb-0.5"></span>
+</div>
+<span class="font-label-sm text-label-sm tracking-[0.24em] text-textSecondary uppercase mt-1">Personal Planning System</span>
+</div>
+<!-- Hero Core Headline -->
+<div class="flex flex-col items-center text-center mt-space-sm mb-space-xl px-space-sm">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-textPrimary font-semibold tracking-tight">
+      Building your plan
+    </h1>
+<p class="font-body-md text-body-md text-textSecondary mt-space-xs max-w-[280px]">
+      Kairon is turning your goals, schedule, and roadmap into a realistic plan.
+    </p>
+</div>
+<!-- Vertical Planning Stages Card -->
+<div class="w-full bg-surface rounded-xl p-space-lg shadow-sm">
+<div class="relative flex flex-col space-y-space-lg" id="planning-stages-container">
+<!-- Stage 1: Completed -->
+<div class="relative flex items-start gap-space-md group">
+<!-- Connecting Track Segment -->
+<div class="absolute left-3 top-6 bottom-[-16px] w-[1.5px] bg-secondary-container"></div>
+<!-- Status Node -->
+<div class="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-success text-on-secondary shrink-0 shadow-sm">
+<span class="material-symbols-outlined text-[15px] font-semibold">check</span>
+</div>
+<div class="flex flex-col min-w-0 pt-0.5">
+<span class="font-label-lg text-label-lg text-textPrimary font-medium leading-none">
+            Understanding your goals
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary mt-1.5 leading-snug">
+            2 active priorities verified
+          </span>
+</div>
+</div>
+<!-- Stage 2: Completed -->
+<div class="relative flex items-start gap-space-md group">
+<!-- Connecting Track Segment -->
+<div class="absolute left-3 top-6 bottom-[-16px] w-[1.5px] bg-secondary-container"></div>
+<!-- Status Node -->
+<div class="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-success text-on-secondary shrink-0 shadow-sm">
+<span class="material-symbols-outlined text-[15px] font-semibold">check</span>
+</div>
+<div class="flex flex-col min-w-0 pt-0.5">
+<span class="font-label-lg text-label-lg text-textPrimary font-medium leading-none">
+            Checking your schedule
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary mt-1.5 leading-snug">
+            Non-negotiable blocks protected
+          </span>
+</div>
+</div>
+<!-- Stage 3: Active Stage with calm concentric breathing dot -->
+<div class="relative flex items-start gap-space-md group">
+<!-- Connecting Track Segment -->
+<div class="absolute left-3 top-6 bottom-[-16px] w-[1.5px] bg-surfaceElevated"></div>
+<!-- Active Pulse Node -->
+<div class="relative z-10 flex items-center justify-center w-6 h-6 shrink-0">
+<span class="absolute inline-flex h-full w-full rounded-full bg-accent/20 animate-ping"></span>
+<span class="relative flex items-center justify-center w-6 h-6 rounded-full bg-accent text-on-primary shadow-sm">
+<span class="w-2 h-2 rounded-full bg-surface"></span>
+</span>
+</div>
+<div class="flex flex-col min-w-0 pt-0.5">
+<span class="font-label-lg text-label-lg text-textPrimary font-semibold leading-none">
+            Organizing your roadmap
+          </span>
+<span class="font-body-sm text-body-sm text-accent mt-1.5 font-medium leading-snug">
+            Pacing stages &amp; prerequisite milestones
+          </span>
+</div>
+</div>
+<!-- Stage 4: Upcoming -->
+<div class="relative flex items-start gap-space-md group opacity-75">
+<!-- Connecting Track Segment -->
+<div class="absolute left-3 top-6 bottom-[-16px] w-[1.5px] bg-surfaceElevated"></div>
+<!-- Upcoming Node -->
+<div class="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-surfaceElevated shrink-0">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+</div>
+<div class="flex flex-col min-w-0 pt-0.5">
+<span class="font-label-lg text-label-lg text-textSecondary font-medium leading-none">
+            Finding realistic time
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary/80 mt-1.5 leading-snug">
+            Matching study blocks to energy windows
+          </span>
+</div>
+</div>
+<!-- Stage 5: Upcoming Final -->
+<div class="relative flex items-start gap-space-md group opacity-75">
+<!-- Upcoming Node -->
+<div class="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-surfaceElevated shrink-0">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+</div>
+<div class="flex flex-col min-w-0 pt-0.5">
+<span class="font-label-lg text-label-lg text-textSecondary font-medium leading-none">
+            Creating your plan
+          </span>
+<span class="font-body-sm text-body-sm text-textSecondary/80 mt-1.5 leading-snug">
+            Building your adaptive first week
+          </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Subtle Contextual Summary Pill -->
+<div class="mt-space-lg flex justify-center">
+<div class="inline-flex items-center gap-2 bg-surfaceElevated/90 px-space-md py-2 rounded-full shadow-sm max-w-full">
+<span class="material-symbols-outlined text-[16px] text-textSecondary shrink-0">rule_settings</span>
+<p class="font-body-sm text-body-sm text-textSecondary font-medium truncate">
+        Considering: 2 goals · 1 roadmap · 3 resources · Fixed schedule
+      </p>
+</div>
+</div>
+<!-- Adaptive Planning Philosophy Reassurance -->
+<div class="mt-space-xl text-center px-space-md">
+<p class="font-body-md text-body-md text-textSecondary italic tracking-normal">
+      “Your plan is built around your life, not the other way around.”
+    </p>
+</div>
+<!-- Footer & Status Notice -->
+<div class="mt-space-xl flex flex-col items-center justify-center gap-space-md text-center">
+<div class="flex items-center gap-space-xs text-textSecondary">
+<span class="inline-block w-1.5 h-1.5 rounded-full bg-accent/60 animate-pulse"></span>
+<span class="font-body-sm text-body-sm text-textSecondary">This usually takes just a few seconds.</span>
+</div>
+<!-- Calm secondary link -->
+<button class="mt-1 font-label-md text-label-md text-textSecondary hover:text-textPrimary transition-colors py-1 px-3 rounded-lg focus:outline-none focus:bg-surfaceElevated active:opacity-70" id="cancel-setup-btn" type="button">
+      Cancel setup
+    </button>
+</div>
+<!-- Micro-dialog for Cancel confirmation (calm & non-jarring) -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center p-margin bg-on-surface/30 backdrop-blur-xs" id="cancel-dialog">
+<div class="bg-surface p-space-lg rounded-xl shadow-xl max-w-xs w-full flex flex-col items-center text-center">
+<div class="w-10 h-10 rounded-full bg-surfaceElevated flex items-center justify-center mb-space-sm">
+<span class="material-symbols-outlined text-[20px] text-textSecondary">pause</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-textPrimary">Pause plan creation?</h3>
+<p class="font-body-sm text-body-sm text-textSecondary mt-1 mb-space-lg">
+        Your preferences and goals will be saved in drafts so you can return at any time.
+      </p>
+<div class="flex flex-col w-full gap-space-xs">
+<button class="w-full bg-accent text-on-primary py-2.5 rounded-lg font-label-lg text-label-lg transition-transform active:scale-[0.98]" id="resume-btn">
+          Keep Building
+        </button>
+<button class="w-full bg-surfaceElevated text-textPrimary py-2.5 rounded-lg font-label-lg text-label-lg" id="confirm-cancel-btn">
+          Exit to Setup
+        </button>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    const cancelBtn = document.getElementById('cancel-setup-btn');
+    const cancelDialog = document.getElementById('cancel-dialog');
+    const resumeBtn = document.getElementById('resume-btn');
+    const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+
+    if (cancelBtn && cancelDialog && resumeBtn && confirmCancelBtn) {
+      cancelBtn.addEventListener('click', function() {
+        cancelDialog.classList.remove('hidden');
+      });
+
+      resumeBtn.addEventListener('click', function() {
+        cancelDialog.classList.add('hidden');
+      });
+
+      confirmCancelBtn.addEventListener('click', function() {
+        cancelDialog.classList.add('hidden');
+      });
+    }
+  })();
+</script></main></body></html>

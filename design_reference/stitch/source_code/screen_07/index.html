@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100%;min-height:100%;margin:0;padding:0;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"secondary-fixed-dim":"#aad0ad","on-secondary":"#ffffff","dividerMuted":"#C9B89D","tertiary-fixed-dim":"#73d5de","on-background":"#1d1b19","secondary-fixed":"#c6ecc8","surface-container-low":"#f9f2ee","on-secondary-fixed-variant":"#2d4e33","on-primary-container":"#fffbff","error":"#ba1a1a","on-tertiary-fixed":"#002022","primary-fixed":"#ffdbc9","surface-container-high":"#ede7e3","surfaceElevated":"#EEE9E0","primary-container":"#aa6233","surface-tint":"#8f4d20","surface-container":"#f3ede9","error-container":"#ffdad6","primary":"#8c4a1e","outline":"#867369","tertiary-container":"#008189","surface-bright":"#fff8f4","on-primary-fixed-variant":"#723609","success":"#7A9E7E","on-secondary-container":"#486a4e","on-tertiary-container":"#f5feff","on-error":"#ffffff","secondary":"#44664a","textSecondary":"#3A2E27","on-primary-fixed":"#321200","inverse-surface":"#33302e","surface-container-lowest":"#ffffff","primary-fixed-dim":"#ffb68c","tertiary-fixed":"#90f2fa","on-surface":"#1d1b19","on-surface-variant":"#53433b","inverse-primary":"#ffb68c","background":"#fff8f4","textPrimary":"#171513","surface-variant":"#e8e1dd","surface":"#FFFEFC","surface-dim":"#dfd9d5","tertiary":"#00666d","on-secondary-fixed":"#00210b","on-tertiary":"#ffffff","on-tertiary-fixed-variant":"#004f54","inverse-on-surface":"#f6efec","on-error-container":"#93000a","outline-variant":"#d9c2b6","accent":"#C97B4A","canvas":"#FAF8F4","secondary-container":"#c3e9c5","on-primary":"#ffffff","surface-container-highest":"#e8e1dd"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"space-xs":"0.25rem",margin:"1rem","space-md":"0.75rem",gutter:"1rem","space-xl":"1.5rem","space-sm":"0.5rem","space-lg":"1rem"},fontFamily:{"body-lg":["Hanken Grotesk"],"headline-lg-mobile":["Hanken Grotesk"],"headline-lg":["Hanken Grotesk"],"body-md":["Hanken Grotesk"],"headline-md":["Hanken Grotesk"],"label-lg":["Hanken Grotesk"],"label-md":["Hanken Grotesk"],"body-sm":["Hanken Grotesk"],"headline-sm":["Hanken Grotesk"],"label-sm":["Hanken Grotesk"]},fontSize:{"body-lg":["16px",{lineHeight:"24px",fontWeight:"400"}],"headline-lg-mobile":["26px",{lineHeight:"34px",letterSpacing:"-0.02em",fontWeight:"600"}],"headline-lg":["32px",{lineHeight:"40px",letterSpacing:"-0.02em",fontWeight:"600"}],"body-md":["14px",{lineHeight:"20px",fontWeight:"400"}],"headline-md":["22px",{lineHeight:"28px",letterSpacing:"-0.01em",fontWeight:"600"}],"label-lg":["14px",{lineHeight:"20px",fontWeight:"500"}],"label-md":["12px",{lineHeight:"16px",letterSpacing:"0.02em",fontWeight:"500"}],"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"headline-sm":["18px",{lineHeight:"24px",fontWeight:"600"}],"label-sm":["11px",{lineHeight:"14px",letterSpacing:"0.04em",fontWeight:"500"}]}}}};</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-canvas text-textPrimary font-body-md text-body-md min-h-screen flex flex-col pt-safe pb-safe"><main class="flex-1 flex flex-col relative w-full bg-canvas"><div class="flex flex-col w-full max-w-[390px] mx-auto px-4 pb-8 select-none">
+<!-- Top Navigation & Brand Header -->
+<header class="w-full flex items-center justify-between pt-2 pb-4">
+<button aria-label="Go back" class="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-textPrimary hover:bg-surfaceElevated active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div class="flex flex-col items-center">
+<div class="flex items-center space-x-1">
+<span class="font-headline-sm text-headline-sm tracking-tight text-textPrimary font-bold">Kairon</span>
+<span class="w-1.5 h-1.5 rounded-full bg-accent inline-block mt-0.5"></span>
+</div>
+<span class="font-label-sm text-[10px] tracking-[0.14em] uppercase text-textSecondary font-semibold">Personal Planning System</span>
+</div>
+<!-- Balance spacer for symmetric centering -->
+<div class="w-10 -mr-2"></div>
+</header>
+<!-- 5-Segment Onboarding Progress Bar -->
+<div aria-label="Step 4 of 5: Roadmap Setup" aria-valuemax="5" aria-valuemin="1" aria-valuenow="4" class="w-full grid grid-cols-5 gap-1.5 py-2 mb-5" role="progressbar">
+<div class="h-1 rounded-full bg-accent"></div>
+<div class="h-1 rounded-full bg-accent"></div>
+<div class="h-1 rounded-full bg-accent"></div>
+<div class="h-1 rounded-full bg-accent"></div>
+<div class="h-1 rounded-full bg-surfaceElevated"></div>
+</div>
+<!-- Editorial Headline & Supporting Copy -->
+<section class="flex flex-col mb-5">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-textPrimary leading-tight mb-2">
+      How do you want to get there?
+    </h1>
+<p class="font-body-md text-body-md text-textSecondary leading-relaxed">
+      Add a roadmap you already follow, or describe the path in your own words. Kairon will organize it around your schedule.
+    </p>
+</section>
+<!-- Goal Association Context Pill -->
+<div class="flex items-center space-x-2.5 mb-5">
+<span class="font-label-sm text-[11px] uppercase tracking-wider text-textSecondary font-semibold">For goal</span>
+<button aria-expanded="false" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-surface shadow-sm text-textPrimary hover:bg-surfaceElevated transition-colors active:scale-98" id="goal-selector" type="button">
+<span class="material-symbols-outlined text-[16px] text-accent">center_focus_strong</span>
+<span class="font-label-md text-label-md font-semibold truncate max-w-[170px]" id="current-goal-label">Python &amp; Machine Learning</span>
+<span class="material-symbols-outlined text-[16px] text-textSecondary transition-transform duration-200" id="goal-chevron">expand_more</span>
+</button>
+</div>
+<!-- Goal Picker Dropdown (Hidden initially) -->
+<div class="hidden flex-col bg-surface rounded-xl p-2 mb-4 shadow-sm space-y-1" id="goal-dropdown">
+<button class="goal-option w-full text-left px-3 py-2 rounded-lg text-body-sm font-medium text-textPrimary hover:bg-surfaceElevated flex items-center justify-between" data-goal="Python &amp; Machine Learning" type="button">
+<span>Python &amp; Machine Learning</span>
+<span class="material-symbols-outlined text-accent text-[18px]">check</span>
+</button>
+<button class="goal-option w-full text-left px-3 py-2 rounded-lg text-body-sm font-medium text-textSecondary hover:bg-surfaceElevated flex items-center justify-between" data-goal="Quarterly Product Strategy" type="button">
+<span>Quarterly Product Strategy</span>
+<span class="material-symbols-outlined text-accent text-[18px] opacity-0">check</span>
+</button>
+<button class="goal-option w-full text-left px-3 py-2 rounded-lg text-body-sm font-medium text-textSecondary hover:bg-surfaceElevated flex items-center justify-between" data-goal="Endurance &amp; Half-Marathon" type="button">
+<span>Endurance &amp; Half-Marathon</span>
+<span class="material-symbols-outlined text-accent text-[18px] opacity-0">check</span>
+</button>
+</div>
+<!-- Main Roadmap Intake Options -->
+<div class="flex flex-col space-y-3.5 mb-4">
+<!-- Option 1: Natural Language & Voice Container -->
+<div class="bg-surface rounded-xl p-4 shadow-sm flex flex-col transition-all duration-200" id="describe-card">
+<div class="flex items-center justify-between mb-2">
+<label class="font-label-md text-label-md font-semibold text-textPrimary flex items-center space-x-1.5" for="roadmap-description">
+<span>Describe in your own words</span>
+</label>
+<span class="font-label-sm text-[11px] text-textSecondary" id="char-indicator">0 / 400</span>
+</div>
+<div class="relative">
+<textarea class="w-full bg-canvas/40 rounded-lg p-3 text-body-md text-textPrimary placeholder:text-textSecondary/60 focus:outline-none focus:bg-canvas transition-colors resize-none leading-relaxed" id="roadmap-description" maxlength="400" placeholder="Tell Kairon how you want to reach your goal... e.g., Start with foundational concepts, then practical exercises, followed by a capstone project." rows="3"></textarea>
+</div>
+<!-- Textarea Utility Bottom Bar -->
+<div class="flex items-center justify-between mt-3 pt-2.5">
+<button aria-label="Describe using voice" class="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-surfaceElevated hover:bg-dividerMuted/40 active:scale-95 transition-all text-textPrimary" id="voice-toggle" type="button">
+<span class="material-symbols-outlined text-[17px]" id="mic-icon">mic</span>
+<span class="font-label-sm text-label-sm font-medium" id="voice-label">Voice draft</span>
+</button>
+<span class="font-body-sm text-[11px] text-textSecondary">
+          AI arranges into stages
+        </span>
+</div>
+</div>
+<!-- OR Divider with Minimal Lines -->
+<div class="flex items-center justify-center space-x-3 py-0.5">
+<div class="flex-1 h-[1px] bg-surfaceElevated"></div>
+<span class="font-label-sm text-[11px] uppercase tracking-widest text-textSecondary font-semibold">or</span>
+<div class="flex-1 h-[1px] bg-surfaceElevated"></div>
+</div>
+<!-- Option 2: Import Existing Roadmap Card -->
+<button class="w-full bg-surface rounded-xl p-3.5 shadow-sm flex items-center justify-between text-left hover:bg-surfaceElevated/70 active:scale-[0.99] transition-all" id="import-card" type="button">
+<div class="flex items-center space-x-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed/30 flex items-center justify-center flex-shrink-0 text-accent">
+<span class="material-symbols-outlined text-[22px]">upload_file</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-lg text-label-lg font-semibold text-textPrimary truncate">Import existing roadmap</span>
+<span class="font-body-sm text-body-sm text-textSecondary">PDF, curriculum link, or syllabus image</span>
+</div>
+</div>
+<div class="w-8 h-8 rounded-full flex items-center justify-center text-textSecondary flex-shrink-0 ml-2">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</div>
+</button>
+</div>
+<!-- Hidden File Input for Import Trigger -->
+<input accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" class="hidden" id="roadmap-file-input" type="file"/>
+<!-- Secondary Manual Flow Affordance -->
+<div class="flex justify-center mb-5">
+<button class="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-lg text-accent hover:bg-surfaceElevated text-label-sm font-semibold tracking-wide transition-colors" id="manual-step-btn" type="button">
+<span class="material-symbols-outlined text-[16px]">add_circle</span>
+<span>Create manually step by step</span>
+</button>
+</div>
+<!-- Context Reassurance Callout Card -->
+<aside aria-label="Planning reassurance" class="bg-surfaceElevated rounded-xl p-3 flex items-start space-x-2.5 mb-6">
+<span class="material-symbols-outlined text-[18px] text-textSecondary flex-shrink-0 mt-0.5">info</span>
+<p class="font-body-sm text-[12px] text-textSecondary leading-snug">
+      Roadmaps define milestones and sequence. Kairon translates them into actionable weekly study blocks and daily tasks.
+    </p>
+</aside>
+<!-- Bottom Actions -->
+<footer class="flex flex-col items-center space-y-3 mt-auto">
+<button class="w-full h-12 bg-accent hover:bg-accent/90 active:scale-[0.99] text-surface font-label-lg text-[15px] font-semibold rounded-lg flex items-center justify-center space-x-2 transition-all shadow-sm" id="submit-roadmap" type="button">
+<span>Add roadmap</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+<div class="flex flex-col items-center pt-1">
+<button class="text-textSecondary hover:text-textPrimary font-label-md text-label-md font-medium transition-colors underline-offset-4 hover:underline" id="skip-step" type="button">
+        Skip for now
+      </button>
+<span class="font-body-sm text-[11px] text-textSecondary/80 mt-1 text-center">
+        You can attach or build roadmaps at any time.
+      </span>
+</div>
+</footer>
+</div>
+<script>
+  (() => {
+    // Goal context selector dropdown toggle
+    const goalSelector = document.getElementById('goal-selector');
+    const goalDropdown = document.getElementById('goal-dropdown');
+    const goalChevron = document.getElementById('goal-chevron');
+    const goalLabel = document.getElementById('current-goal-label');
+    const goalOptions = document.querySelectorAll('.goal-option');
+
+    if (goalSelector && goalDropdown && goalChevron) {
+      goalSelector.addEventListener('click', () => {
+        const isExpanded = goalSelector.getAttribute('aria-expanded') === 'true';
+        goalSelector.setAttribute('aria-expanded', (!isExpanded).toString());
+        goalDropdown.classList.toggle('hidden');
+        goalChevron.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      goalOptions.forEach((option) => {
+        option.addEventListener('click', () => {
+          const selectedValue = option.getAttribute('data-goal');
+          if (selectedValue && goalLabel) {
+            goalLabel.textContent = selectedValue;
+          }
+          goalOptions.forEach((opt) => {
+            const check = opt.querySelector('.material-symbols-outlined');
+            if (check) check.classList.add('opacity-0');
+            opt.classList.remove('text-textPrimary');
+            opt.classList.add('text-textSecondary');
+          });
+          const activeCheck = option.querySelector('.material-symbols-outlined');
+          if (activeCheck) activeCheck.classList.remove('opacity-0');
+          option.classList.add('text-textPrimary');
+          option.classList.remove('text-textSecondary');
+
+          goalDropdown.classList.add('hidden');
+          goalSelector.setAttribute('aria-expanded', 'false');
+          goalChevron.style.transform = 'rotate(0deg)';
+        });
+      });
+    }
+
+    // Character counter for roadmap description
+    const textarea = document.getElementById('roadmap-description');
+    const charIndicator = document.getElementById('char-indicator');
+    if (textarea && charIndicator) {
+      textarea.addEventListener('input', () => {
+        const count = textarea.value.length;
+        charIndicator.textContent = `${count} / 400`;
+      });
+    }
+
+    // Voice recording simulation micro-interaction
+    const voiceToggle = document.getElementById('voice-toggle');
+    const micIcon = document.getElementById('mic-icon');
+    const voiceLabel = document.getElementById('voice-label');
+    let isListening = false;
+
+    if (voiceToggle && micIcon && voiceLabel && textarea) {
+      voiceToggle.addEventListener('click', () => {
+        isListening = !isListening;
+        if (isListening) {
+          voiceToggle.classList.add('bg-accent', 'text-surface');
+          voiceToggle.classList.remove('bg-surfaceElevated', 'text-textPrimary');
+          micIcon.textContent = 'graphic_eq';
+          voiceLabel.textContent = 'Listening...';
+          
+          if (!textarea.value) {
+            setTimeout(() => {
+              if (isListening) {
+                textarea.value = "Phase 1: Foundations of Python syntax and NumPy. Phase 2: Supervised learning models. Phase 3: Deploying a simple classifier.";
+                textarea.dispatchEvent(new Event('input'));
+              }
+            }, 1200);
+          }
+        } else {
+          voiceToggle.classList.remove('bg-accent', 'text-surface');
+          voiceToggle.classList.add('bg-surfaceElevated', 'text-textPrimary');
+          micIcon.textContent = 'mic';
+          voiceLabel.textContent = 'Voice draft';
+        }
+      });
+    }
+
+    // Import click triggers native hidden file picker
+    const importCard = document.getElementById('import-card');
+    const fileInput = document.getElementById('roadmap-file-input');
+    if (importCard && fileInput) {
+      importCard.addEventListener('click', () => {
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          const title = importCard.querySelector('.font-label-lg');
+          const sub = importCard.querySelector('.font-body-sm');
+          if (title) title.textContent = file.name;
+          if (sub) sub.textContent = 'Attached successfully - ready to synthesize';
+          importCard.classList.add('bg-secondary-fixed/40');
+        }
+      });
+    }
+
+    // Manual step by step affordance fill
+    const manualBtn = document.getElementById('manual-step-btn');
+    if (manualBtn && textarea) {
+      manualBtn.addEventListener('click', () => {
+        textarea.value = "1. Introduction & Setup\n2. Core Exercises & Drills\n3. Practical Evaluation";
+        textarea.focus();
+        textarea.dispatchEvent(new Event('input'));
+      });
+    }
+
+    // Primary CTA submission feedback
+    const submitBtn = document.getElementById('submit-roadmap');
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        submitBtn.innerHTML = `
+          <span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+          <span>Synthesizing roadmap...</span>
+        `;
+        setTimeout(() => {
+          submitBtn.innerHTML = `
+            <span class="material-symbols-outlined text-[18px]">check</span>
+            <span>Roadmap linked</span>
+          `;
+          submitBtn.classList.remove('bg-accent');
+          submitBtn.classList.add('bg-success');
+        }, 800);
+      });
+    }
+  })();
+</script></main></body></html>
