@@ -1,3178 +1,564 @@
-# DESIGN.md — Adaptive Personal Planning System
+# DESIGN.md — Kairon Design System (v2)
 
-**Status:** UI/UX Design System Baseline  
-**Product:** Adaptive Personal Planning System  
-**Client:** Flutter mobile application  
-**Design source:** Approved product palette + provided visual reference + product architecture  
-**Design workflow:** DESIGN.md → Stitch → approved screens → Flutter implementation → visual verification  
+**Status:** Approved design system baseline — derived from the 21 approved Stitch screens
+**Product:** Kairon — Adaptive Personal Planning System
+**Client:** Flutter (Android first, iOS-ready)
+**Version:** 2.0 (2026-12-01)
+**Supersedes:** v1 (pre-Stitch spec, archived verbatim at `Kairon_Documentation/Stitch_Ui_Screens/design_reference/stitch/raw_metadata/DESIGN_1_original.md`)
+**Visual reference:** `Kairon_Documentation/Stitch_Ui_Screens/design_reference/stitch/screenshots/screen_01.png … screen_21.png`
 **Primary design principle:** Simple, calm, adaptive, useful.
+
+> **How to read this document.** v1 was written *before* the screens existed and served as the Stitch prompt. v2 is written *from* what Stitch produced and the team approved. Where the two disagreed, Section 2 records the decision. The Stitch HTML/Tailwind exports have been removed; this file plus the PNG screenshots are the full hand-off to Flutter. **Flutter code is the implementation source of truth once a screen ships.**
 
 ---
 
-# 1. Design Objective
+# 1. Design Objective & North Star
 
-The application must feel like a **quiet planning assistant**, not a traditional productivity dashboard.
+Kairon must feel like **a calm assistant that helps me decide what to do next** — not a dashboard that shows everything about my life.
 
-The interface should help the user answer:
+Every screen helps the user answer one or more of:
 
 1. What matters now?
 2. What should I do next?
-3. Why is it scheduled?
+3. Why is it scheduled there?
 4. How much time do I have?
-5. What changed?
-6. What happens if reality changes?
+5. What changed — and why?
 
-The visual system must therefore prioritize:
+Visual priorities (unchanged from v1): clarity over decoration · hierarchy over density · action over information volume · calm over gamification · consistency over novelty · progressive disclosure · whitespace over extra cards · meaningful color only.
 
-- clarity over decoration
-- hierarchy over density
-- action over information volume
-- calmness over gamification
-- consistency over novelty
-- progressive disclosure over crowded screens
-- readable typography over fashionable typography
-- strong whitespace over excessive cards
-- meaningful color over decorative color
+**Visual direction: Warm Editorial Minimalism** — paper-like surfaces on a warm neutral canvas, espresso type, one terracotta accent, sage green only for "done", flat border-first elevation.
 
-The UI must never feel like an AI-generated template.
+The user journey the UI encodes:
+
+```text
+UNDERSTAND → DECIDE → ACT → OBSERVE → ADAPT
+```
 
 ---
 
-# 2. Design Direction
+# 2. Design Decision Record (v1 spec ↔ approved Stitch screens)
 
-## 2.1 Visual Character
+| # | Topic | v1 spec said | Stitch screens did | **v2 decision** | Why |
+|---|---|---|---|---|---|
+| D1 | Typeface | Schibsted Grotesk | Hanken Grotesk on 18/21 screens; Schibsted on S14–16 | **Hanken Grotesk only** | Matches the approved majority; one family rule kept. Swapping is a one-token change in `AppTypography` if the team reverts. |
+| D2 | Type scale | 11-step scale (Display 40 … Micro 11) | Material-style 10-step scale (32 … 11) | **Stitch scale (Section 4)** | It's what the screens were tuned against. |
+| D3 | Icon family | Lucide outline | Material Symbols Outlined | **Material Symbols Outlined**, weight 300–400, FILL 0 (FILL 1 only for selected/semantic state) | Native to Flutter (`material_symbols_icons`), matches every screenshot, no SVG pipeline. |
+| D4 | Bottom nav | 4 tabs: Today / Plan / Goals / More | 5 tabs: Today / Plan / Goals / Resources / Settings | **5 tabs** (Section 9.3) | Consistent across all 8 workspace screens; Resources is a first-class concept in the product. |
+| D5 | Nav icons | — | Inconsistent across screens (`home`/`calendar_today`, `adjust`/`flag`, `auto_stories`/`menu_book`/`folder_open`) | **Normalized** (Section 9.3) | Stitch drift; one mapping only. |
+| D6 | Radii | Button/input 10, card 16 | Mostly 12 (`rounded-xl`), some 10 and 16 | **Controls 12, cards 16** (Section 6) | Normalize the drift; 12 dominates the export. |
+| D7 | Shadows / blur | Borders before shadows; no glass | Warm-tinted micro-shadows; `backdrop-blur-xl` on bars | **Warm micro-shadows allowed (tokens only). No blur** — bars use 95 % opaque surface instead | Blur is expensive on low-end Android and v1 forbids glass. |
+| D8 | Extra palette | 8 locked colors + dark | Material-generated `primary #8c4a1e`, `tertiary #00666d`, etc. in Tailwind config | **Ignored** except `error` | Generated noise; not part of the brand. Teal tertiary is explicitly rejected. |
+| D9 | Error color | "introduce locally only if required" | `#BA1A1A` used 3× | **`error #B3412E`** (warm red, Section 3.3) | Needed for form validation/accessibility; warm-shifted so it doesn't fight the palette. |
+| D10 | Hero copy | "Plan around your real life." | "Your time. / Planned intelligently." | **Stitch copy** | Approved screen. |
+| D11 | Screen set | 21 planned screens incl. Voice, Notifications, Integrations, Settings | 21 screens focused on onboarding → execution → adaptive loop | **Stitch set is "Wave 1"; missing screens become "Wave 2"** (Section 15) | Don't block development on screens not yet designed. |
+| D12 | Debug labels | — | Top bars contain "Screen 11 \| Initial Plan", "Screen 14 — Goals & Roadmaps" | **Remove**; titles are just "Plan", "Goals", etc. | Stitch artefacts. |
+| D13 | Focus Mode | Optional dark mode | Screen 18 is dark | **Focus Mode is always dark**; app-wide dark theme is later | Contained scope. |
 
-The product should feel:
-
-- warm
-- premium
-- calm
-- intelligent
-- human
-- minimal
-- slightly editorial
-- contemporary
-- trustworthy
-- practical
-
-It should **not** feel:
-
-- corporate-blue
-- generic SaaS
-- neon AI
-- glassmorphic
-- crypto-like
-- excessively rounded
-- gamified
-- dashboard-heavy
-- visually noisy
-
-## 2.2 Core Visual Idea
-
-Use the approved warm neutral canvas as the visual field.
-
-Use espresso tones for hierarchy.
-
-Use the orange accent as the **single recognizable brand signal**.
-
-Use the green only for semantic success/completion.
-
-Do not introduce additional decorative colors.
+Any future deviation from these tokens is a **design-system change**, not a per-screen choice (see Section 19).
 
 ---
 
-# 3. Approved Color System
+# 3. Color System
 
-The following colors are locked.
+## 3.1 Core light tokens (locked)
+
+| Token (`AppColors.`) | Hex | Role |
+|---|---|---|
+| `canvas` | `#FAF8F4` | App/page background, top bars over content |
+| `surface` | `#FFFEFC` | Cards, inputs, sheets, list rows, bottom nav |
+| `surfaceElevated` | `#EEE9E0` | Fixed-commitment blocks, chips/pills, progress tracks, banners, secondary buttons, icon wells |
+| `dividerMuted` | `#C9B89D` | 1px borders (used at 30–60 % opacity), separators, inactive timeline nodes |
+| `textPrimary` | `#171513` | Titles, task names, key numbers, active tab label |
+| `textSecondary` | `#3A2E27` | Supporting text, metadata, timestamps (often at 60–80 % opacity for tertiary text) |
+| `accent` | `#C97B4A` | Primary CTA, active nav/tab, progress fill, "NOW" markers, planned-session left bar, selected day |
+| `success` | `#7A9E7E` | Completed tasks/blocks/milestones, checked checkboxes, confirmations |
+
+## 3.2 Derived tokens (use these instead of ad-hoc opacity)
+
+| Token | Value | Observed use |
+|---|---|---|
+| `accentSubtle` | `#C97B4A` @ 16 % on surface ≈ `#F4E4D8` | "Focus block" pill bg, selected chip bg |
+| `successSubtle` | `#7A9E7E` @ 16 % ≈ `#E6EDE4` | "Completed" pill bg |
+| `textTertiary` | `#3A2E27` @ 64 % | Muted metadata, completed-row text, helper text |
+| `dividerSubtle` | `#C9B89D` @ 40 % | Default card border |
+| `scrim` | `#171513` @ 40 % | Dialog backdrop |
+| `onAccent` | `#FFFEFC` | Text/icons on accent buttons |
+
+## 3.3 Semantic
+
+| Token | Hex | Rule |
+|---|---|---|
+| `error` | `#B3412E` | Form errors and destructive confirmations only. Always paired with text + icon. Never a brand color. |
+| `errorSubtle` | `#B3412E` @ 12 % | Error banner background |
+
+There is **no warning color**. "Rescheduled", "moved", "at risk" use `accent` + an explicit label — rescheduling must never look alarming.
+
+## 3.4 Focus Mode (dark) tokens — Screen 18
 
 | Token | Hex | Role |
 |---|---|---|
-| `canvas` | `#FAF8F4` | Main application background |
-| `surface` | `#FFFEFC` | Cards, sheets, list items |
-| `surfaceElevated` | `#EEE9E0` | Elevated containers, modal surfaces, secondary surfaces |
-| `dividerMuted` | `#C9B89D` | Borders, separators, inactive structural elements |
-| `textPrimary` | `#171513` | Headings, primary text, important values |
-| `textSecondary` | `#3A2E27` | Supporting text, metadata, timestamps |
-| `accent` | `#C97B4A` | CTA, active states, selected controls, progress, streak emphasis |
-| `success` | `#7A9E7E` | Completed state, successful actions, positive progress |
-| `darkCanvas` | `#171513` | Optional Focus Mode background |
-| `darkSurface` | `#1E1B19` | Dark-mode cards |
-| `darkSurfaceAlt` | `#262220` | Dark-mode secondary surfaces |
-| `onDarkPrimary` | `#FFFEFC` | Primary dark-mode text |
+| `darkCanvas` | `#171513` | Page background |
+| `darkSurface` | `#1E1B19` | Timer card, checklist rows |
+| `darkSurfaceAlt` | `#262220` | Secondary buttons, icon wells, unchecked checkbox |
+| `onDarkPrimary` | `#FAF8F4` | Primary text |
+| `onDarkSecondary` | `#C9B89D` | Metadata, labels |
+| `accent` / `success` | unchanged | Accent stays `#C97B4A` in dark |
 
-## 3.1 Color Rules
+## 3.5 Color rules
 
-### `#FAF8F4`
-
-Use for:
-
-- application background
-- page background
-- empty space
-- navigation background where appropriate
-
-Do not use it for:
-
-- primary text
-- buttons
-- active icons
-
-### `#FFFEFC`
-
-Use for:
-
-- task cards
-- goal cards
-- resource rows
-- modal/sheet content
-- input surfaces
-- important containers
-
-### `#EEE9E0`
-
-Use for:
-
-- elevated secondary containers
-- filter chips
-- subtle information groups
-- selected-but-not-primary backgrounds
-- modal backdrop surfaces where needed
-
-Do not use large amounts of it as a second page background.
-
-### `#C9B89D`
-
-Use sparingly for:
-
-- dividers
-- 1px borders
-- inactive structural boundaries
-- subtle separators
-
-Do not use it for body text.
-
-### `#171513`
-
-Use for:
-
-- page titles
-- task titles
-- high-priority information
-- primary navigation labels
-- large numbers
-- hero copy
-
-### `#3A2E27`
-
-Use for:
-
-- descriptions
-- metadata
-- supporting labels
-- secondary navigation
-- timestamps
-
-Do not use it as a substitute for the primary text token when strong hierarchy is required.
-
-### `#C97B4A`
-
-This is the brand color.
-
-Use for:
-
-- primary CTA
-- selected tab indicator
-- active navigation icon
-- progress bars
-- focus indicators
-- selected date
-- important interactive controls
-- streak highlights
-- accent word in hero copy
-- meaningful schedule-change emphasis
-
-Do not use it:
-
-- on every card
-- for large decorative backgrounds
-- for all icons
-- for every heading
-- as a gradient
-
-The accent must remain visually scarce enough to remain meaningful.
-
-### `#7A9E7E`
-
-Use only for semantic success:
-
-- completed task
-- completed milestone
-- successful save
-- positive confirmation
-- completed schedule block
-
-Do not use green as a second brand color.
+- Accent is **scarce**: one primary CTA per screen, the active nav item, progress, and "now/changed" markers. Never a large background, never a gradient, never on every card.
+- Green means **done** — nothing else. Not a second brand color.
+- Gradients: **none**. Glassmorphism / blur: **none**. Colored glows: **none**.
+- Third-party brand color appears only inside third-party logos (Google "G" on auth).
+- No widget hard-codes a hex value. `Color(0xFF…)` lives only in `core/theme/app_colors.dart`.
 
 ---
 
 # 4. Typography
 
-## 4.1 Primary Typeface — Schibsted Grotesk
+## 4.1 Family
 
-**Primary font: Schibsted Grotesk.**
+**Hanken Grotesk** (Google Fonts, SIL OFL) for everything. No second UI family. Numeric displays (timer, stats) use `FontFeature.tabularFigures()`.
 
-This is the final typography choice.
+Production note: bundle the font files under `mobile/assets/fonts/` (weights 400/500/600/700) rather than fetching at runtime; `google_fonts` is acceptable during early development only, with `GoogleFonts.config.allowRuntimeFetching = false` in release builds.
 
-Reasoning:
+## 4.2 Scale (`AppTypography.`)
 
-- It is available through the Google Fonts ecosystem.
-- It was designed as a digital-first type family.
-- Its regular weight was explicitly optimized for digital interface text.
-- It has enough personality to avoid looking like a default SaaS UI.
-- It supports both headline and body usage.
-- It provides multiple weights without requiring a second typeface.
-- Its variable-font approach allows efficient use of multiple weights.
+| Token | Size / Line height | Weight | Tracking | Typical use |
+|---|---|---|---|---|
+| `headlineLg` | 32 / 40 | 600 | −0.02 em | Onboarding/editorial heroes ("Your time.") |
+| `headlineLgMobile` | 26 / 34 | 600 | −0.02 em | Page titles on small phones |
+| `headlineMd` | 22 / 28 | 600 | −0.01 em | Section heads ("Today's Schedule"), hero task titles |
+| `headlineSm` | 18 / 24 | 600 | 0 | Card titles, list group headers |
+| `bodyLg` | 16 / 24 | 400 | 0 | Lead paragraphs, timeline task names |
+| `bodyMd` | 14 / 20 | 400 | 0 | Default body, descriptions |
+| `bodySm` | 12 / 16 | 400 | 0 | Metadata, captions |
+| `labelLg` | 14 / 20 | 500 (600 on buttons) | 0 | Buttons, inputs, tabs |
+| `labelMd` | 12 / 16 | 500 | +0.02 em | Pills, nav labels, chips |
+| `labelSm` | 11 / 14 | 500 | +0.04 em | UPPERCASE eyebrows ("NOW", "TOMORROW", "FOCUS MODE") |
+| `display` *(special)* | 56–64 / 1.0 | 600 | −0.03 em, tabular | Focus Mode countdown only |
 
-The typeface was created by Bakken & Bæck for Schibsted and is released under the SIL Open Font License. The official typeface documentation describes it as digital-first, functional, and suitable for both headline and copy use.
+Observed in screenshots: Today page title ("Today") renders at ~32/600; task titles in the NOW card at 22/600. Uppercase is used only for short eyebrows (`labelSm`, tracking 0.04–0.08 em).
 
-Google Fonts reference:
+## 4.3 Rules
 
-`https://fonts.google.com/specimen/Schibsted+Grotesk`
+- Hierarchy through size/weight/color — never by switching fonts.
+- Weights in use: 400, 500, 600, 700 (700 only for wordmark/rare emphasis). Never whole screens bold.
+- Hero accent pattern: second line in `accent` ("Your time." / **"Planned intelligently."**). Accent ≤ ~30 % of a heading.
+- Support system text scaling up to 1.3× without clipping; long titles wrap to 2 lines then ellipsize.
 
-Official typeface information:
+---
 
-`https://schibsted.com/about/schibsteds-visual-design/our-typeface/`
+# 5. Spacing & Layout
 
-## 4.2 No Secondary UI Font
+## 5.1 Scale (`AppSpacing.`) — 4 px base
 
-Do **not** introduce a second sans-serif family.
-
-One strong type family creates:
-
-- stronger brand recognition
-- fewer rendering differences
-- simpler Flutter theming
-- easier Stitch-to-code translation
-- fewer font assets
-- better visual consistency
-
-Use typography hierarchy through:
-
-- size
-- weight
-- line height
-- spacing
-- color
-
-not by switching fonts.
-
-## 4.3 Font Weight Rules
-
-Use:
-
-| Weight | Use |
+| Token | px |
 |---|---|
-| 400 | body, descriptions, normal labels |
-| 500 | controls, metadata with emphasis, navigation |
-| 600 | section headings, card titles, selected labels |
-| 700 | primary headings, important task titles |
-| 800 | hero/display emphasis only |
-| 900 | avoid in normal UI |
+| `xs` | 4 |
+| `sm` | 8 |
+| `md` | 12 |
+| `lg` | 16 |
+| `xl` | 24 |
+| `xxl` | 32 |
+| `xxxl` | 48 |
 
-Do not make entire screens bold.
+`gutter` = `margin` = 16 (horizontal page padding). Comfortable sections may use 20; heroes 24. Never 32 px page padding on phones.
 
-## 4.4 Typography Scale
+## 5.2 Layout rules (from screens)
 
-### Mobile
-
-| Style | Size | Weight | Line Height |
-|---|---:|---:|---:|
-| Display | 40 | 700 | 44 |
-| Hero | 34 | 700 | 38 |
-| H1 | 28 | 700 | 34 |
-| H2 | 22 | 700 | 28 |
-| H3 | 18 | 600 | 24 |
-| Body Large | 17 | 400 | 25 |
-| Body | 15 | 400 | 22 |
-| Body Medium | 15 | 500 | 22 |
-| Label | 13 | 500 | 18 |
-| Caption | 12 | 400 | 17 |
-| Micro | 11 | 500 | 15 |
-
-### Tablet/Desktop
-
-Increase display and heading sizes modestly, not proportionally across every component.
-
-Maximum readable text width:
-
-- body: approximately 60–70 characters per line
-- long-form content: approximately 65–75 characters per line
-
-Avoid full-width paragraphs.
-
-## 4.5 Letter Spacing
-
-Use natural/default tracking for body text.
-
-Slightly tighten large headings when needed.
-
-Do not use large positive tracking on UI labels.
-
-Uppercase labels should be rare.
-
-## 4.6 Hero Typography Pattern
-
-The marketing/welcome hero may use an accent word or phrase:
-
-> Plan around your **real life.**
-
-Where:
-
-- `Plan around your` = `#171513`
-- `real life.` = `#C97B4A`
-
-The accent should be a semantic phrase, not random decoration.
-
-Do not highlight more than approximately 20–30% of the hero heading.
+- Design width **390 dp**, single column. Respect safe areas (`SafeArea` top/bottom).
+- Section spacing: 24–32 between sections, 8–12 between cards in a list, 16 inside cards.
+- Workspace screens reserve bottom space for the nav bar (content padding-bottom ≈ 96).
+- Onboarding/review screens use a **sticky bottom CTA area** (primary + optional text action), not a bottom nav.
+- Horizontal scrolling only for: 7-day strip, filter chips. Hide scrollbars.
+- Left-aligned editorial layout everywhere except Splash (S01), Plan Generation (S10) and Focus timer (S18), which are optically centered.
+- Tablet: cap content at ~600 dp and center; two-pane later. No separate visual language per platform.
 
 ---
 
-# 5. Layout System
+# 6. Shape — Radii (`AppRadii.`)
 
-## 5.1 Spacing Base
+| Token | px | Use |
+|---|---|---|
+| `xs` | 4 | Progress bars, checkbox, tiny tags |
+| `sm` | 8 | Small controls, icon wells, day-strip cells |
+| `md` | 12 | **Buttons, inputs, banners, menus** |
+| `lg` | 16 | **Cards**, schedule blocks, NOW card |
+| `xl` | 24 | Bottom-sheet top corners, dialogs |
+| `full` | 999 | Pills/chips, avatar, status badges, nav indicator dot |
 
-Use an 4px base grid.
-
-Preferred values:
-
-```text
-4
-8
-12
-16
-20
-24
-32
-40
-48
-64
-80
-96
-```
-
-Avoid arbitrary values unless a visual alignment problem genuinely requires one.
-
-## 5.2 Mobile Horizontal Padding
-
-Default:
-
-```text
-16px
-```
-
-Comfortable content sections:
-
-```text
-20px
-```
-
-High-impact hero sections:
-
-```text
-24px
-```
-
-Do not use 32px page padding on small phones.
-
-## 5.3 Section Spacing
-
-Small:
-
-```text
-16–20px
-```
-
-Normal:
-
-```text
-24–32px
-```
-
-Major sections:
-
-```text
-40–56px
-```
-
-Hero separation:
-
-```text
-56–80px
-```
-
-## 5.4 Grid
-
-Mobile:
-
-- one primary content column
-- occasional horizontal scrolling only for intentionally compact collections
-
-Tablet:
-
-- 2 columns where useful
-
-Large screens:
-
-- 2–3 columns depending on content density
-
-Do not turn every list into a card grid.
+Do not pill-shape buttons. Left accent bars on planned blocks are 3–4 px wide and follow the card's left radius.
 
 ---
 
-# 6. Border Radius
+# 7. Elevation (`AppElevation.`)
 
-The visual system should be softly rounded, not excessively rounded.
+Mostly flat. Border first, shadow second. Shadows are warm-tinted (`#3A2E27`), never black-heavy, never colored-glow (the Stitch accent-glow CTA shadow is dropped).
 
-| Component | Radius |
-|---|---:|
-| Small control | 8px |
-| Input | 10px |
-| Button | 10px |
-| Card | 16px |
-| Large card | 20px |
-| Bottom sheet | 24px top corners |
-| Dialog | 20px |
-| Avatar | 50% |
-| Chip | 999px |
+| Level | Treatment | Use |
+|---|---|---|
+| 0 | none | Page, text sections |
+| 1 | 1px `dividerSubtle` border | Cards, inputs, rows |
+| 2 | border + `0 1px 8px rgba(58,46,39,0.04)` | NOW card, summary pill, elevated cards |
+| 3 | `0 -2px 12px rgba(58,46,39,0.04)` | Bottom nav bar (top hairline + shadow) |
+| 4 | `0 4px 16px rgba(58,46,39,0.10)` | Menus, dialogs, sheets |
 
-Avoid using 999px/pill shapes for every component.
+Selection ring: `0 0 0 1.5px accent` (selected domain card S04). Focus ring: 2 px accent outline.
 
 ---
 
-# 7. Elevation and Shadows
+# 8. Iconography
 
-The product should look mostly flat.
+- **Material Symbols Outlined** via `material_symbols_icons` (`Symbols.*`). Weight 300 default, 400 for nav; optical size 20–24.
+- FILL 0 everywhere; FILL 1 only for the active nav item or a semantic status (checked, completed).
+- Sizes: 16 (inline meta), 18–20 (buttons/rows), 22–24 (bars/nav). Touch target ≥ 44×44 regardless of glyph size.
+- No emoji as UI. No mixed icon sets. `auto_awesome` (sparkle) **only** where AI actually ran.
 
-Use borders before shadows.
+## 8.1 Canonical icon map
 
-### Level 0
+| Meaning | Symbol | Meaning | Symbol |
+|---|---|---|---|
+| Today | `home` | Back | `arrow_back` |
+| Plan | `calendar_month` | Close / Exit | `close` |
+| Goals | `adjust` | More | `more_horiz` |
+| Resources | `menu_book` | Notifications | `notifications` |
+| Settings | `settings` | Profile | `person` |
+| Add | `add` | Edit | `edit` |
+| Fixed commitment | `lock` | Time / scheduled | `schedule` |
+| Buffer / commute | `directions_walk` | Gym/fitness | `fitness_center` |
+| Plan changed | `tune` | Moved/redistributed | `alt_route` / `sync_alt` |
+| Completed | `check_circle` | Info | `info` |
+| Start session | `play_arrow` | Pause | `pause` |
+| Finish | `flag` | Note | `edit_note` |
+| Voice | `mic` | Upload / import | `upload_file` |
+| External link | `open_in_new` | Privacy / secure | `lock` / `verified_user` |
+| AI assist (real AI only) | `auto_awesome` | Code resource | `code` |
 
-No border/shadow.
+## 8.2 Brand assets (keep)
 
-Used for:
-
-- page background
-- ordinary text sections
-
-### Level 1
-
-1px `#C9B89D` border at low visual prominence.
-
-Used for:
-
-- cards
-- inputs
-- list rows where needed
-
-### Level 2
-
-Very subtle shadow for:
-
-- floating action controls
-- dialogs
-- bottom sheets
-- menus
-
-Never use large dark shadows.
-
-No glassmorphism.
-
-No glowing shadows.
-
-No colored shadows.
+- `assets/logos/kairon_emblem_screen_01.svg` — 72×72 emblem (espresso frame + rhythm bars + accent dot). Use for splash and app icon source.
+- Wordmark: "Kairon" in Hanken Grotesk 600–700 + accent-colored period/dot ("Kairon.").
+- `assets/logos/google_g_logo_screen_03.svg` — official Google "G" for the auth button only.
+- `dashed_connector_screen_02.svg` is decorative and replaced by a Flutter `CustomPainter`; not needed as an asset.
 
 ---
 
-# 8. Buttons
+# 9. Components
 
-## 8.1 Primary Button
+Each component lists anatomy, tokens, and states. Build them in `mobile/lib/shared/widgets/` **only when a second feature needs them** (until then they live inside the feature).
 
-Purpose:
+## 9.1 Buttons
 
-- create
-- save
-- generate
-- continue
-- confirm
-- schedule
-- complete where appropriate
+| Variant | Spec | Examples |
+|---|---|---|
+| **Primary** | bg `accent`, text `onAccent` `labelLg/600`, radius `md`, min height 48 (52 for sticky CTAs), full-width in forms/CTAs, optional leading icon (gap 8) | Get started, Continue, Create my plan, Use this plan, Start session, Mark step complete |
+| **Secondary** | bg `surface` + 1px `dividerMuted` border, text `textPrimary` — or bg `surfaceElevated` w/o border on cards | Continue with Google/email, Add manually, Adjust plan, Reschedule window, Move, Open detail |
+| **Tertiary / text** | no bg, text `textSecondary` (or `accent` for inline links like "Details", "View schedule →") | Skip for now, Save as draft, Cancel setup, Something changed? |
+| **Icon button** | 40–44 square, radius `md`, transparent or `surface` with border (e.g., the "+" on Today) | add, notifications, more_horiz |
+| **Dark (Focus)** | Primary = accent; secondary = `darkSurfaceAlt` with subtle border | Pause session / Finish session |
+| **Destructive** | Secondary style + `error` text/icon, always behind a confirm dialog | Delete step, Delete account |
 
-Style:
+States: default · pressed (≈8 % darker overlay, no bounce/scale) · focused (2 px accent ring) · disabled (38 % opacity, no accent) · loading (spinner replaces label, width locked, no double submit). Only **one** primary button per screen region.
 
-- background: `#C97B4A`
-- text: `#FFFEFC`
-- radius: 10px
-- height: 48px minimum
-- horizontal padding: 18–20px
-- label weight: 600
-- icon optional
-- icon-to-label gap: 8px
+## 9.2 Top bars
 
-Example:
+1. **Workspace root bar** (S12, S13, S14, S21): left "Kairon•" wordmark + `|` + section title (`Today`/`Plan`/`Goals`); right `notifications` icon + 40 px accent-filled avatar (`person`). Background `canvas`, sticky, hairline on scroll.
+2. **Detail bar** (S15–S17, S19): `arrow_back`/`close` + breadcrumb label ("Roadmaps", "Python & ML", "Step Detail"), right `more_horiz` + avatar.
+3. **Onboarding bar** (S04–S09): `arrow_back` left, centered "Kairon." lockup, right spacer; below it the **5-segment progress bar** (segments 4 px high, radius full, gap 6; filled = `accent`, empty = `surfaceElevated`).
+4. **Focus bar** (S18): `close` "Exit", centered "• FOCUS MODE" eyebrow, `more_horiz` + avatar, on `darkCanvas`.
 
-```text
-[  Generate My Plan  ]
-```
+## 9.3 Bottom navigation (workspace shell)
 
-Do not place multiple primary buttons beside each other.
+5 destinations, fixed, bg `surface` @ 95 %, top hairline `dividerSubtle`, elevation level 3, height 64 + safe area.
 
-## 8.2 Secondary Button
+| Tab | Icon | Screens |
+|---|---|---|
+| Today | `home` | S12, S20 |
+| Plan | `calendar_month` | S13, S21 |
+| Goals | `adjust` | S14, S15, S16, S17 |
+| Resources | `menu_book` | Wave 2 |
+| Settings | `settings` | Wave 2 |
 
-Background:
+Active: icon + label `textPrimary`/`accent`, 4 px accent dot under the label. Inactive: `textSecondary`. Implemented with `go_router` `StatefulShellRoute` so each tab keeps its own stack. Hidden on onboarding, plan generation, and Focus Mode.
 
-- `#FFFEFC`
+## 9.4 Cards & banners
 
-Border:
+- **Base card:** `surface`, radius `lg`, 1px `dividerSubtle`, padding 16. Whole-card tap when one destination; secondary actions in a `more_horiz` menu — never 3–4 visible buttons.
+- **NOW / Up-next hero card** (S12, S20): 4 px left accent bar · eyebrow "● NOW · 17:00 – 18:15 (1H 15M)" in `accent labelSm` · status pill ("Focused") · title `headlineMd` · context line "Roadmap: … · Stage 1" `bodyMd textSecondary` · resource chip (`surfaceElevated`, `menu_book` icon) · full-width primary "Start session". Elevation 2.
+- **Daily summary pill** (S12): "3 planned sessions · 2h 45m" left, "1 of 3 completed" right, linear progress beneath.
+- **Adaptive banner** (S11–S20): `surfaceElevated`, radius `md`, leading `tune` icon in `textSecondary`, **bold lead** ("Plan updated") + one-line reason, trailing accent "Details" link and optional `close`. Max 2 lines; expanded detail lives on S20/Rescheduling view. Appears **only when something materially changed**.
+- **Goal card** (S14): eyebrow (priority · target date), title, one-line outcome, progress bar + %, "Next step" row, "N sessions this week". No more than one metric row.
+- **Resource row** (S08, S15–S18): 40 px icon well (`surfaceElevated`, type icon), title, "Type · progress" meta, trailing `open_in_new`.
+- **Summary/edit card** (S09): label, value, trailing "Edit" text button.
+- **Stat trio** (S11, S19): three equal columns — big number `headlineMd`, caption `bodySm`. Max three. No KPI grids elsewhere.
 
-- `#C9B89D`
+## 9.5 Schedule blocks (the core component)
 
-Text:
+One `ScheduleBlock` widget, variant by state:
 
-- `#171513`
-
-Use for:
-
-- cancel
-- secondary action
-- view details
-- edit
-
-## 8.3 Tertiary/Text Button
-
-No filled background.
-
-Text:
-
-- `#3A2E27`
-
-On interaction:
-
-- text becomes `#171513`
-- optional 1px underline only when semantically useful
-
-## 8.4 Destructive Button
-
-Do not introduce a new red brand color.
-
-For destructive actions:
-
-- neutral outlined button
-- explicit confirmation dialog
-- use text and iconography to communicate danger
-- semantic error color may be introduced locally only when required by accessibility/system semantics
-
-The product palette remains unchanged.
-
-## 8.5 Button States
-
-Every button must define:
-
-```text
-Default
-Hover — desktop/web only
-Pressed
-Focused
-Disabled
-Loading
-Success — only where useful
-```
-
-### Hover
-
-For primary:
-
-- background shifts slightly darker through a controlled tonal variant
-- no gradient
-- no scaling animation
-
-### Pressed
-
-- slightly darker surface
-- no bounce
-- no large scale-down
-
-### Focused
-
-- visible 2px focus ring using the accent family
-- must not rely only on color
-
-### Disabled
-
-- reduce contrast
-- remove strong accent emphasis
-- maintain readable text
-
-### Loading
-
-Replace or supplement label with progress indicator.
-
-Do not allow double submission.
-
----
-
-# 9. Cards
-
-Cards are important but must not dominate the application.
-
-## 9.1 Card Anatomy
-
-Preferred:
-
-```text
-┌──────────────────────────────┐
-│ Eyebrow / status              │
-│                              │
-│ Task title                    │
-│ Supporting information        │
-│                              │
-│ metadata     action           │
-└──────────────────────────────┘
-```
-
-## 9.2 Task Card
-
-Use:
-
-- `#FFFEFC` background
-- 16px radius
-- optional 1px muted border
-- 16px internal padding
-
-Hierarchy:
-
-1. task title
-2. scheduled time
-3. duration
-4. goal/roadmap context
-5. status
-
-Do not put every available task attribute on the card.
-
-## 9.3 Goal Card
-
-Show:
-
-- goal name
-- concise outcome
-- progress
-- next milestone
-
-Use progress visually but do not show five metrics simultaneously.
-
-## 9.4 Resource Card
-
-Show:
-
-- resource type icon
-- title
-- source
-- estimated time if available
-- progress if started
-
-Avoid huge thumbnails unless the resource itself is visual.
-
-## 9.5 Card Interaction
-
-Whole-card tap is acceptable when the entire card has one destination.
-
-If multiple actions exist:
-
-- keep the primary navigation target clear
-- place secondary actions in a menu
-- avoid three or four visible buttons inside a card
-
----
-
-# 10. Inputs and Forms
-
-## 10.1 Input
-
-Default:
-
-- surface: `#FFFEFC`
-- border: `#C9B89D`
-- radius: 10px
-- height: 48–52px
-- label above input
-- helper text below when necessary
-
-Focused:
-
-- border: `#C97B4A`
-- visible focus treatment
-
-Error:
-
-- use semantic error treatment
-- do not rely only on red border
-- provide text explanation
-
-## 10.2 Form Principles
-
-- one decision per step where possible
-- progressive disclosure
-- no giant forms
-- use sensible defaults
-- preserve user input
-- never erase entered data because validation failed
-
----
-
-# 11. Navigation
-
-## 11.1 Primary Mobile Navigation
-
-Use a four-destination bottom navigation model:
-
-```text
-Today
-Plan
-Goals
-More
-```
-
-### Today
-
-Home/dashboard.
-
-### Plan
-
-Daily schedule + weekly calendar.
-
-### Goals
-
-Goals + roadmaps.
-
-### More
-
-Tasks, resources, notifications, integrations, settings.
-
-This avoids putting seven or eight destinations into the bottom bar.
-
-## 11.2 Navigation Icon Rules
-
-Use one consistent icon family.
-
-Recommended:
-
-**Lucide icon family** or an equivalent outline icon set with consistent stroke geometry.
-
-Preferred visual characteristics:
-
-- 1.75–2px stroke
-- rounded joins
-- no filled icons except semantic/status icons where necessary
-- 24px touch target minimum
-- 20–24px visible icon size
-
-Avoid mixing:
-
-- Material filled
-- Font Awesome solid
-- random SVG icons
-- emoji
-- custom AI-generated icons
-
-## 11.3 Recommended Icon Mapping
-
-| Meaning | Icon |
+| Variant | Visual |
 |---|---|
-| Today | House |
-| Plan | CalendarDays |
-| Goals | Target |
-| Tasks | CheckSquare / ListChecks |
-| Roadmap | Route |
-| Resources | BookOpen |
-| Voice | Mic |
-| Add | Plus |
-| Search | Search |
-| Notifications | Bell |
-| Settings | Settings |
-| Profile | User |
-| Edit | Pencil |
-| Delete | Trash2 |
-| More | MoreHorizontal |
-| Back | ArrowLeft |
-| Forward | ArrowRight |
-| Time | Clock3 |
-| Deadline | CalendarClock |
-| Success | CircleCheck |
-| Warning | TriangleAlert |
-| Information | Info |
-| Lock | Lock |
-| External link | ExternalLink |
-| Sync | RefreshCw |
-| Integration | Plug |
-| AI assistant | Sparkles |
+| **Fixed commitment** | bg `surfaceElevated`, no border, `lock` icon before time, "Fixed Commitment" label right, text `textPrimary`/`textSecondary` |
+| **Buffer** | bg `surface`, minimal, trailing contextual icon (`directions_walk`), no accent |
+| **Planned (upcoming)** | bg `surface`, 1px border, `schedule` icon + time in `accent`, title `bodyLg/600`, context line, optional "Next up" pill, `more_horiz` |
+| **Current / in progress** | as planned + 3–4 px left accent bar + "IN PROGRESS" `labelSm accent` |
+| **Completed** | text dimmed to `textTertiary`, `check_circle` + "Completed" in `success` |
+| **Rescheduled** | as planned + "Rescheduled" pill (`accentSubtle`) — reason on tap. Never alarming. |
+| **Missed** | as planned, dimmed, "Missed" label + action "Reschedule". No red. |
+| **Locked (manual)** | as planned + small `lock` icon; scheduler won't move it |
 
-Do not use Sparkles as decoration everywhere.
+Time format: `09:00 – 15:30 (6h 30m)`. Status is always text + icon, never color alone.
 
-The AI icon must indicate actual AI functionality.
+## 9.6 Timeline & roadmap progression
 
----
+- **Day timeline** (S12, S20): stacked `ScheduleBlock`s, 8–12 gap; optional time rail with a "now" marker line in `accent`.
+- **Roadmap steps** (S15): vertical node line (`dividerMuted`), node states — completed (`success` filled check), current (accent ring + card with left accent bar + "Mark step complete" checkbox + "Details"), upcoming (numbered "03" in `dividerMuted` outline).
+- **Generation pipeline** (S10): vertical 4–5 stage list; done = `success` check, active = pulsing `accent` dot (1.2 s, reduced-motion → static), pending = `dividerMuted` dot.
 
-# 12. Tabs
+## 9.7 Inputs & selectors
 
-Use tabs only when switching between closely related views.
+- **Text field / textarea:** `surface`, 1px `dividerMuted`, radius `md`, height 48–52, label above, helper below. Focus → `accent` border. Error → `error` border **+** message + icon. Character counter for limited fields ("0 / 400").
+- **Selectable domain card** (S04): 2-column grid, icon + label; selected = 1.5 px accent ring + accent check badge.
+- **Attribute pills** (S06): Category / Target date / Priority pills in `surfaceElevated`, open a menu or sheet.
+- **Type chips** (S08): single-select, `surfaceElevated` → selected `accentSubtle` + `accent` text.
+- **Upload drop zone** (S05, S07): dashed 1.5 px `dividerMuted`, radius `lg`, icon well + title + one-line hint + primary action.
+- **Checkbox** (S15–S18): 22 px, radius `xs`; checked = `success` fill + white check, label gets strikethrough + `textTertiary`.
+- **Voice draft toggle** (S07): inline secondary pill with `mic`; listening state = accent text "Listening…" + subtle pulse.
 
-Examples:
+## 9.8 Date & horizon controls
 
-```text
-Today | Week
-```
+- **7-day strip** (S11, S13, S21): cells 48×64, radius `sm`, weekday `labelSm` + date `headlineSm`; selected = `accent` bg + `onAccent` text; today (unselected) = accent dot.
+- **Segmented control** (`Week | Day`, `Today | Week | Upcoming`, `Active 2 | Planned 1 | Completed 1`): track `surfaceElevated`, radius `md`, selected segment `surface` + elevation 1, label `labelLg` 600.
+- **Week pager:** "Sep 24 – Sep 30" with chevrons + "Jump to today" text action.
 
-or:
+## 9.9 Progress
 
-```text
-Overview | Progress | Activity
-```
+Linear only (4–6 px, radius full): track `surfaceElevated`, fill `accent` (in progress) or `success` (complete). Pair with text ("8 of 20 steps · 40%"). No circular rings except the Focus timer card's linear bar.
 
-Do not use tabs for unrelated modules.
+## 9.10 Overlays
 
-Selected tab:
+- **Menu** (S15, S16): `surface`, radius `md`, elevation 4, items 48 high, icon + label, destructive last with `error`.
+- **Dialog** (S10 cancel): radius `xl`, scrim, title + one sentence + two actions (primary right).
+- **Bottom sheet** (not in Stitch, needed for quick edits/reschedule): radius `xl` top, drag handle, `surface`.
+- **Snackbar:** `textPrimary` bg, `canvas` text, optional accent action ("Undo").
 
-- text: `#171513`
-- active indicator: `#C97B4A`
-- weight: 600
+## 9.11 System states (every network-backed screen)
 
-Unselected:
-
-- `#3A2E27`
-
-Avoid giant pill tabs.
+| State | Pattern |
+|---|---|
+| Loading | Skeletons shaped like the content (no full-screen spinners except S01/S10) |
+| Empty | Small icon · short title · one sentence · one primary action |
+| Error | "Couldn't load today's plan" · "Your data is safe. Try again." · Retry. Never raw errors/IDs |
+| Offline | Non-blocking strip: "Offline · Last synced 8 min ago"; cached data stays readable; queued actions marked pending |
+| Refreshing | Pull-to-refresh, keep content visible |
 
 ---
 
-# 13. Menus
+# 10. Motion (`AppMotion.`)
 
-Use menus for secondary actions.
-
-Menu surface:
-
-- `#FFFEFC`
-- 16px radius
-- subtle border
-- small shadow
-- 8px vertical padding
-
-Menu item:
-
-- 44–48px minimum height
-- 12–16px horizontal padding
-- icon + label where useful
-
-Do not hide critical actions inside overflow menus.
+- `fast` 150 ms (press, toggle), `medium` 220 ms (expand, banners), `slow` 300 ms (route, sheet). Curve: `Curves.easeOutCubic` (enter), `easeInCubic` (exit).
+- Allowed: fade/slide, checkbox fill, progress fill, single pulse dot on active states, short "what moved" highlight when the plan changes.
+- Banned: bounce, elastic, scale-down on press, perpetual floating, parallax, spinning neural/AI visuals.
+- Respect `MediaQuery.disableAnimations` (reduced motion → instant).
 
 ---
 
-# 14. Bottom Sheets and Dialogs
+# 11. Content & Voice
 
-Use bottom sheets for:
+Short, direct, human, factual. Never judge the user, never hype the AI.
 
-- quick edits
-- filters
-- schedule changes
-- action lists
-- confirmation flows on mobile
+| Prefer | Avoid |
+|---|---|
+| "Plan updated · ML study moved to 8:30 PM to preserve your commute buffer." | "AI optimized your schedule! 🚀" |
+| "You worked for 42 minutes." | "Amazing job!!" |
+| "Couldn't load today's plan. Your data is safe." | "Error 500" |
+| "Building your plan" → "Your plan is ready" | "Our neural engine is thinking…" |
 
-Use dialogs for:
-
-- destructive confirmations
-- concise decisions
-- short system-level interruptions
-
-Do not use dialogs for long forms.
+Loading copy for generation (S10) must reflect real backend stages: *Understanding your goals → Checking your schedule → Organizing your roadmap → Finding realistic time → Creating your plan.* Don't claim AI work that isn't happening.
 
 ---
 
-# 15. Progress Indicators
+# 12. Accessibility
 
-Progress should answer a question.
-
-Good:
-
-```text
-Roadmap
-████████░░ 80%
-```
-
-Bad:
-
-```text
-17 random percentages
-```
-
-Use:
-
-- accent for active progress
-- success for completed progress
-- muted surface for remaining track
-
-Avoid circular progress unless the user needs a compact percentage.
+- Touch targets ≥ 44×44; contrast ≥ 4.5:1 body, 3:1 large text (`textSecondary` on `canvas` passes; `textTertiary` only for non-essential meta).
+- Status never by color alone (icon + label).
+- `Semantics` labels on all icon-only buttons; logical reading order; visible focus.
+- Text scaling to 1.3× tested on 360 dp width; reduced motion honored.
+- Note: white text on `accent` (#C97B4A) is ~3.2:1 → use **labelLg 600 (≥14 px bold)** on primary buttons, which qualifies as large/bold text; don't put small body copy on accent.
 
 ---
 
-# 16. Calendar and Schedule Components
-
-## 16.1 Daily Schedule
-
-The daily schedule is the core product surface.
-
-Each block should communicate:
+# 13. Flutter Theme Implementation Contract
 
 ```text
-time
-task
-duration
-goal context
-status
+mobile/lib/core/theme/
+├── app_colors.dart       // Section 3 — the only place hex values exist
+├── app_typography.dart   // Section 4 — TextTheme built from Hanken Grotesk
+├── app_spacing.dart      // Section 5
+├── app_radii.dart        // Section 6
+├── app_elevation.dart    // Section 7 (BoxShadow lists)
+├── app_motion.dart       // Section 10
+└── app_theme.dart        // ThemeData.light() + focusDarkTheme, ColorScheme mapping, component themes
 ```
 
-Use a vertical timeline rather than a dense calendar grid for the primary daily view.
-
-Example:
-
-```text
-8:30
-│
-├── Backend practice
-│   60 min
-│   Career → Backend
-│
-10:00
-│
-├── Assignment
-│   45 min
-│   University
-```
-
-## 16.2 Fixed Commitment
-
-Fixed events must visually differ from generated work blocks.
-
-Fixed:
-
-- neutral/elevated treatment
-- lock or calendar icon
-
-Generated:
-
-- accent marker
-- task information
-
-## 16.3 Rescheduled Block
-
-Show:
-
-- subtle accent indicator
-- "Rescheduled" label
-- reason available on tap
-
-Never make rescheduling visually alarming.
+- Map tokens into `ColorScheme` (`primary`=accent, `onPrimary`=onAccent, `surface`=surface, `error`=error, `outline`=dividerMuted…) **and** expose a `ThemeExtension<KaironColors>` for tokens Material has no slot for (`surfaceElevated`, `success`, `accentSubtle`, `textTertiary`).
+- Configure `FilledButtonTheme`, `OutlinedButtonTheme`, `TextButtonTheme`, `InputDecorationTheme`, `NavigationBarTheme`, `CardTheme`, `ChipTheme`, `DialogTheme`, `BottomSheetTheme`, `SnackBarTheme` so screens rarely pass style parameters.
+- Material 3 on; disable splash ripples globally (`splashFactory: NoSplash.splashFactory`) and use subtle overlay highlights instead (calm feel).
+- Golden tests for `ScheduleBlock`, `NowCard`, `AdaptiveBanner`, buttons in all states.
 
 ---
 
-# 17. Empty States
+# 14. Screen Specifications (Wave 1 — approved Stitch screens)
 
-Empty states should be calm and actionable.
+Format per screen: **Purpose · Layout (top→bottom) · Key components · Actions/navigation · States & data**. Screenshot = `stitch/screenshots/screen_NN.png`. Route names are the planned `go_router` paths.
 
-Structure:
+### Module A — Entry & Authentication
 
-```text
-Small icon/illustration
+**S01 · Splash** — `/splash`
+- Purpose: brand moment while bootstrap runs (config, session restore). ≤ 1.5 s target.
+- Layout: centered emblem (72) + "Kairon." wordmark + "PERSONAL PLANNING SYSTEM" eyebrow; bottom: 48×2 accent progress line + rotating status phrase.
+- No cards, buttons, shadows. Routes to Welcome (no session) / Today (session) / Onboarding (session, setup incomplete).
 
-Short title
+**S02 · Welcome** — `/welcome`
+- Layout: logo lockup + eyebrow → hero "Your time." / "**Planned intelligently.**" (`headlineLg`, line 2 accent) → body paragraph → static **schedule preview card** (TODAY · date · "4 commitments" pill; 4 rows with dot rail, time, type pill Fixed / Focus block / Habit / Goal, duration; footer "✦ Plan automatically adapted to your free slots") → primary "Get started" → 4-dot page indicator.
+- The preview card is illustrative and built from real `ScheduleBlock` styling (no image).
 
-One sentence explanation
+**S03 · Authentication** — `/auth`
+- Layout: back + "Adaptive Space" badge → lockup + "Welcome to Kairon" + one-line narrative → **Continue with Google** (secondary, Google G) → "or" divider → **Continue with email** (secondary) → "New to Kairon? Create an account" → footer Terms · Privacy Policy.
+- Data: Supabase Auth (Google OAuth + email magic link/password). Email flow opens a separate email/password step (to be designed with the same input spec).
 
-Primary action
-```
+### Module B — Guided Onboarding (5 steps, shared onboarding bar + sticky CTA)
 
-Example:
+**S04 · Step 1 — Personalization** — `/onboarding/domains`
+- "Let's make Kairon yours." → "What do you want to manage with Kairon?" / "Choose all that apply" → 2-col selectable domain cards: University/Studies, Learning, Work, Personal, Fitness, Projects → Continue + reassurance "You can change this anytime in settings".
+- Data: `profiles.domains` (generic categories — never hard-code one user type).
 
-> No goals yet  
-> Add something you want to achieve and we'll help turn it into a realistic plan.
+**S05 · Step 2 — Timetable** — `/onboarding/timetable`
+- "Let's start with your schedule." → dashed drop zone (`calendar_month`, "Upload your timetable", image/PDF, **Import timetable** primary) → **Add manually** secondary → info guidance strip → Skip for now → privacy line (`lock`).
+- Upload → backend extraction job → **review screen** of extracted recurring events (Wave 2 design; must exist before save — AI output is never saved unreviewed).
 
-Avoid giant illustrations.
+**S06 · Step 3 — Goals & Priorities** — `/onboarding/goals`
+- "What are you working toward?" → goal entry card (title input + Category / Target date / Priority pills + "Add goal") → list of added goals → guidance callout → Continue / Skip.
 
----
+**S07 · Step 4 — Roadmap / Learning Path** — `/onboarding/roadmap`
+- "How do you want to get there?" → goal context selector → natural-language textarea (0/400) with **Voice draft** toggle and hint "AI arranges into stages" → "or" → **Import existing roadmap** card (file) → "Create manually step by step" link → Add roadmap / Skip.
+- AI path returns a *proposed* staged roadmap that the user confirms/edits.
 
-# 18. Loading States
+**S08 · Step 5 — Resources** — `/onboarding/resources`
+- Context pill "For roadmap: …" → "What will you use to get there?" → staged resource card(s) → add form (URL/title input + type chips Course/Book/Docs/Video/Website/Article + Add resource) → "or" Import links or bookmarks → **Continue to my plan** / Skip.
 
-Prefer skeletons for content-heavy screens.
+### Module C — Plan Synthesis
 
-Do not animate every component independently.
+**S09 · Review & Confirm** — `/onboarding/review`
+- "Ready to build your plan?" → 4 summary cards with Edit (Goals, Roadmap, Resources, Fixed schedule) → trust banner (`verified_user`) → **Create my plan** / Save as draft.
 
-Use subtle shimmer only where useful.
+**S10 · Plan Generation** — `/onboarding/generating`
+- No back. "Kairon" header → "Building your plan" → pipeline card (5 stages, Section 9.6) → context pill "Considering: 2 goals · 1 roadmap · 3 resources · Fixed schedule" → reassurance copy → **Cancel setup** (text) → dialog "Pause plan creation?" [Keep building] [Exit to setup].
+- Data: async job (`POST /schedule/generate` → job id → poll/stream status). Stage labels map to real job phases.
 
-For AI/schedule generation:
+**S11 · Initial Plan Review** — `/onboarding/plan-review`
+- "Your plan is ready" → protected-commitments info banner → stat trio (sessions this week · planned time · active focus) → 7-day strip → selected-day timeline (fixed / buffer / planned blocks) → sticky **Use this plan** / Adjust plan.
 
-```text
-Analyzing your commitments
-Finding available time
-Balancing your priorities
-Building your plan
-```
+### Module D — Workspace: Today & Plan (bottom nav visible)
 
-Do not imply that an AI model is doing work that it is not actually doing.
+**S12 · Today** — `/today` *(home)*
+- Root bar → "Good afternoon" / **Today** / date + `+` icon button → daily summary pill with progress → adaptive banner (dismissible) → **NOW card** → "Today's Schedule" + "Something changed?" chip → timeline (Section 9.5 variants) → "TOMORROW · Tue, Sep 25 — 2 sessions · 2h planned — View schedule →".
+- Answers the dashboard questions in ≤ 5 s. No charts, KPI grids, or productivity scores.
+- Actions: Start session → S17/S18 · Details / Something changed? → S20 (change explanation) · View schedule → S13 · `+` → quick add (sheet).
 
----
+**S13 · Plan (Week/Day)** — `/plan`
+- Root bar → "Plan" + Add → segmented Week|Day + "Today" jump → week pager with "11 sessions · 8h 30m" → 7-day strip → adaptive banner → day-grouped timelines ("Monday · Sep 24" …) with milestone tags.
+- Answers: when am I busy, where is usable time, where is load concentrated.
 
-# 19. Error States
+### Module E — Goals, Roadmaps, Work Breakdown
 
-Every network-dependent screen needs:
+**S14 · Goals hub** — `/goals`
+- Root bar → "Goals" + "+ New goal" → segmented Active n | Planned n | Completed n → pacing banner ("5 sessions scheduled this week across 2 active goals") → goal cards → Planned section → Completed "View archive".
 
-```text
-Error title
-Short explanation
-Retry
-Optional secondary action
-```
+**S15 · Goal Detail / Roadmap** — `/goals/:goalId`
+- Detail bar ("Roadmaps", menu: Edit / Pause / Archive goal) → header card (status · priority · target date · sessions this week) → adaptive banner → overall progress ("8 of 20 steps · 40%") → **Roadmap Steps** vertical progression → Resources (n) + Add link → "Upcoming work in your plan" + "See all scheduled work in Plan".
 
-Example:
+**S16 · Roadmap Step Detail / Work Breakdown** — `/goals/:goalId/steps/:stepId`
+- Breadcrumb bar (menu: Edit step / Reschedule all / Skip step / Delete step) → step card (Estimated 4h 30m · Logged 1h 45m · 3 of 6 tasks 50 %) → banner "Schedule balanced" → **Work Breakdown (6)** checklist + Add task → Scheduled Sessions (3) + See plan → Resources (2) → primary **Mark step complete**.
 
-> Couldn't load today's plan  
-> Your data is safe. Try again.
+### Module F — Execution & Adaptive Loop
 
-Never show raw API errors, stack traces, SQL errors, provider errors, or internal IDs.
+**S17 · Task Detail** — `/tasks/:taskId`
+- Detail bar → eyebrow "Goal · Step 02 · BST Implementation" + "Scheduled" pill → title → session meta card ("Today · 17:00 – 17:45 (45 min)") → action stack: **Start session** (primary), "Start focus mode · Timer & calm mode" (secondary), "Reschedule window" (secondary) → "Plan in sync" banner → Scope & acceptance → Checklist (4) + Add item → Resources (2) → Notes → Flow & context (dependencies).
 
----
+**S18 · Focus Mode** (dark) — `/focus/:sessionId` (full-screen, no bottom nav)
+- Focus bar → breadcrumb eyebrow + "● Active Focus" pill → task title (white, `headlineLg`) → **timer card** (`display` 28:45, "remaining of 45 min planned session", linear progress, "16m 15s elapsed · 64 % remaining") → [Pause session] [Finish session] → "+ Add session note" → Task Checklist "1 of 4 completed · Auto-saves" → Session Resources → footer "Plan in sync." note.
+- Engineering: timer state survives backgrounding (persist start/pause timestamps, not a ticking counter); keep-awake optional; checklist writes go through the offline queue.
 
-# 20. Offline States
+**S19 · Session Summary & Plan Update** — `/sessions/:sessionId/summary`
+- `close` bar "Session Complete" → hero "Session complete — You worked for 42 minutes." → stat trio (Planned 45 · Actual 42 · Checklist 2/4) → Completed in this session → Remaining work (1h estimated) → **Plan updated** section (deadline held, rescheduled slots "Tomorrow 14:30", "Friday 16:00", info line) → Session note → GitHub activity chip (only if integration connected; worded as activity, not proof) → Back to Today / View updated schedule.
+- This is the visual proof of the product loop: **execute → observe → reschedule → explain.**
 
-Because the product is mobile-first:
+**S20 · Updated Today / Adaptive Review** — `/today?changed=1` (same route as S12, change-expanded state)
+- Minimal header → "Monday, Sep 21 · Plan updated · Just now" → Adaptive Update card with expandable **"What changed? (3 adjustments)"** list (completed / moved / shifted to tomorrow, each with before → after) → Up next card → Today's Timeline (incl. Rescheduled blocks) → Continuing tomorrow → View full schedule in Plan.
+- This screen **is** the v1 "Rescheduling Explanation" (v1 §61) realised as a state of Today, not a separate page.
 
-- previously loaded data should remain readable when appropriate
-- clearly show when data is stale
-- queue supported offline actions only where explicitly designed
-- never pretend synchronization succeeded
-
-Use a small non-blocking status indicator:
-
-```text
-Offline · Last synced 8 min ago
-```
-
----
-
-# 21. Accessibility
-
-Minimum design requirements:
-
-- touch target ≥ 44×44px
-- readable text
-- meaningful focus state
-- do not communicate status only through color
-- labels for icon-only controls
-- sufficient contrast
-- logical screen-reader order
-- semantic buttons rather than clickable decorative containers
-- reduced-motion support
-- text scaling support
-
-The accent color must not be the only way to understand state.
+**S21 · Plan — Upcoming** — `/plan?horizon=upcoming`
+- Root bar → "Plan" · "Updated just now" · `tune` Settings → segmented Today | Week | Upcoming → pager + 7-day strip → "This week" summary (12 sessions · 7h 30m · 3 goals + roadmap target progress) → day groups with fixed blocks and adaptive task cards (Move / Adjust / Open detail).
+- S13 and S21 are one `PlanScreen` with a horizon parameter, not two codebases.
 
 ---
 
-# 22. Motion
+# 15. Wave 2 — screens still to design (same system, no new patterns)
 
-Motion should communicate state, not entertain.
+Required by IDEA.md/V1 scope but not in the Stitch set. Design them with this document before building:
 
-Use:
-
-- 150–220ms for small interactions
-- 220–300ms for navigation/sheets
-- natural easing
-- subtle fade/slide
-
-Avoid:
-
-- bounce
-- elastic UI
-- constant floating animations
-- rotating decorative icons
-- excessive parallax
-
-Schedule changes may use a short transition to show what moved.
+| Screen | Notes |
+|---|---|
+| Email sign-in / sign-up form | Inputs per 9.7 |
+| Timetable extraction **review** | Mandatory confirm step after S05 import |
+| Roadmap AI **proposal review** | Mandatory confirm step after S07 AI/voice |
+| Voice input (standalone sheet) | Idle → Listening → Processing → Preview → Confirm; not a chatbot |
+| Resources tab | List + filters by goal/type; reuses resource row |
+| Settings / Profile | Grouped: Account · Planning preferences (sleep window, minimum/normal/deep day, cutoff) · Notifications · Appearance · Integrations · Privacy & Security · Data (export/delete) · About |
+| Notifications | Grouped list; categories: upcoming session, deadline, schedule change, missed work, weekly review, integration status |
+| Integrations | Rows: Google Calendar, GitHub, Notion, YouTube — optional, status + connect/manage, privacy note. (n8n is internal infra — **not** a user-facing integration.) |
+| Quick add / reschedule sheets | Bottom sheets per 9.10 |
+| Empty / error / offline variants | Per 9.11 for S12, S13, S14 |
 
 ---
 
-# 23. Illustration and Image Direction
+# 16. Navigation Map
 
-The provided visual reference establishes a strong preference for:
+```text
+Splash ─┬─ (no session) ── Welcome ── Auth ── Onboarding S04→S05→S06→S07→S08 ── S09 Review ── S10 Generating ── S11 Plan review ──┐
+        ├─ (session, setup incomplete) ── resume onboarding                                                                      │
+        └─ (session) ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+                                                                                                                                  ▼
+                         ┌──────────────────────────── Workspace shell (bottom nav) ───────────────────────────────┐
+                         │ Today (S12/S20)   Plan (S13/S21)   Goals (S14→S15→S16)   Resources*   Settings*        │
+                         └─────────────────────────────────────────────────────────────────────────────────────────┘
+Task detail (S17) ── Focus mode (S18, full-screen) ── Session summary (S19) ── Today (S20 state)
+```
 
-- clean white/warm canvas
-- editorial composition
-- restrained imagery
-- geometric visual language
-- large whitespace
-- organized grids
-- simple controls
-
-Adapt that philosophy rather than copying the reference.
-
-For the planner:
-
-- prefer one strong illustration over several small illustrations
-- use warm neutrals + espresso + orange
-- use abstract geometric shapes sparingly
-- use human-centered illustrations only where they clarify onboarding
-- do not use generic AI-generated "3D blob" artwork
-- do not use neon gradients
-- do not use stock-photo-heavy screens
+Deep links (`kairon://task/:id`, notification taps) resolve into the shell with the correct tab stack.
 
 ---
 
-# 24. Hero / Welcome Screen
+# 17. Anti-patterns (strict)
 
-The hero should be extremely simple.
-
-Recommended composition:
-
-```text
-Small eyebrow
-
-Plan around
-your real life.
-
-[accent phrase]
-
-Short supporting sentence.
-
-[Primary CTA]
-
-[Secondary text action]
-
-Small, calm illustration / abstract planning visual
-```
-
-The image should support the message rather than compete with the heading.
-
-Use no more than one major illustration.
+Purple/blue SaaS gradients · glass/blur · neon/glow · emoji icons · mixed icon sets · KPI grids · decorative charts · fake productivity scores · fake "AI insights" · sparkles as decoration · pill-shaped everything · more than one card style per purpose · multiple competing accents · red for rescheduling · huge text on ordinary screens · tiny text to fit more · debug labels like "Screen 14 —" in UI · hard-coded hex values in widgets.
 
 ---
 
-# 25. Dashboard Design
+# 18. Quality Gates
 
-The dashboard must not become a conventional analytics dashboard.
+**Before building a screen:** matches screenshot · tokens only · one primary action · states (loading/empty/error/offline) defined · data source/API known.
 
-Priority order:
-
-```text
-1. Greeting / current context
-2. Next important action
-3. Today's schedule
-4. Progress toward meaningful goals
-5. Upcoming deadlines
-6. What changed
-```
-
-Do not show:
-
-- ten KPI cards
-- large analytics charts
-- excessive percentages
-- productivity scores
-- fake "AI insights"
-
-The user should understand the screen in approximately 3–5 seconds.
+**Before merging a screen:** run on a 360 dp and a 412 dp device · compare to screenshot side-by-side · text scale 1.3× · reduced motion · TalkBack pass on primary flow · golden tests for new shared components · no new colors/fonts/radii/icons.
 
 ---
 
-# 26. Dashboard Information Architecture
+# 19. Change Control
 
-Recommended:
-
-```text
-Header
-  Greeting
-  Date
-  Notifications
-
-Hero action
-  Next best action
-
-Today
-  Timeline/list
-
-Progress
-  1–3 meaningful goal indicators
-
-Upcoming
-  Deadlines
-
-Adaptive insight
-  Only when something materially changed
-```
-
----
-
-# 27. Goal Design
-
-A goal should answer:
-
-```text
-What am I trying to achieve?
-Why?
-By when?
-Where am I?
-What is next?
-```
-
-Avoid turning goal details into project-management spreadsheets.
-
-Goal detail should expose deeper information progressively.
-
----
-
-# 28. Roadmap Design
-
-Roadmaps are hierarchical.
-
-Visual structure:
-
-```text
-Goal
- │
- ├── Phase 1
- │    ├── Item
- │    ├── Item
- │    └── Item
- │
- ├── Phase 2
- │    ├── Item
- │    └── Item
-```
-
-Use a vertical progression pattern.
-
-Do not create a huge horizontally scrolling roadmap.
-
----
-
-# 29. Task Design
-
-Task cards should show only the information needed to act.
-
-Primary:
-
-- title
-- time/duration
-- status
-
-Secondary:
-
-- goal
-- deadline
-- dependency indicator
-
-Tertiary:
-
-- original estimate
-- remaining estimate
-- source
-
-Tertiary data belongs in task details, not the main dashboard.
-
----
-
-# 30. Resource Design
-
-Resources should support execution rather than become a bookmarking application.
-
-Show:
-
-- title
-- type
-- source
-- duration
-- linked goal/roadmap
-- progress
-
-Types:
-
-- course
-- video
-- book
-- article
-- document
-- website
-- project
-
----
-
-# 31. Voice Interaction Design
-
-Voice is an input method, not a separate chatbot universe.
-
-Primary flow:
-
-```text
-Tap microphone
-      ↓
-Listening
-      ↓
-Speech captured
-      ↓
-Structured interpretation
-      ↓
-Preview
-      ↓
-Confirm
-      ↓
-Create/update
-```
-
-Never allow voice input to silently create critical records.
-
-Show exactly what the system understood.
-
-Example:
-
-> "Create a goal to finish my backend course by November."
-
-Preview:
-
-```text
-Goal
-Backend Course
-
-Deadline
-30 Nov
-
-[Confirm] [Edit]
-```
-
----
-
-# 32. AI Interaction Design
-
-AI should appear only where it provides meaningful assistance.
-
-Use:
-
-- subtle accent icon
-- concise explanations
-- proposed changes
-- explicit confirmation
-
-Do not create a persistent giant chatbot button on every screen.
-
-AI is an assistant.
-
-The deterministic scheduler remains the scheduling authority.
-
----
-
-# 33. Rescheduling Explanation
-
-When the schedule changes:
-
-```text
-Your plan changed
-
-Because:
-• You missed yesterday's 60-minute session.
-• Your assignment deadline is now closer.
-
-What changed:
-Backend practice moved to Tuesday.
-Assignment received an additional 30-minute block.
-
-[Review plan]
-```
-
-The user must understand the change without reading a long explanation.
-
----
-
-# 34. Notifications
-
-Notifications must be:
-
-- actionable
-- limited
-- contextual
-- user-controlled
-
-Categories:
-
-- upcoming session
-- deadline
-- schedule change
-- missed work
-- weekly review
-- integration status
-
-Do not notify users for every minor system event.
-
----
-
-# 35. Settings
-
-Settings should be organized into sections.
-
-```text
-Account
-Planning
-Notifications
-Appearance
-Integrations
-Privacy & Security
-Data
-About
-```
-
-Avoid a giant ungrouped settings list.
-
----
-
-# 36. Dark / Focus Mode
-
-Dark mode is optional.
-
-Default remains light.
-
-Dark palette:
-
-```text
-Canvas:  #171513
-Surface: #1E1B19
-Alt:     #262220
-Text:    #FFFEFC
-Accent:  #C97B4A
-Success: #7A9E7E
-```
-
-The orange accent remains unchanged.
-
-Dark mode should not introduce blue-gray surfaces.
-
-Focus Mode may be even simpler than normal dark mode:
-
-- current task
-- timer
-- minimal controls
-- no dashboard clutter
-
----
-
-# 37. Responsive Strategy
-
-Although the primary client is Flutter mobile, the design system should remain conceptually adaptable.
-
-Mobile:
-
-- bottom navigation
-- single column
-- bottom sheets
-- compact timeline
-
-Tablet:
-
-- wider content
-- optional two-pane detail layouts
-
-Desktop/web where relevant:
-
-- side navigation may replace bottom navigation
-- hover states become active
-- larger content max-width
-- more persistent secondary controls
-
-Do not create a separate visual language for each platform.
-
----
-
-# 38. Design Tokens for Flutter
-
-Centralize tokens.
-
-Conceptually:
-
-```text
-AppColors
-AppTypography
-AppSpacing
-AppRadii
-AppElevation
-AppMotion
-AppIcons
-```
-
-No screen should hard-code palette values.
-
-Example:
-
-```text
-color: AppColors.accent
-```
-
-not:
-
-```text
-color: Color(0xFFC97B4A)
-```
-
-outside the theme/token definition.
-
----
-
-# 39. Component Ownership
-
-Reusable components should exist only when reuse is real.
-
-Recommended shared components:
-
-```text
-AppButton
-AppTextField
-AppCard
-AppChip
-AppIconButton
-AppBottomSheet
-AppDialog
-AppProgressBar
-AppEmptyState
-AppErrorState
-AppLoadingState
-AppSectionHeader
-AppAvatar
-AppBadge
-ScheduleBlock
-TaskCard
-GoalCard
-ResourceCard
-```
-
-Do not create:
-
-```text
-UniversalSuperCard
-GenericWidgetFactory
-DynamicComponentEngine
-```
-
-without a real architectural need.
-
----
-
-# 40. Stitch Design-to-Code Contract
-
-Stitch is the visual design generation tool.
-
-`DESIGN.md` is the design-system source of truth.
-
-Flutter is the implementation source of truth after approval.
-
-The workflow:
-
-```text
-DESIGN.md
-   ↓
-Stitch prompt
-   ↓
-Generated screen
-   ↓
-Human review
-   ↓
-Approved screen
-   ↓
-Stitch MCP
-   ↓
-Flutter implementation
-   ↓
-Run application
-   ↓
-Visual verification
-   ↓
-Correction
-```
-
-Never blindly implement an unreviewed Stitch output.
-
----
-
-# 41. Stitch Generation Rules
-
-Every Stitch prompt must explicitly say:
-
-- use the attached `DESIGN.md`
-- use only approved colors
-- use Schibsted Grotesk
-- follow spacing tokens
-- follow component rules
-- do not invent new colors
-- do not add gradients
-- do not add glassmorphism
-- do not add unnecessary cards
-- do not introduce new navigation patterns
-- keep information density low
-- prioritize mobile-first layout
-- preserve existing visual language
-
----
-
-# 42. Global Stitch Prompt Prefix
-
-Use this prefix before every screen-specific prompt:
-
-```text
-You are designing a production-grade mobile-first interface for the
-Adaptive Personal Planning System.
-
-The attached DESIGN.md is the authoritative visual design system.
-
-Follow it strictly.
-
-DO NOT:
-- introduce new brand colors
-- introduce gradients
-- use glassmorphism
-- use generic blue/purple SaaS styling
-- overuse rounded pills
-- add unnecessary cards
-- add decorative statistics
-- create dense dashboards
-- invent features
-- change navigation structure
-- use random icon families
-- use generic AI visual motifs
-
-TYPOGRAPHY:
-Use Schibsted Grotesk only.
-
-COLORS:
-Canvas #FAF8F4
-Surface #FFFEFC
-Elevated #EEE9E0
-Divider #C9B89D
-Primary text #171513
-Secondary text #3A2E27
-Accent #C97B4A
-Success #7A9E7E
-
-STYLE:
-Warm, calm, minimal, editorial, premium, human, highly readable.
-
-The interface must look like one coherent product, not a collection of
-independently generated screens.
-```
-
----
-
-# 43. Initial Screen Inventory
-
-The initial Stitch/UI phase contains **21 primary screens**.
-
-```text
-01 Splash
-02 Welcome
-03 Authentication
-04 Onboarding
-05 Timetable Import
-06 Goal Setup
-07 Roadmap Setup
-08 Resource Setup
-09 Schedule Generation
-10 Dashboard / Today
-11 Daily Schedule
-12 Weekly Calendar
-13 Task Details
-14 Goal Details
-15 Roadmap Progress
-16 Resource Details
-17 Voice Input
-18 Rescheduling Explanation
-19 Notifications
-20 Integrations
-21 Profile / Settings
-```
-
-These are primary screen states. Supporting states such as loading, empty, error, confirmation, and success should be designed as component/state variants rather than treated as unrelated pages.
-
----
-
-# 44. Screen 01 — Splash
-
-## Purpose
-
-Fast brand introduction while the application initializes.
-
-## Composition
-
-```text
-Centered logo/wordmark
-
-Short brand statement
-
-Very subtle loading indicator
-```
-
-## Rules
-
-- background `#FAF8F4`
-- logo/text `#171513`
-- tiny accent detail may use `#C97B4A`
-- no illustration
-- no marketing copy
-- no progress percentage
-
-## Stitch Prompt
-
-```text
-Design the Splash screen for the Adaptive Personal Planning System.
-
-Use the global DESIGN.md rules.
-
-Create an extremely minimal mobile splash screen:
-- warm canvas background #FAF8F4
-- centered product wordmark
-- wordmark in #171513 using Schibsted Grotesk
-- one very subtle orange #C97B4A detail
-- small understated loading indicator near the lower portion
-- generous whitespace
-- no cards
-- no gradients
-- no illustrations
-- no unnecessary text
-
-The screen should feel premium, calm, fast and trustworthy.
-```
-
----
-
-# 45. Screen 02 — Welcome
-
-## Purpose
-
-Explain the product in one visual statement.
-
-## Hero
-
-Use:
-
-> Plan around your **real life.**
-
-Supporting text:
-
-> Your time changes. Your priorities change. Your plan should too.
-
-Primary:
-
-`Create my plan`
-
-Secondary:
-
-`I already have an account`
-
-Illustration:
-
-One abstract warm planning composition.
-
-## Stitch Prompt
-
-```text
-Design the Welcome screen.
-
-Use a minimal editorial hero composition.
-
-Headline:
-"Plan around your real life."
-
-Color:
-- "Plan around your" #171513
-- "real life." #C97B4A
-
-Supporting copy:
-"Your time changes. Your priorities change. Your plan should too."
-
-Primary CTA:
-"Create my plan"
-
-Secondary action:
-"I already have an account"
-
-Add exactly one restrained abstract illustration suggesting a calendar,
-tasks and changing time. Use only the approved warm palette.
-
-The hero must feel calm and spacious, not like a startup landing page.
-No gradients, no glassmorphism, no floating UI collage, no excessive
-decorative shapes.
-```
-
----
-
-# 46. Screen 03 — Authentication
-
-## Purpose
-
-Login/register with minimal friction.
-
-## Layout
-
-Top:
-
-- back button where appropriate
-- title
-
-Body:
-
-- email
-- password
-- primary CTA
-- alternative authentication if approved later
-- forgot password
-- switch login/register
-
-## Rules
-
-Do not create a marketing-heavy auth screen.
-
-## Stitch Prompt
-
-```text
-Design the Authentication screen.
-
-Create a clean mobile-first authentication form.
-
-Include:
-- concise title
-- short supporting sentence
-- email field
-- password field
-- primary orange CTA
-- forgot password action
-- clear login/register switch
-
-Use:
-- #FAF8F4 page background
-- #FFFEFC input surfaces
-- #C9B89D borders
-- #171513 primary text
-- #3A2E27 secondary text
-- #C97B4A focus and primary action
-
-Use Schibsted Grotesk only.
-
-Keep the screen compact and reassuring.
-Do not add social-login clutter unless explicitly provided.
-```
-
----
-
-# 47. Screen 04 — Onboarding
-
-## Purpose
-
-Capture the minimum information needed to personalize planning.
-
-## Principle
-
-One concept per step.
-
-Possible sequence:
-
-```text
-What are you working toward?
-When do you have time?
-What commitments cannot move?
-How do you prefer to work?
-```
-
-## Stitch Prompt
-
-```text
-Design the first-time onboarding flow.
-
-Create a calm, progressive mobile onboarding experience.
-
-Show:
-- small progress indicator
-- one clear question at a time
-- concise supporting explanation
-- input/control appropriate to the question
-- primary Continue action
-- optional Skip where safe
-
-The visual hierarchy must be extremely clear.
-
-Do not show a giant multi-field form.
-
-Use the approved palette and Schibsted Grotesk.
-Use orange only for active progress and primary actions.
-Keep illustrations optional and extremely subtle.
-```
-
----
-
-# 48. Screen 05 — Timetable Import
-
-## Purpose
-
-Import fixed commitments through image/PDF/manual entry.
-
-## Composition
-
-```text
-Title
-Explanation
-Import area
-OR
-Add manually
-Preview after extraction
-Confirm
-```
-
-## Stitch Prompt
-
-```text
-Design the Timetable Import screen.
-
-The user should understand that they can:
-1. upload a timetable image/PDF,
-2. let the system extract recurring commitments,
-3. review the extracted events,
-4. confirm them before saving.
-
-Create:
-- concise title
-- short explanation
-- large but restrained upload/import area
-- "Upload timetable" primary action
-- "Add manually" secondary action
-- optional sample preview
-- privacy reassurance that uploaded data is processed securely
-
-Do not create a technical OCR interface.
-Do not show backend terminology.
-Keep the screen calm and understandable.
-```
-
----
-
-# 49. Screen 06 — Goal Setup
-
-## Purpose
-
-Create a meaningful goal.
-
-## Fields
-
-- goal title
-- desired outcome
-- target date
-- optional importance/context
-
-## Stitch Prompt
-
-```text
-Design the Goal Setup screen.
-
-The screen should feel like the user is defining an outcome, not filling
-out a project-management database.
-
-Include:
-- goal title
-- short desired outcome
-- target date
-- optional context
-- small progress/step indicator if this is part of onboarding
-- primary "Continue" or "Create goal" action
-
-Use progressive disclosure.
-Do not show priority sliders, tags, dependencies and advanced settings
-on the first screen.
-
-Use the approved palette and Schibsted Grotesk.
-```
-
----
-
-# 50. Screen 07 — Roadmap Setup
-
-## Purpose
-
-Turn a goal into a structured path.
-
-## Composition
-
-```text
-Goal context
-      ↓
-Roadmap phases
-      ↓
-Items
-```
-
-## Stitch Prompt
-
-```text
-Design the Roadmap Setup screen.
-
-Show the selected goal at the top as context.
-
-Below it, create a simple vertical roadmap builder:
-- phase title
-- a few roadmap items
-- add phase
-- add item
-- reorder affordance
-- optional "Generate with AI" secondary action
-
-The AI action must be secondary to user control.
-
-Use a vertical structure rather than a complex horizontal timeline.
-
-Keep the screen visually quiet.
-Use orange only for active/additive actions.
-```
-
----
-
-# 51. Screen 08 — Resource Setup
-
-## Purpose
-
-Attach useful learning/work resources to a goal or roadmap.
-
-## Resource types
-
-```text
-Video
-Course
-Book
-Article
-Document
-Website
-Project
-```
-
-## Stitch Prompt
-
-```text
-Design the Resource Setup screen.
-
-Create a simple resource attachment experience.
-
-Include:
-- resource title/URL input
-- resource type selector
-- optional duration
-- linked goal/roadmap context
-- primary Save/Add action
-
-Show resource types as compact selectable controls.
-
-Do not create a marketplace.
-Do not add thumbnails unless the resource naturally provides one.
-Do not overload the screen with metadata.
-
-Use the approved warm palette.
-```
-
----
-
-# 52. Screen 09 — Schedule Generation
-
-## Purpose
-
-Explain that the system is building a realistic schedule.
-
-## Important
-
-This is a process screen, not an AI theater screen.
-
-## States
-
-```text
-Preparing
-Analyzing availability
-Balancing workload
-Building schedule
-Ready
-```
-
-## Stitch Prompt
-
-```text
-Design the Schedule Generation screen.
-
-Create a calm progress experience.
-
-Headline:
-"Building your plan"
-
-Supporting copy should explain that the system is considering:
-- available time
-- fixed commitments
-- goals
-- deadlines
-- task effort
-
-Show a simple vertical progress sequence with subtle state transitions.
-
-Do not use futuristic AI graphics.
-Do not use spinning neural networks.
-Do not use glowing gradients.
-
-The experience should feel like a thoughtful planning engine working in
-the background.
-
-End state:
-"Your plan is ready"
-
-Primary action:
-"View my plan"
-```
-
----
-
-# 53. Screen 10 — Dashboard / Today
-
-## Purpose
-
-The most important screen.
-
-It must answer:
-
-```text
-What matters now?
-What should I do next?
-How much time do I have?
-What changed?
-```
-
-## Layout
-
-```text
-Greeting
-Date / context
-
-Next action
-
-Today timeline
-
-Goal progress
-
-Upcoming deadline
-
-Adaptive insight only if needed
-```
-
-## Stitch Prompt
-
-```text
-Design the primary Dashboard / Today screen.
-
-This is NOT a traditional analytics dashboard.
-
-The screen must prioritize execution.
-
-Top:
-- personalized greeting
-- current date
-- notification icon
-
-Hero section:
-- "Next up"
-- one prominent task
-- time
-- duration
-- goal context
-- primary action
-
-Then:
-- Today's schedule as a clean vertical timeline
-- one compact progress section for the most important goals
-- upcoming deadline section
-- adaptive insight only if something materially changed
-
-Use generous whitespace.
-
-Do not add:
-- KPI grids
-- charts
-- productivity scores
-- excessive percentages
-- multiple large cards
-- generic AI insight cards
-
-The visual hierarchy should be immediately understandable.
-```
-
----
-
-# 54. Screen 11 — Daily Schedule
-
-## Purpose
-
-Detailed execution view.
-
-## Components
-
-- date selector
-- timeline
-- fixed commitments
-- generated task blocks
-- current-time marker
-- add task
-- reschedule action
-
-## Stitch Prompt
-
-```text
-Design the Daily Schedule screen.
-
-Use a vertical timeline as the primary visual structure.
-
-Show:
-- selected date
-- current time marker
-- fixed commitments in neutral treatment
-- generated work blocks with subtle orange accents
-- task title
-- duration
-- goal context
-- completion state
-
-Allow the user to tap a block for details.
-
-Keep the timeline readable even when the day contains many events.
-
-Do not turn the screen into a dense Google Calendar clone.
-The product's core value is the adaptive plan, so task blocks should be
-more visually prominent than secondary calendar metadata.
-```
-
----
-
-# 55. Screen 12 — Weekly Calendar
-
-## Purpose
-
-Understand the week without excessive detail.
-
-## Structure
-
-```text
-Week selector
-
-7-day overview
-
-Workload / schedule distribution
-
-Selected-day details
-```
-
-## Stitch Prompt
-
-```text
-Design the Weekly Calendar screen.
-
-Create a calm weekly overview.
-
-Show:
-- week navigation
-- seven-day compact header
-- visually clear workload distribution
-- important fixed commitments
-- scheduled work blocks
-- selected day highlighted with #C97B4A
-
-Do not use tiny unreadable text inside every calendar cell.
-
-Prefer a compact overview plus selected-day detail.
-
-The weekly screen should answer:
-"When am I busy?"
-"When do I have usable time?"
-"Where is my workload concentrated?"
-```
-
----
-
-# 56. Screen 13 — Task Details
-
-## Purpose
-
-Give the user enough information to execute or modify a task.
-
-## Layout
-
-```text
-Task title
-Status
-Scheduled time
-Duration
-Goal / roadmap
-Deadline
-Remaining effort
-Dependencies
-Notes
-Actions
-```
-
-## Stitch Prompt
-
-```text
-Design the Task Details screen.
-
-Use a clear hierarchy.
-
-Top:
-- back
-- task title
-- status
-
-Primary information:
-- scheduled date/time
-- estimated duration
-- deadline
-- linked goal
-
-Secondary information:
-- roadmap item
-- remaining effort
-- dependencies
-- notes
-
-Actions:
-- Mark complete
-- Edit
-- Reschedule
-- Delete through a secondary/destructive flow
-
-Do not show every field at equal visual weight.
-Keep the execution action dominant.
-```
-
----
-
-# 57. Screen 14 — Goal Details
-
-## Purpose
-
-Understand the goal and its current trajectory.
-
-## Components
-
-```text
-Goal title
-Outcome
-Deadline
-Progress
-Next milestone
-Roadmap preview
-Recent activity
-```
-
-## Stitch Prompt
-
-```text
-Design the Goal Details screen.
-
-Create a focused goal overview.
-
-Top:
-- goal title
-- concise desired outcome
-- target date
-
-Then:
-- meaningful progress indicator
-- next milestone
-- roadmap preview
-- upcoming tasks related to the goal
-
-Optional:
-- recent progress activity
-
-Do not create a data-heavy analytics dashboard.
-
-The user should leave this screen knowing:
-where the goal stands,
-what comes next,
-and whether the current plan is realistic.
-```
-
----
-
-# 58. Screen 15 — Roadmap Progress
-
-## Purpose
-
-Visualize progression through a roadmap.
-
-## Structure
-
-```text
-Goal context
-
-Overall progress
-
-Phase 1
-  ✓ item
-  ✓ item
-  → current item
-
-Phase 2
-  ○ item
-  ○ item
-```
-
-## Stitch Prompt
-
-```text
-Design the Roadmap Progress screen.
-
-Use a vertical progression system.
-
-Show:
-- linked goal
-- overall progress
-- current phase
-- completed items
-- active item
-- upcoming items
-
-Use:
-- #7A9E7E for completed state
-- #C97B4A for current active state
-- #C9B89D for future/inactive structure
-- #171513 for primary text
-
-Do not use a complex horizontal roadmap.
-Keep it easy to scan vertically.
-```
-
----
-
-# 59. Screen 16 — Resource Details
-
-## Purpose
-
-Turn a saved resource into an actionable part of the plan.
-
-## Components
-
-```text
-Resource title
-Type
-Source
-Duration
-Linked goal
-Linked roadmap item
-Progress
-Open resource
-Mark progress
-```
-
-## Stitch Prompt
-
-```text
-Design the Resource Details screen.
-
-Make the resource useful rather than decorative.
-
-Show:
-- title
-- resource type
-- source
-- estimated duration
-- linked goal
-- linked roadmap item
-- progress if applicable
-
-Primary action:
-"Open resource"
-
-Secondary:
-"Update progress"
-
-Use a restrained preview area if the resource has an image.
-
-Do not create a content-heavy reading interface unless the resource is
-actually stored inside the application.
-```
-
----
-
-# 60. Screen 17 — Voice Input
-
-## Purpose
-
-Natural-language planning input.
-
-## States
-
-```text
-Idle
-Listening
-Processing
-Preview
-Confirmation
-```
-
-## Stitch Prompt
-
-```text
-Design the Voice Input experience.
-
-The screen should be intentionally simple.
-
-Idle:
-- microphone button
-- short instruction
-- example phrase
-
-Listening:
-- large but restrained microphone control
-- clear "Listening..." state
-- subtle animation
-
-Processing:
-- concise processing state
-
-Preview:
-Show exactly what was understood.
-
-Example:
-"Create a goal to finish my backend course by November 30."
-
-Then show structured interpretation:
-Goal
-Backend Course
-Deadline
-November 30
-
-Actions:
-"Confirm"
-"Edit"
-
-Do not make this look like a chatbot.
-Do not use glowing voice waves or futuristic AI visuals.
-```
-
----
-
-# 61. Screen 18 — Rescheduling Explanation
-
-## Purpose
-
-Build trust when the system changes the user's plan.
-
-## Composition
-
-```text
-Your plan changed
-
-Reason
-
-Before
-After
-
-Why
-
-Review plan
-```
-
-## Stitch Prompt
-
-```text
-Design the Rescheduling Explanation screen.
-
-The user should immediately understand:
-- that the plan changed
-- why it changed
-- what moved
-- what the new plan is
-
-Example content:
-
-"Your plan changed"
-
-"Because you missed yesterday's 60-minute session and your assignment
-deadline is approaching."
-
-Then show a compact Before → After comparison.
-
-Use #C97B4A for the meaningful changed elements.
-
-Keep the tone factual and calm.
-Do not imply that the system is judging the user.
-
-Primary action:
-"Review new plan"
-
-Secondary:
-"Keep my current plan"
-```
-
----
-
-# 62. Screen 19 — Notifications
-
-## Purpose
-
-Provide useful notification history and controls.
-
-## Structure
-
-```text
-Notifications
-
-Today
-Upcoming session
-Schedule changed
-
-Earlier
-Deadline reminder
-
-Settings
-Notification preferences
-```
-
-## Stitch Prompt
-
-```text
-Design the Notifications screen.
-
-Create a clean grouped notification list.
-
-Categories:
-- upcoming session
-- deadline
-- schedule change
-- missed work
-- weekly review
-- integration status
-
-Use concise notification cards/rows.
-
-Unread state should be subtle and not visually loud.
-
-Include a clear entry to notification preferences.
-
-Do not create notification overload.
-```
-
----
-
-# 63. Screen 20 — Integrations
-
-## Purpose
-
-Connect optional external services without making them feel mandatory.
-
-## Integrations
-
-```text
-Google Calendar
-GitHub
-Notion
-YouTube
-n8n
-```
-
-## Structure
-
-Each integration:
-
-```text
-Icon
-Name
-One-line purpose
-Connected / Not connected
-Action
-```
-
-## Stitch Prompt
-
-```text
-Design the Integrations screen.
-
-The page should make external connections feel optional and controlled.
-
-Show integrations as clean rows:
-- Google Calendar
-- GitHub
-- Notion
-- YouTube
-- n8n
-
-Each row:
-- recognizable icon
-- service name
-- one-line explanation
-- connection status
-- connect/manage action
-
-Use the approved palette.
-
-Do not create colorful brand-logo backgrounds everywhere.
-Do not imply an integration is required to use the core application.
-
-Add a small privacy/security explanation at the bottom.
-```
-
----
-
-# 64. Screen 21 — Profile / Settings
-
-## Purpose
-
-Central control for account and preferences.
-
-## Structure
-
-```text
-Profile header
-
-Account
-Planning preferences
-Notifications
-Appearance
-Integrations
-Privacy & Security
-Data
-About
-```
-
-## Stitch Prompt
-
-```text
-Design the Profile / Settings screen.
-
-Keep it structured and calm.
-
-Top:
-- avatar
-- user name
-- email
-- edit profile
-
-Sections:
-
-Account
-Planning preferences
-Notifications
-Appearance
-Integrations
-Privacy & Security
-Data
-About
-
-Use grouped list sections with strong typography hierarchy.
-
-Do not create a giant settings form.
-Do not expose technical backend configuration.
-
-Destructive actions such as account deletion should be visually separated
-and require confirmation.
-```
-
----
-
-# 65. Global Component State Matrix
-
-Every interactive component must support appropriate states.
-
-## Buttons
-
-```text
-Default
-Hover
-Pressed
-Focused
-Disabled
-Loading
-```
-
-## Inputs
-
-```text
-Empty
-Filled
-Focused
-Invalid
-Valid
-Disabled
-Read-only
-```
-
-## Cards
-
-```text
-Default
-Pressed
-Selected
-Completed
-Disabled
-```
-
-## Schedule Blocks
-
-```text
-Upcoming
-Current
-Completed
-Missed
-Rescheduled
-Locked/Fixed
-```
-
-## Navigation
-
-```text
-Selected
-Unselected
-Pressed
-Focused
-Disabled
-```
-
-## Network
-
-```text
-Loading
-Success
-Empty
-Error
-Offline
-Refreshing
-```
-
----
-
-# 66. Content Design Rules
-
-UI copy must be:
-
-- short
-- direct
-- human
-- neutral
-- useful
-
-Prefer:
-
-> "Your plan changed"
-
-over:
-
-> "AI has intelligently optimized your schedule!"
-
-Prefer:
-
-> "You have 45 minutes available"
-
-over:
-
-> "Amazing! Let's maximize your productivity!"
-
-Never use fake motivational language unless explicitly part of the product voice.
-
----
-
-# 67. Data Density Rules
-
-The user should not see every internal model attribute.
-
-### Dashboard
-
-Show approximately:
-
-- 1 next action
-- 3–6 schedule items
-- 1–3 progress signals
-- 1–3 upcoming deadlines
-
-### Detail screens
-
-Reveal additional information progressively.
-
-### Settings
-
-Use grouped sections.
-
-### Analytics
-
-Only add charts when they answer a meaningful planning question.
-
----
-
-# 68. Brand Consistency Rules
-
-Every screen must share:
-
-```text
-Same font
-Same color tokens
-Same icon family
-Same radius system
-Same spacing system
-Same button system
-Same input system
-Same motion language
-Same navigation logic
-Same empty/error/loading patterns
-```
-
-A new screen must never invent its own design language.
-
----
-
-# 69. Anti-Patterns — Strictly Prohibited
-
-Do not introduce:
-
-- purple AI gradients
-- blue SaaS templates
-- glass cards
-- excessive blur
-- neon accents
-- excessive pills
-- giant dashboard charts
-- decorative KPI cards
-- random illustrations
-- emoji as UI icons
-- mixed icon families
-- excessive shadows
-- excessive animation
-- huge text on ordinary screens
-- tiny text to fit more information
-- five different card styles
-- multiple competing accent colors
-- fake AI explanations
-- fake productivity scores
-- unnecessary badges
-- unnecessary tooltips
-- unnecessary modals
-
----
-
-# 70. Quality Gate Before Any Stitch Screen Is Approved
-
-For each screen verify:
-
-## Visual
-
-- [ ] correct palette
-- [ ] correct font
-- [ ] correct hierarchy
-- [ ] correct spacing
-- [ ] correct radii
-- [ ] no visual clutter
-- [ ] no accidental new colors
-- [ ] icon family consistent
-
-## UX
-
-- [ ] primary action obvious
-- [ ] no unnecessary decisions
-- [ ] information density appropriate
-- [ ] empty state considered
-- [ ] error state considered
-- [ ] loading state considered
-- [ ] offline behavior considered where relevant
-
-## Accessibility
-
-- [ ] touch targets
-- [ ] contrast
-- [ ] focus states
-- [ ] semantic meaning
-- [ ] text scaling
-
-## Product
-
-- [ ] screen serves one primary purpose
-- [ ] aligns with IDEA.md
-- [ ] aligns with architecture
-- [ ] does not introduce unapproved functionality
-
----
-
-# 71. Stitch → Flutter Acceptance Gate
-
-A Stitch screen is not implementation-ready merely because it looks good.
-
-Before Flutter implementation:
-
-```text
-Stitch output
-      ↓
-DESIGN.md consistency check
-      ↓
-Product requirement check
-      ↓
-Information hierarchy check
-      ↓
-Mobile usability check
-      ↓
-Human approval
-      ↓
-Implementation
-```
-
-After implementation:
-
-```text
-Flutter screen
-      ↓
-Run actual application
-      ↓
-Compare with approved Stitch screen
-      ↓
-Check all states
-      ↓
-Check real data lengths
-      ↓
-Check small screens
-      ↓
-Check accessibility
-      ↓
-Approve
-```
-
----
-
-# 72. Design-to-Engineering Handoff
-
-Each approved Stitch screen should eventually produce:
-
-```text
-screen-spec
-component inventory
-states
-navigation behavior
-API dependencies
-empty/error/loading behavior
-accessibility requirements
-responsive behavior
-```
-
-The visual screen alone is not the complete specification.
-
----
-
-# 73. Final Design North Star
-
-The product should feel like:
-
-> **A calm assistant that helps me decide what to do next.**
-
-Not:
-
-> A dashboard that shows me everything about my life.
-
-The interface should consistently move the user from:
-
-```text
-UNDERSTAND
-    ↓
-DECIDE
-    ↓
-ACT
-    ↓
-OBSERVE
-    ↓
-ADAPT
-```
-
-The most important visual principle is:
+A new color, font, radius, shadow, icon family, button style, card pattern, or navigation pattern is a **design-system change**: update this document (and the Decision Record in §2) first, then code. Screens never invent local design language.
 
 > **Less interface. More clarity.**
-
----
-
-# 74. Final Locked Design System
-
-```text
-FONT
-Schibsted Grotesk
-
-BACKGROUND
-#FAF8F4
-
-SURFACE
-#FFFEFC
-
-ELEVATED
-#EEE9E0
-
-DIVIDER
-#C9B89D
-
-PRIMARY TEXT
-#171513
-
-SECONDARY TEXT
-#3A2E27
-
-BRAND ACCENT
-#C97B4A
-
-SUCCESS
-#7A9E7E
-
-DARK CANVAS
-#171513
-
-DARK SURFACE
-#1E1B19
-
-DARK ALT
-#262220
-
-NAVIGATION
-Today / Plan / Goals / More
-
-ICON FAMILY
-Lucide-style outline icons
-
-DESIGN LANGUAGE
-Warm + minimal + editorial + calm + functional
-
-PRIMARY PRINCIPLE
-Clarity over decoration.
-
-PRODUCT PRINCIPLE
-The schedule adapts to the user, and the interface should feel equally
-adaptive without becoming unpredictable.
-```
-
----
-
-# 75. Implementation Rule
-
-Any future visual change must preserve the design system unless there is an explicit design decision to revise it.
-
-If a developer or Stitch introduces:
-
-- a new color,
-- a new font,
-- a new radius,
-- a new button style,
-- a new navigation pattern,
-- a new icon family,
-- a new card pattern,
-
-the change must be treated as a **design-system change**, not an isolated screen decision.
-
-The goal is one coherent product.
-
----
 
 ## End of DESIGN.md

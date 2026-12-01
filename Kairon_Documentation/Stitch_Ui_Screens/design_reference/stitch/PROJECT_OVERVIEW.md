@@ -48,18 +48,16 @@ From the attached Stitch design system (`Calm Adaptive Planning`) and `DESIGN (1
 
 ---
 
-## 4. Directory Map
+## 4. Directory Map (after 2026-12-01 cleanup)
 
-All extracted artifacts are preserved under [`design_reference/stitch/`](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/):
+The design system and per-screen specs now live in the single source of truth:
+**`Kairon_Documentation/Developement_Documentation/DESIGN.md` (v2)**.
 
-- [DESIGN.md](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/DESIGN.md) — Extracted design system tokens, typography, spacing, components, effects, and discrepancies.
-- [SCREENS_PLAN.md](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/SCREENS_PLAN.md) — Master screen index, module groupings, and 14-point specification per screen.
-- [COMPONENTS.md](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/COMPONENTS.md) — Catalog of UI components observed in the exported screens and design system.
-- [ASSETS_INVENTORY.md](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/ASSETS_INVENTORY.md) — Inventory of extracted SVGs, Material Symbols icons, Google Fonts, and remote URLs.
-- [SOURCE_CODE_INVENTORY.md](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/SOURCE_CODE_INVENTORY.md) — Inventory of all 21 HTML/Tailwind/JS screen files and `DESIGN (1).md`.
-- [STITCH_EXPORT_REPORT.md](file:///d:/CUIWAH/5th%20sem/mobile%20app/Semester%20Project%20App/Kairon/design_reference/stitch/STITCH_EXPORT_REPORT.md) — Complete extraction verification and gap report.
-- `screens/` — Individual documentation files (`screen_01.md`–`screen_21.md`, plus `document_design_md.md`).
-- `screenshots/` — Full-resolution PNG screenshots (`screen_01.png`–`screen_21.png`).
-- `source_code/` — Original HTML files (`screen_01/index.html`–`screen_21/index.html`) and `document_design_md/DESIGN (1).md`.
-- `assets/` — Extracted inline SVG assets (`logos/kairon_emblem_screen_01.svg`, `logos/google_g_logo_screen_03.svg`, `icons/dashed_connector_screen_02.svg`).
-- `raw_metadata/` — Raw Stitch MCP JSON exports (`project_metadata.json`, `screens_inventory.json`, `design_systems.json`, `projects_list.json`, `DESIGN_1_original.md`).
+What remains here:
+
+- `screenshots/screen_01.png`–`screen_21.png` — approved visual reference for every Wave 1 screen.
+- `SCREENS_PLAN.md` — exact on-screen copy and section inventory per screen (links to the removed `screens/*.md` files are historical).
+- `assets/` — original SVGs (Kairon emblem, Google "G", dashed connector). Brand logos are also copied into `mobile/assets/logos/`.
+- `raw_metadata/DESIGN_1_original.md` — archived v1 design spec (pre-Stitch).
+
+Removed (recoverable from git commit `c82d7ca`): HTML/Tailwind exports (`source_code/`), HTML-derived per-screen inventories (`screens/`), the extracted `DESIGN.md`/`COMPONENTS.md`/`ASSETS_INVENTORY.md` (merged into DESIGN.md v2), `SOURCE_CODE_INVENTORY.md`, `STITCH_EXPORT_REPORT.md`, and raw Stitch JSON metadata.

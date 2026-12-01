@@ -1,0 +1,10 @@
+<svg aria-label="Kairon emblem: balanced temporal rhythm" class="w-16 h-16 transition-transform duration-700 ease-out" fill="none" viewbox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+
+<rect height="44" rx="8" stroke="#171513" stroke-linecap="round" stroke-width="2" width="44" x="14" y="14"></rect>
+
+<line stroke="#171513" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-width="2" x1="22" x2="50" y1="29" y2="29"></line>
+<line stroke="#171513" stroke-linecap="round" stroke-width="2" x1="22" x2="38" y1="39" y2="39"></line>
+<line stroke="#171513" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-width="2" x1="22" x2="32" y1="49" y2="49"></line>
+
+<circle cx="46" cy="44" fill="#C97B4A" r="3.5"></circle>
+</svg>
