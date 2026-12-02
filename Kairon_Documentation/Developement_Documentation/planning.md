@@ -451,16 +451,16 @@ Example: `// shortcut: … (PLANNING.md Phase 9)` on the scheduler means **new P
 Some backend phases need a screen that was never designed in Stitch. These are flagged **[needs Wave 2 UI]** in the phase where they are first required; design them with `DESIGN.md` before that phase's client wiring:
 
 ```text
-Email sign-in / sign-up form          → Phase 1
-Settings / Profile (account, sign-out, delete account) → Phase 1
+Email sign-in / sign-up form          → built (/auth/email)
+Settings / Profile (account, sign-out, delete account) → built (Settings tab)
 Manual fixed-commitment entry sheet   → Phase 2
-Resources tab (library)               → Phase 5
-Planning preferences (in Settings)    → Phase 10
+Resources tab (library)               → built (Resources tab; add/edit sheets in Phase 5)
+Planning preferences editors (Settings rows exist) → Phase 10
 Voice input sheet                     → Phase 12
 Timetable extraction review           → Phase 13
 Roadmap AI proposal review            → Phase 14
-Integrations (in Settings)            → Phases 15–19
-Notifications center + preferences    → Phase 20
+Integrations connect flows (Settings rows exist) → Phases 15–19
+Notifications center (Settings row exists) → Phase 20
 ```
 
 ---
@@ -473,7 +473,7 @@ The documents agree on the architecture but differ in a few concrete choices. Th
 |---|---|---|---|
 | B1 | Code layout | **Modular monolith, one package per module**: `app/modules/<module>/{router,schemas,service,domain,repository,models}.py` — create a file only when needed | Doc 05 §7–8, doc 06 §16–17, §40–44 (supersedes the layered tree in `architecture.md` §7 / API spec §119) |
 | B2 | Migrations | **Supabase CLI SQL migrations** in `supabase/migrations/` are the single source of schema, RLS policies and triggers. SQLAlchemy models mirror them; no Alembic | One migration system; RLS is SQL anyway (`database_schema.md` §62–66) |
-| B3 | DB access | SQLAlchemy 2.x async + asyncpg through the Supabase **pooler** (`DATABASE_URL`, port 6543, disable prepared-statement cache); direct URL only for migrations | `database_schema.md` §58, §77–78 |
+| B3 | DB access | SQLAlchemy 2.x async + asyncpg through the Supabase **pooler** (`DATABASE_URL`, port 6543, disable prepared-statement cache); migrations run through the Supabase CLI | `database_schema.md` §58, §77–78 |
 | B4 | Background jobs | **Postgres-backed job table** (`jobs`) claimed with `SELECT … FOR UPDATE SKIP LOCKED` by a separate worker process (same codebase, `app/workers/`). No Redis/Celery | `architecture.md` §4, doc 08 §15–16 (PostgreSQL authoritative) |
 | B5 | Auth verification | FastAPI verifies the Supabase access token (JWT) itself: signature via the project **JWKS** (cached, refetched on unknown `kid`), `exp`, `aud=authenticated`, `iss`. `user_id = sub`. HS256 secret only if the project still uses legacy keys | Security doc 14 §11–13, API spec §7–10 |
 | B6 | AI providers | **Gemini** (structured extraction, vision) and **Groq** (fast/cheap text, Whisper speech-to-text) behind one `AIProvider` interface; model ids from env | Doc 13 §8–11 |
@@ -553,7 +553,7 @@ One Supabase project per environment (development, staging, production; `test` m
    - **Android** client → package `com.kairon.kairon` + SHA-1 of the debug keystore (and later the release/Play signing key).
    - **iOS** client → bundle id; its id is `GOOGLE_IOS_CLIENT_ID`.
 2. **Supabase → Google provider**: enable; add the Android and iOS client IDs to the authorized client IDs list (needed for ID-token sign-in).
-3. **Supabase → URL configuration**: add the app deep link `com.kairon.kairon://login-callback` (email magic links / OAuth redirects).
+3. **Supabase → URL configuration**: add the app deep link `com.kairon.kairon://login-callback` (password-reset links / OAuth redirects).
 
 ## 12.2 Flow
 
@@ -569,7 +569,7 @@ Every API call: Authorization: Bearer <access JWT>   (dio interceptor)
 FastAPI: verify JWT via JWKS (B5) → user_id = sub → ownership checks
 ```
 
-- **Email**: Supabase email OTP / magic link (or password) — needs the email form **[needs Wave 2 UI]**.
+- **Email**: Supabase email + password (`signUp` with email confirmation, `signInWithPassword`, `resetPasswordForEmail`) from the email sign-in / sign-up form (built — `/auth/email`).
 - **Session storage**: `supabase_flutter` persists the session; configure its storage with `flutter_secure_storage` so refresh tokens are not in plain shared preferences.
 - **Refresh**: `supabase_flutter` auto-refreshes. The dio interceptor also handles a `401`: refresh once → retry once → if refresh fails, sign out and route to `/auth` (doc 12 §8).
 - **Routing**: `go_router` `redirect` listens to `onAuthStateChange`: no session → `/welcome`; session but `profile.onboarding_completed = false` → onboarding; else `/today`. This replaces the Splash `shortcut:`.
@@ -695,7 +695,7 @@ The order follows the original dependency rule (§52 below): no scheduler before
 **Docs to read:** security 14 §11–20, doc 12 §7–9, doc 03 §5–7 and §52–54, API spec §7–16, §26–31, §133–136, §172–176, §12 of this plan.
 
 ## Step 1.1 — Supabase projects
-- Create the **development** Supabase project (staging/production later, Phase 27–29). Fill `backend/.env` and `mobile/env/dev.json`.
+- Create the **development** Supabase project (staging/production later, Phase 27–29). Fill `backend/.env` (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `TOKEN_ENCRYPTION_KEY`, `OAUTH_STATE_SIGNING_KEY`) and `mobile/env/dev.json`. Migrations use the Supabase CLI link, not an env var.
 - Install the Supabase CLI; `supabase init` (generates `supabase/config.toml`), `supabase link`.
 - Create the private storage bucket `user-uploads` (no public access).
 
@@ -724,10 +724,10 @@ The order follows the original dependency rule (§52 below): no scheduler before
 
 ## Step 1.6 — Wire the client
 - Configure Google sign-in per §12.1; `supabase_flutter` init from `env/dev.json` with secure-storage session persistence.
-- S03 "Continue with Google" → `signInWithIdToken`; "Continue with email" → OTP/magic link **[needs Wave 2 UI: email form]**.
+- S03 "Continue with Google" → `signInWithIdToken`; "Continue with email" / "Create an account" → the built email form calls `signInWithPassword` / `signUp`; "Forgot password?" → `resetPasswordForEmail`.
 - `core/networking/api_client.dart` (dio): base URL, bearer token, request id, timeouts, 401 refresh-and-retry-once, error-envelope mapping.
 - Router redirect by session + `onboarding_completed` (replaces Splash/Auth `shortcut:`s). S04 domains saved via `PATCH /profile`.
-- Sign-out and delete account **[needs Wave 2 UI: Settings]**.
+- Settings → Sign out and Delete account (built) call `signOut()` and `DELETE /account`; replace `FixtureAuthRepository` with a Supabase implementation.
 
 ### Quality gate
 Test: Google sign-in on emulator, email sign-in, sign-out, session restore after app restart, expired access token refresh, revoked refresh token → sign-in screen, unauthenticated API call → 401, forged/expired/wrong-audience JWT → 401, cross-user profile access impossible (API and RLS), rate limit on auth-adjacent endpoints, `/ready` with DB down.
@@ -796,7 +796,7 @@ Flutter auth state, FastAPI auth dependency, RLS policies, profile trigger and e
 1. Migration `resources` (title, url, type course|book|docs|video|website|article, provider, progress_percent, metadata jsonb small) + link tables to goals/roadmap items/tasks; RLS.
 2. URL validation: http(s) only, length limit, normalized host; no server-side fetching yet (SSRF guard ready for Phase 19).
 3. APIs: `/resources` CRUD + filter by goal/type.
-4. **Wire the client:** S08 add/remove persists; "Add link" sheets **[needs Wave 2 UI]**; open external URLs with `url_launcher` (http/https only); Resources tab **[needs Wave 2 UI]**.
+4. **Wire the client:** S08 add/remove persists; "Add link" sheets **[needs Wave 2 UI]**; open external URLs with `url_launcher` (http/https only); Resources tab (built) reads the API.
 
 **Quality gate:** URL validation, `javascript:`/`file:`/`intent:` rejection, oversized metadata, script content in titles rendered as text, IDOR. **Git:** `feature/resources`.
 
@@ -868,7 +868,7 @@ Flutter auth state, FastAPI auth dependency, RLS policies, profile trigger and e
 
 1. Profile preferences: minimum/normal/deep-work day minutes, preferred session length, breaks, latest work time, sleep window.
 2. Preferences feed soft scoring only; overloaded days report unscheduled work explicitly.
-3. **Wire the client:** planning preferences **[needs Wave 2 UI: Settings → Planning]**.
+3. **Wire the client:** Settings → Planning preferences rows (built) get their editors.
 
 **Quality gate:** conflicting/impossible settings, defaults, overload reporting, determinism. **Git:** `feature/planning-preferences`.
 
@@ -890,7 +890,7 @@ Flutter auth state, FastAPI auth dependency, RLS policies, profile trigger and e
 
 **Docs:** doc 13 (AI), `architecture.md` §29–31, API spec §99–100, §131, doc 08 §44–45.
 
-1. `ai/providers/`: Groq adapter (Whisper STT, fast LLM) and Gemini adapter behind `AIProvider` (B6); model router from env; timeouts, retries, per-user daily budget (`AI_DAILY_REQUESTS_PER_USER`).
+1. `ai/providers/`: Groq adapter (Whisper STT, fast LLM) and Gemini adapter behind `AIProvider` (B6); model router from env; timeouts, retries, per-user daily budget (config default in `core/config.py`).
 2. `POST /ai/voice/transcribe` (size/duration limits, audio not stored unless required) → `POST /ai/voice/parse` → schema-validated **proposal** in `ai_proposals` → confirm/reject endpoints. Nothing is saved before confirmation.
 3. Prompt-injection defences: user text as data only, strict output schema, validation layers (doc 13 §20–24).
 4. **Wire the client:** S07 "Voice draft"; voice input sheet with Idle → Listening → Processing → Preview → Confirm **[needs Wave 2 UI]**; microphone permission states.
@@ -904,7 +904,7 @@ Flutter auth state, FastAPI auth dependency, RLS policies, profile trigger and e
 **Docs:** doc 03 §19, §33, §42, doc 14 §34–40, API spec §101–106, §130, `database_schema.md` §70–71.
 
 1. Migrations `files` (owner, storage_path, mime, size, sha256, status) and `timetable_imports` (file_id, status, extracted events jsonb, errors).
-2. Upload via signed URL to the private bucket; validate size (`MAX_UPLOAD_BYTES`), MIME sniffing + extension, safe generated names; no public URLs.
+2. Upload via signed URL to the private bucket; validate size (config default, 10 MB), MIME sniffing + extension, safe generated names; no public URLs.
 3. Job `timetable.extract`: Gemini vision → structured events → validation + conflict check against Phase 2 data → proposal; dedupe by file hash (don't re-send the same file to the model).
 4. Confirm writes `calendar_events` (source=import) in one transaction; reject discards.
 5. **Wire the client:** S05 "Import timetable" (replaces its `shortcut:`); extraction review screen **[needs Wave 2 UI]**.
@@ -933,7 +933,7 @@ Flutter auth state, FastAPI auth dependency, RLS policies, profile trigger and e
 2. OAuth connect/callback with signed `state` (`OAUTH_STATE_SIGNING_KEY`), PKCE, minimum scopes (separate from sign-in — §12.2), token refresh, revocation, disconnect deletes tokens.
 3. Import external events as blocked `calendar_events` (source=google, unique external id) via sync job with cursor; export selected schedule blocks idempotently by provider event id.
 4. Google outage never blocks local planning; sync errors surface on the integration record.
-5. **Wire the client:** Integrations in Settings **[needs Wave 2 UI]**.
+5. **Wire the client:** Settings → Integrations rows (built) start the connect flow.
 
 **Quality gate:** OAuth, token expiry/refresh, revocation, reconnect, duplicate sync, changed/deleted external events, rate limits, outage, timezone. **Git:** `feature/google-calendar`.
 
@@ -943,7 +943,7 @@ Flutter auth state, FastAPI auth dependency, RLS policies, profile trigger and e
 
 1. OAuth (minimum scopes), repository selection per goal, incremental activity sync job, normalized `activity_records` deduped by provider id.
 2. Activity is evidence, never proof of learning (wording in API/UI).
-3. **Wire the client:** S19 "GitHub activity" chip (replaces its `shortcut:`); Integrations settings.
+3. **Wire the client:** S19 "GitHub activity" chip (replaces its `shortcut:`); Settings → Integrations.
 
 **Quality gate:** revoked access, rate limits, duplicate activity, deleted repo, disconnect. **Git:** `feature/github`.
 
@@ -1039,17 +1039,13 @@ Verify production Supabase, secrets, OAuth (release SHA-1 / Play signing key reg
 
 ---
 
-# 45. Out of Scope Until Decided
+# 45. Out of Scope
 
-## 45.1 Google Sheets
-
-Requested during planning but **not in IDEA.md** or any architecture document. Per §1 it is a product change: write the use case (export plans? import tasks?), update IDEA.md and the API/DB docs, then add it as an optional integration phase after Phase 19 using the same adapter pattern. Its env var is commented out in `.env.example` until then.
-
-## 45.2 Remote push notifications
+## 45.1 Remote push notifications
 
 Excluded by decision B7 (no Firebase). Revisit only through §1.
 
-## 45.3 Shared workspaces
+## 45.2 Shared workspaces
 
 Post-V1 (original Phase 24): workspace model, explicit sharing, role-based access, personal schedules private by default.
 
