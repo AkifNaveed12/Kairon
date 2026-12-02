@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../../../app/session.dart';
+import '../../../../app/workspace_shell.dart';
+import '../../../../core/routing/app_router.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../auth/data/auth_repository.dart';
+import '../../../auth/domain/auth_models.dart';
+import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
+
+/// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    await endSession(ref);
+    if (context.mounted) context.go(AppRoutes.welcome);
+  }
+
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Symbols.delete_forever, color: AppColors.error),
+        title: Text('Delete your account?', style: AppTypography.headlineSm),
+        content: Text(
+          'This permanently deletes your goals, roadmaps, plans, sessions and history. It can’t be undone.',
+          style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await endSession(ref, deleteAccount: true);
+      if (context.mounted) context.go(AppRoutes.welcome);
+      messenger.showSnackBar(const SnackBar(content: Text('Your account was deleted.')));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn’t delete your account. Your data is safe. Try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authControllerProvider);
+    final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
+    // shortcut: each destination below lands in the planning.md phase named on the row.
+    void notYet(String what) => showNotYetAvailable(context, what);
+
+    return Scaffold(
+      appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.settings),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, AppSpacing.xxl),
+        children: [
+          Text('Settings', style: AppTypography.headlineLg),
+          const SizedBox(height: AppSpacing.lg),
+          _ProfileCard(user: user),
+          _Section(
+            title: 'Account',
+            rows: [
+              _Row(
+                icon: Symbols.person,
+                title: 'Signed in with',
+                value: switch (user?.provider) {
+                  AuthProvider.google => 'Google',
+                  AuthProvider.email => 'Email',
+                  null => '—',
+                },
+              ),
+            ],
+          ),
+          _Section(
+            title: 'Planning',
+            rows: [
+              _Row(
+                icon: Symbols.adjust,
+                title: 'Life areas',
+                value: domains.isEmpty ? 'Not set' : domains.map((d) => d.shortLabel).join(', '),
+                onTap: () => context.push('${AppRoutes.onboardingDomains}?edit=1'),
+              ),
+              _Row(
+                icon: Symbols.tune,
+                title: 'Planning preferences',
+                value: 'Day length, sleep, cutoff',
+                onTap: () => notYet('Planning preferences'),
+              ),
+            ],
+          ),
+          _Section(
+            title: 'Notifications',
+            rows: [
+              _Row(
+                icon: Symbols.notifications,
+                title: 'Reminders & updates',
+                value: 'Sessions, deadlines, plan changes',
+                onTap: () => notYet('Notification preferences'),
+              ),
+            ],
+          ),
+          _Section(
+            title: 'Integrations',
+            footnote: 'Optional. Kairon works fully without them, and you can disconnect anytime.',
+            rows: [
+              for (final (icon, name) in const [
+                (Symbols.calendar_month, 'Google Calendar'),
+                (Symbols.code, 'GitHub'),
+                (Symbols.description, 'Notion'),
+                (Symbols.smart_display, 'YouTube'),
+              ])
+                _Row(icon: icon, title: name, value: 'Not connected', onTap: () => notYet('$name connection')),
+            ],
+          ),
+          _Section(
+            title: 'Privacy & data',
+            rows: [
+              _Row(icon: Symbols.shield_lock, title: 'Privacy policy', onTap: () => notYet('Privacy policy')),
+              _Row(icon: Symbols.gavel, title: 'Terms of service', onTap: () => notYet('Terms of service')),
+              _Row(icon: Symbols.download, title: 'Export my data', onTap: () => notYet('Data export')),
+            ],
+          ),
+          _Section(
+            title: 'About',
+            rows: [
+              _Row(
+                icon: Symbols.info,
+                title: 'About Kairon',
+                onTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: 'Kairon',
+                  applicationLegalese: 'Adaptive personal planning.',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          OutlinedButton.icon(
+            onPressed: () => _signOut(context, ref),
+            icon: const Icon(Symbols.logout, size: 20),
+            label: const Text('Sign out'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            onPressed: () => _deleteAccount(context, ref),
+            icon: const Icon(Symbols.delete_forever, size: 20),
+            label: const Text('Delete account'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.user});
+  final AuthUser? user;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 26,
+            backgroundColor: AppColors.accent,
+            child: Text(user?.initials ?? '?', style: AppTypography.headlineSm.copyWith(color: AppColors.onAccent)),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user?.displayName ?? 'Guest',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.headlineSm,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  user?.email ?? 'Sign in to sync your plan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.rows, this.footnote});
+
+  final String title;
+  final List<_Row> rows;
+  final String? footnote;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.sm),
+            child: Text(title, style: AppTypography.labelLg.copyWith(color: AppColors.textSecondary)),
+          ),
+          Material(
+            color: AppColors.surface,
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.lg,
+              side: BorderSide(color: AppColors.dividerSubtle),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0) const Divider(height: 1, indent: 56, color: AppColors.dividerSubtle),
+                  row,
+                ],
+              ],
+            ),
+          ),
+          if (footnote != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.sm, AppSpacing.xs, 0),
+              child: Text(footnote!, style: AppTypography.bodySm.copyWith(color: AppColors.textTertiary)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.title, this.value, this.onTap});
+
+  final IconData icon;
+  final String title;
+  final String? value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          child: Row(
+            children: [
+              Icon(icon, size: 22, color: AppColors.textSecondary),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppTypography.bodyLg.copyWith(fontWeight: FontWeight.w500)),
+                    if (value != null)
+                      Text(
+                        value!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+                      ),
+                  ],
+                ),
+              ),
+              if (onTap != null) const Icon(Symbols.chevron_right, size: 20, color: AppColors.textTertiary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
