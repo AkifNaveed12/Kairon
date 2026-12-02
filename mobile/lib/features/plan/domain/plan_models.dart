@@ -1,0 +1,86 @@
+import 'package:flutter/foundation.dart';
+
+/// DESIGN.md §9.5 — what a block on the timeline represents.
+enum BlockKind { fixed, buffer, session }
+
+enum BlockStatus { upcoming, current, completed }
+
+@immutable
+class ScheduleBlock {
+  const ScheduleBlock({
+    required this.title,
+    required this.kind,
+    required this.start,
+    required this.end,
+    this.context,
+    this.resource,
+    this.status = BlockStatus.upcoming,
+  });
+
+  final String title;
+  final BlockKind kind;
+  final DateTime start;
+  final DateTime end;
+  final String? context;
+  final String? resource;
+  final BlockStatus status;
+
+  Duration get duration => end.difference(start);
+}
+
+@immutable
+class DayPlan {
+  const DayPlan({required this.date, required this.blocks});
+
+  final DateTime date;
+  final List<ScheduleBlock> blocks;
+
+  Iterable<ScheduleBlock> get sessions => blocks.where((b) => b.kind == BlockKind.session);
+  Duration get plannedTime => sessions.fold(Duration.zero, (sum, b) => sum + b.duration);
+  int get completedSessions => sessions.where((b) => b.status == BlockStatus.completed).length;
+  ScheduleBlock? get current => sessions.where((b) => b.status == BlockStatus.current).firstOrNull;
+  ScheduleBlock? get nextUp => sessions.where((b) => b.status == BlockStatus.upcoming).firstOrNull;
+}
+
+@immutable
+class WeekPlan {
+  const WeekPlan({required this.days, required this.activeGoals});
+
+  final List<DayPlan> days;
+  final int activeGoals;
+
+  int get sessionCount => days.fold(0, (n, d) => n + d.sessions.length);
+  Duration get plannedTime => days.fold(Duration.zero, (sum, d) => sum + d.plannedTime);
+}
+
+@immutable
+class TodayPlan {
+  const TodayPlan({required this.today, required this.tomorrow, this.change});
+
+  final DayPlan today;
+  final DayPlan tomorrow;
+
+  /// One-line reason the scheduler moved something; null when nothing materially changed.
+  final String? change;
+}
+
+/// The real phases of first-plan generation (DESIGN.md §11: never claim work that isn't happening).
+enum GenerationStage {
+  goals('Understanding your goals', 'Active priorities verified'),
+  schedule('Checking your schedule', 'Non-negotiable blocks protected'),
+  roadmap('Organizing your roadmap', 'Pacing stages & prerequisite milestones'),
+  time('Finding realistic time', 'Matching study blocks to energy windows'),
+  plan('Creating your plan', 'Building your adaptive first week');
+
+  const GenerationStage(this.title, this.detail);
+  final String title;
+  final String detail;
+}
+
+/// Progress of a generation job: the stage being worked on, and the plan once done.
+@immutable
+class GenerationProgress {
+  const GenerationProgress(this.stage, [this.plan]);
+  final GenerationStage stage;
+  final WeekPlan? plan;
+}

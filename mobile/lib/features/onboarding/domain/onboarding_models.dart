@@ -39,15 +39,71 @@ class GoalDraft {
   final GoalPriority priority;
 }
 
+/// A path toward one goal, described in the user's own words. The backend
+/// (AI + validation + user confirmation) turns it into stages later.
+@immutable
+class RoadmapDraft {
+  const RoadmapDraft({required this.description, this.goalTitle});
+
+  static const maxDescriptionLength = 400;
+
+  final String description;
+  final String? goalTitle;
+}
+
+enum ResourceType {
+  course('Course', Symbols.laptop_chromebook),
+  book('Book', Symbols.auto_stories),
+  docs('Docs', Symbols.menu_book),
+  video('Video', Symbols.play_circle),
+  website('Website', Symbols.language),
+  article('Article', Symbols.article);
+
+  const ResourceType(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+@immutable
+class ResourceDraft {
+  const ResourceDraft({required this.title, required this.type, this.url});
+
+  static const maxInputLength = 300;
+
+  /// Splits user input into a title and, only for http(s), a link.
+  /// Any other scheme (javascript:, file:, intent:) stays plain text and is never opened.
+  factory ResourceDraft.fromInput(String input, ResourceType type) {
+    final text = input.trim();
+    final uri = Uri.tryParse(text);
+    final isLink = uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+    return ResourceDraft(title: isLink ? uri.host : text, type: type, url: isLink ? uri : null);
+  }
+
+  final String title;
+  final ResourceType type;
+  final Uri? url;
+}
+
 /// Everything collected during onboarding, held client-side until the
 /// backend onboarding API exists (PLANNING.md Phase 2+).
 @immutable
 class OnboardingDraft {
-  const OnboardingDraft({this.domains = const {}, this.goals = const []});
+  const OnboardingDraft({this.domains = const {}, this.goals = const [], this.roadmap, this.resources = const []});
 
   final Set<LifeDomain> domains;
   final List<GoalDraft> goals;
+  final RoadmapDraft? roadmap;
+  final List<ResourceDraft> resources;
 
-  OnboardingDraft copyWith({Set<LifeDomain>? domains, List<GoalDraft>? goals}) =>
-      OnboardingDraft(domains: domains ?? this.domains, goals: goals ?? this.goals);
+  OnboardingDraft copyWith({
+    Set<LifeDomain>? domains,
+    List<GoalDraft>? goals,
+    RoadmapDraft? roadmap,
+    List<ResourceDraft>? resources,
+  }) => OnboardingDraft(
+    domains: domains ?? this.domains,
+    goals: goals ?? this.goals,
+    roadmap: roadmap ?? this.roadmap,
+    resources: resources ?? this.resources,
+  );
 }

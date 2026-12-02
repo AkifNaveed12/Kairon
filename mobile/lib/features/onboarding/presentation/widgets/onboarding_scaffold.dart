@@ -18,6 +18,7 @@ class OnboardingScaffold extends StatelessWidget {
     required this.intro,
     required this.content,
     required this.footer,
+    this.aboveTitle,
   });
 
   static const totalSteps = 5;
@@ -27,6 +28,15 @@ class OnboardingScaffold extends StatelessWidget {
   final String intro;
   final List<Widget> content;
   final List<Widget> footer;
+
+  /// Optional context shown between the progress bar and the title (S08's "For roadmap" pill).
+  final Widget? aboveTitle;
+
+  /// Steps opened from the review screen (S09) carry `?edit=1` and return there instead of moving on.
+  static bool isEditing(BuildContext context) => GoRouterState.of(context).uri.queryParameters['edit'] == '1';
+
+  /// Move to [next], or back to the review screen when editing.
+  static void advance(BuildContext context, String next) => isEditing(context) ? context.pop() : context.push(next);
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +51,7 @@ class OnboardingScaffold extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               _StepProgress(step: step),
               const SizedBox(height: 28),
+              if (aboveTitle != null) ...[aboveTitle!, const SizedBox(height: 20)],
               Text(title, style: AppTypography.headlineLgMobile.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: AppSpacing.sm),
               Text(intro, style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary, height: 1.45)),
@@ -132,11 +143,17 @@ class OnboardingContinueButton extends StatelessWidget {
   }
 }
 
-/// Neutral callout with a leading info icon (S05, S06).
+/// Neutral callout with a leading icon (S05–S09).
 class OnboardingNote extends StatelessWidget {
-  const OnboardingNote({super.key, required this.text, this.iconColor = AppColors.textSecondary});
+  const OnboardingNote({
+    super.key,
+    required this.text,
+    this.iconColor = AppColors.textSecondary,
+    this.icon = Symbols.info,
+  });
   final String text;
   final Color iconColor;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +165,7 @@ class OnboardingNote extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(Symbols.info, size: 18, color: iconColor),
+            child: Icon(icon, size: 18, color: iconColor),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -163,9 +180,47 @@ class OnboardingNote extends StatelessWidget {
   }
 }
 
-/// shortcut: stands in for steps whose backend or next screen isn't built yet; remove as each lands.
-void showNotYetAvailable(BuildContext context, String what) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('$what isn’t available yet.')));
+/// Tappable "import from a file or link" row (S07, S08).
+class ImportCard extends StatelessWidget {
+  const ImportCard({super.key, required this.title, required this.subtitle, required this.onTap});
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: AppRadii.lg,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.lg,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: AppColors.accentWash, borderRadius: AppRadii.sm),
+                child: const Icon(Symbols.upload_file, size: 22, color: AppColors.accent),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppTypography.headlineSm.copyWith(fontSize: 16)),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const Icon(Symbols.chevron_right, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

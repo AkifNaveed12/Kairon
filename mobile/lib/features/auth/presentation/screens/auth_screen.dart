@@ -10,6 +10,7 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/kairon_wordmark.dart';
+import '../../../../shared/widgets/or_divider.dart';
 
 /// S03 — choose a sign-in method.
 class AuthScreen extends StatelessWidget {
@@ -75,7 +76,7 @@ class AuthScreen extends StatelessWidget {
                             label: const Text('Continue with Google'),
                             style: OutlinedButton.styleFrom(side: BorderSide.none, elevation: 1),
                           ),
-                          const _OrDivider(),
+                          const OrDivider(),
                           FilledButton.icon(
                             onPressed: () => _continue(context),
                             icon: const Icon(Symbols.mail, size: 20),
@@ -183,28 +184,6 @@ class _LogoTile extends StatelessWidget {
           mark(16, 4, AppColors.textPrimary),
           const SizedBox(width: 6),
           mark(10, 10, AppColors.accent),
-        ],
-      ),
-    );
-  }
-}
-
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    const line = Expanded(child: Divider(color: AppColors.surfaceElevated, height: 1));
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Row(
-        children: [
-          line,
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Text('OR', style: AppTypography.labelMd.copyWith(color: AppColors.textSecondary)),
-          ),
-          line,
         ],
       ),
     );

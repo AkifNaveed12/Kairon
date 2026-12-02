@@ -31,4 +31,31 @@ class OnboardingController extends Notifier<OnboardingDraft> {
   void removeGoalAt(int index) {
     state = state.copyWith(goals: [...state.goals]..removeAt(index));
   }
+
+  /// Returns false when the description is empty after trimming.
+  bool setRoadmap({required String description, String? goalTitle}) {
+    final text = description.trim();
+    if (text.isEmpty) return false;
+    state = state.copyWith(
+      roadmap: RoadmapDraft(
+        description: text.length > RoadmapDraft.maxDescriptionLength
+            ? text.substring(0, RoadmapDraft.maxDescriptionLength)
+            : text,
+        goalTitle: goalTitle,
+      ),
+    );
+    return true;
+  }
+
+  /// Returns false when the input is empty or too long.
+  bool addResource(String input, ResourceType type) {
+    final text = input.trim();
+    if (text.isEmpty || text.length > ResourceDraft.maxInputLength) return false;
+    state = state.copyWith(resources: [...state.resources, ResourceDraft.fromInput(text, type)]);
+    return true;
+  }
+
+  void removeResourceAt(int index) {
+    state = state.copyWith(resources: [...state.resources]..removeAt(index));
+  }
 }

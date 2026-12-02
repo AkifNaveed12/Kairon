@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/routing/app_router.dart';
@@ -8,6 +7,7 @@ import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/not_yet_available.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S05 — step 2: fixed commitments (import or manual).
@@ -64,7 +64,10 @@ class TimetableScreen extends StatelessWidget {
         ),
       ],
       footer: [
-        TextButton(onPressed: () => context.push(AppRoutes.onboardingGoals), child: const Text('Skip for now')),
+        TextButton(
+          onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingGoals),
+          child: const Text('Skip for now'),
+        ),
         const SizedBox(height: AppSpacing.md),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
