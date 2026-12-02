@@ -14,12 +14,14 @@ class ResourceItemTile extends StatelessWidget {
     required this.title,
     required this.meta,
     required this.onTap,
+    this.trailingIcon = Symbols.open_in_new,
   });
 
   final IconData icon;
   final String title;
   final String meta;
   final VoidCallback onTap;
+  final IconData trailingIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +76,7 @@ class ResourceItemTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Icon(Symbols.open_in_new, size: 18, color: subFg),
+                Icon(trailingIcon, size: 18, color: subFg),
               ],
             ),
           ),
