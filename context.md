@@ -27,3 +27,17 @@ Resolution:
 
 Affected:
 mobile/lib/features/{onboarding,plan,today}, mobile/lib/app/workspace_shell.dart, core/routing, core/utilities, shared/widgets (OrDivider, showNotYetAvailable).
+
+## 2026-12-02 — Progress report and secrets guide
+
+Changed:
+Added `Kairon_Documentation/Developement_Documentation/PROGRESS.md`: build status (Wave 1 UI 12/21, frontend ~40 %, V1 ~15 %), what is intentionally fake, pending frontend order (tab shell → S13/S21 → S14–S16 → S17–S20 → Wave 2 → quality gate), backend phases, and where env vars/API keys go.
+
+Issue / Root Cause:
+Teammates had no single place to see status, and no rule yet for where secrets live.
+
+Resolution:
+Secrets only in `backend/.env` (git-ignored; `.env.example` committed) and platform secret stores; Flutter gets public config only (API URL, Supabase URL + anon key) via `--dart-define-from-file=env/dev.json`. `test`/`dev` branches still to be created before backend work.
+
+Affected:
+Kairon_Documentation/Developement_Documentation/PROGRESS.md (keep it updated at the end of every feature branch).
