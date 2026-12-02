@@ -42,7 +42,7 @@ UNDERSTAND → DECIDE → ACT → OBSERVE → ADAPT
 |---|---|---|---|---|---|
 | D1 | Typeface | Schibsted Grotesk | Hanken Grotesk on 18/21 screens; Schibsted on S14–16 | **Hanken Grotesk only** | Matches the approved majority; one family rule kept. Swapping is a one-token change in `AppTypography` if the team reverts. |
 | D2 | Type scale | 11-step scale (Display 40 … Micro 11) | Material-style 10-step scale (32 … 11) | **Stitch scale (Section 4)** | It's what the screens were tuned against. |
-| D3 | Icon family | Lucide outline | Material Symbols Outlined | **Material Symbols Outlined**, weight 300–400, FILL 0 (FILL 1 only for selected/semantic state) | Native to Flutter (`material_symbols_icons`), matches every screenshot, no SVG pipeline. |
+| D3 | Icon family | Lucide outline | Material Symbols Outlined | **Material Symbols Outlined**, weight 400, FILL 0 (FILL 1 only for selected/semantic state) | Native to Flutter (`material_symbols_icons`), matches every screenshot, no SVG pipeline. |
 | D4 | Bottom nav | 4 tabs: Today / Plan / Goals / More | 5 tabs: Today / Plan / Goals / Resources / Settings | **5 tabs** (Section 9.3) | Consistent across all 8 workspace screens; Resources is a first-class concept in the product. |
 | D5 | Nav icons | — | Inconsistent across screens (`home`/`calendar_today`, `adjust`/`flag`, `auto_stories`/`menu_book`/`folder_open`) | **Normalized** (Section 9.3) | Stitch drift; one mapping only. |
 | D6 | Radii | Button/input 10, card 16 | Mostly 12 (`rounded-xl`), some 10 and 16 | **Controls 12, cards 16** (Section 6) | Normalize the drift; 12 dominates the export. |
@@ -78,6 +78,7 @@ Any future deviation from these tokens is a **design-system change**, not a per-
 | Token | Value | Observed use |
 |---|---|---|
 | `accentSubtle` | `#C97B4A` @ 16 % on surface ≈ `#F4E4D8` | "Focus block" pill bg, selected chip bg |
+| `accentWash` | `#FFF8F4` | Selected selectable-card fill (S04 domain cards), paired with the 1.5 px accent ring |
 | `successSubtle` | `#7A9E7E` @ 16 % ≈ `#E6EDE4` | "Completed" pill bg |
 | `textTertiary` | `#3A2E27` @ 64 % | Muted metadata, completed-row text, helper text |
 | `dividerSubtle` | `#C9B89D` @ 40 % | Default card border |
@@ -210,7 +211,7 @@ Selection ring: `0 0 0 1.5px accent` (selected domain card S04). Focus ring: 2 p
 
 # 8. Iconography
 
-- **Material Symbols Outlined** via `material_symbols_icons` (`Symbols.*`). Weight 300 default, 400 for nav; optical size 20–24.
+- **Material Symbols Outlined** via `material_symbols_icons` (`Symbols.*`). Weight 400 (set once in `ThemeData.iconTheme`; 300 rendered visibly thinner than the approved comps); optical size 20–24.
 - FILL 0 everywhere; FILL 1 only for the active nav item or a semantic status (checked, completed).
 - Sizes: 16 (inline meta), 18–20 (buttons/rows), 22–24 (bars/nav). Touch target ≥ 44×44 regardless of glyph size.
 - No emoji as UI. No mixed icon sets. `auto_awesome` (sparkle) **only** where AI actually ran.

@@ -1,30 +1,47 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:kairon/main.dart';
+import 'package:kairon/app/app.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('splash → welcome → auth → domains → timetable → goals', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 884));
+    await tester.pumpWidget(const ProviderScope(child: KaironApp()));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Preparing your workspace'), findsOneWidget);
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    expect(find.text('Get started'), findsOneWidget);
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue with email'));
+    await tester.pumpAndSettle();
+
+    // Continue is disabled until a domain is chosen.
+    final continueButton = find.widgetWithText(FilledButton, 'Continue');
+    expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
+    await tester.tap(find.bySemanticsLabel('Learning'));
+    await tester.pumpAndSettle();
+    expect(find.text('Active focus'), findsOneWidget);
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Let’s start with your schedule.'), findsOneWidget);
+    await tester.tap(find.text('Skip for now'));
+    await tester.pumpAndSettle();
+
+    // Blank titles are rejected; real ones are trimmed and listed.
+    await tester.tap(find.text('Add goal'));
     await tester.pump();
+    expect(find.byTooltip('Remove goal'), findsNothing);
+    await tester.enterText(find.byType(TextField), '  Finish backend course  ');
+    await tester.tap(find.text('Add goal'));
+    await tester.pump();
+    expect(find.text('Finish backend course'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove goal'));
+    await tester.pump();
+    expect(find.text('Finish backend course'), findsNothing);
   });
 }
