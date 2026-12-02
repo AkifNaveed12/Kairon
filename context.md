@@ -83,3 +83,17 @@ Per-module layout (docs 05/06), Supabase SQL migrations as the only schema sourc
 
 Affected:
 Kairon_Documentation/Developement_Documentation/{planning.md,PROGRESS.md}, backend/, supabase/, mobile/env/, .gitignore.
+
+## 2026-12-03 — Settings, Resources and email auth (Wave 2 UI)
+
+Changed:
+Built `/auth/email` (sign-in, sign-up, forgot password with validation), the Settings tab (profile, account, planning, notifications, integrations, privacy & data, about, sign out, delete account with confirmation) and the Resources tab (resources grouped by goal with filters). Avatar now opens Settings. Env templates trimmed to required keys; Google Sheets removed from scope.
+
+Issue / Root Cause:
+Resources/Settings were placeholders and the auth buttons skipped straight to onboarding, so sign-out and account deletion had nowhere to live.
+
+Resolution:
+`AuthRepository` + `AuthController` with a `FixtureAuthRepository` (swap for Supabase in backend Phase 1); `endSession()` in `app/session.dart` signs out/deletes and invalidates every user-scoped provider so the next account starts clean.
+
+Affected:
+mobile/lib/{app/session.dart,app/workspace_shell.dart,core/routing/app_router.dart,core/theme/app_colors.dart (errorSubtle),features/auth/{data,domain,presentation/screens/email_auth_screen.dart},features/settings,features/resources,shared/widgets/resource_item_tile.dart}, mobile/test/, DESIGN.md §15, backend/.env.example, mobile/env/example.json.

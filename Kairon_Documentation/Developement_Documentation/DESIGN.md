@@ -512,12 +512,12 @@ Required by IDEA.md/V1 scope but not in the Stitch set. Design them with this do
 
 | Screen | Notes |
 |---|---|
-| Email sign-in / sign-up form | Inputs per 9.7 |
+| Email sign-in / sign-up form | ✅ Built — `/auth/email` (sign-in, sign-up, forgot password) |
 | Timetable extraction **review** | Mandatory confirm step after S05 import |
 | Roadmap AI **proposal review** | Mandatory confirm step after S07 AI/voice |
 | Voice input (standalone sheet) | Idle → Listening → Processing → Preview → Confirm; not a chatbot |
-| Resources tab | List + filters by goal/type; reuses resource row |
-| Settings / Profile | Grouped: Account · Planning preferences (sleep window, minimum/normal/deep day, cutoff) · Notifications · Appearance · Integrations · Privacy & Security · Data (export/delete) · About |
+| Resources tab | ✅ Built — grouped by goal, goal filter chips, reuses resource row; add/edit sheets come with backend Phase 5 |
+| Settings / Profile | ✅ Built — profile card · Account · Planning · Notifications · Integrations · Privacy & data · About · Sign out · Delete account (confirm dialog). Row editors land with their backend phases; Appearance omitted until a second theme exists |
 | Notifications | Grouped list; categories: upcoming session, deadline, schedule change, missed work, weekly review, integration status |
 | Integrations | Rows: Google Calendar, GitHub, Notion, YouTube — optional, status + connect/manage, privacy note. (n8n is internal infra — **not** a user-facing integration.) |
 | Quick add / reschedule sheets | Bottom sheets per 9.10 |

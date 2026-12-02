@@ -18,7 +18,7 @@
 | Design system (DESIGN.md v2) | ✅ Done | Derived from the 21 Stitch screens; tokens implemented in Flutter |
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
 | **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on fixtures |
-| Wave 2 UI screens (~10) | ⬜ Not started | Not yet designed in Stitch (DESIGN.md §15) |
+| Wave 2 UI screens (~10) | 🟡 3 built (email sign-in/up, Settings, Resources) | Not yet designed in Stitch (DESIGN.md §15) |
 | Backend (FastAPI, Supabase, scheduler, AI, integrations) | ⬜ Not started | Intentionally after frontend |
 | CI/CD, environments, `test`/`dev` branches | ⬜ Not started | Only `main` + `feature/*` exist today |
 
