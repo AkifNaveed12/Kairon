@@ -41,3 +41,31 @@ Secrets only in `backend/.env` (git-ignored; `.env.example` committed) and platf
 
 Affected:
 Kairon_Documentation/Developement_Documentation/PROGRESS.md (keep it updated at the end of every feature branch).
+
+## 2026-12-02 — Workspace S13–S18 (Plan, Goals, Roadmaps, Step/Task Detail, Focus Mode)
+
+Changed:
+Moved WorkspaceShell to `go_router` `StatefulShellRoute.indexedStack` (5 branches + Wave 2 placeholders for Resources/Settings), added `AppTheme.focusDark` + `AppTypography.display`, extracted `AdaptiveBanner`/`ChecklistItemCard`/`ResourceItemTile`, and built S13 Plan (Week/Day), S14 Goals Hub, S15 Goal Detail/Roadmap, S16 Step Detail, S17 Task Detail, and S18 Focus Mode with a wall-clock `FocusSessionTimer`.
+
+Issue / Root Cause:
+Task Detail (S17) can be entered from Today, Plan, or Goals while keeping the bottom bar visible (unlike full-screen Focus Mode S18), and timer state must survive app backgrounding without relying on tick counts.
+
+Resolution:
+Mounted `tasks/:taskId` as a sub-route under Today, Plan, and Goals branches (plus a `/tasks/:taskId` deep-link redirect) while placing `/focus/:sessionId` on `_rootNavigatorKey`; `FocusSessionTimer` computes elapsed/remaining from `startedAt` + accumulated duration. Fixture repositories (`FixturePlanRepository`, `FixtureGoalsRepository`, `FixtureTaskRepository`) and Wave 2 actions remain marked `shortcut:`.
+
+Affected:
+mobile/lib/{app/workspace_shell.dart,core/routing/app_router.dart,core/theme/app_{theme,typography}.dart,shared/widgets/{adaptive_banner,checklist_item_card,resource_item_tile}.dart,features/{plan,today,goals,tasks,focus_session}}, mobile/test/features/{focus_session/focus_timer_test.dart,workspace/workspace_screens_test.dart}, PROGRESS.md.
+
+## 2026-12-02 — Adaptive Loop S19–S21 (Session Summary, Updated Today, Plan Upcoming)
+
+Changed:
+Built S19 Session Summary (`/sessions/:sessionId/summary`), S20 Today "What changed?" adaptive state (`/today?changed=1` with timeline rail, expandable 3-adjustment list, rescheduled block styling, and tomorrow recap), and S21 Plan Upcoming horizon inside the unified `PlanScreen` (`Today | Week | Upcoming` + week summary + Move/Adjust/Open detail actions). Added `mobile/web/` so the app runs locally on Chrome.
+
+Issue / Root Cause:
+Finishing Focus Mode (S18) previously popped with a placeholder snackbar, and S12's Details / Something changed? actions had nowhere to show what the adaptive reschedule moved.
+
+Resolution:
+Wired S18 Finish confirmation → S19 Session Summary → S20 `/today?changed=1` → S21 `/plan?horizon=upcoming`, completing the full 21-screen Wave 1 loop on fixtures; Move/Adjust and GitHub activity taps remain marked `shortcut:`.
+
+Affected:
+mobile/lib/{core/routing/app_router.dart,features/focus_session/presentation/screens/{focus_mode_screen,session_summary_screen}.dart,features/plan/{domain/plan_models,data/plan_repository,presentation/screens/plan_screen,presentation/widgets/schedule_block_card}.dart,features/today/presentation/screens/today_screen.dart}, mobile/test/features/workspace/workspace_screens_test.dart, mobile/web/, PROGRESS.md.

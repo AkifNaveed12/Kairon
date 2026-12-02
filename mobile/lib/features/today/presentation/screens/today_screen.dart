@@ -1,23 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/workspace_shell.dart';
+import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
+import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../plan/data/plan_repository.dart';
 import '../../../plan/domain/plan_models.dart';
 import '../../../plan/presentation/widgets/schedule_block_card.dart';
 
-/// S12 — the home screen: what matters now, what's next, what changed.
+/// S12 & S20 — the home screen: what matters now, what's next, what changed.
 class TodayScreen extends ConsumerStatefulWidget {
-  const TodayScreen({super.key});
+  const TodayScreen({super.key, this.changed = false});
+
+  final bool changed;
 
   @override
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
@@ -25,52 +30,82 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   bool _changeDismissed = false;
+  bool _adjustmentsExpanded = false;
 
   @override
   Widget build(BuildContext context) {
     final plan = ref.watch(todayPlanProvider);
-    // shortcut: these destinations (S13–S21, Wave 2) aren't built yet.
+    final showAdaptive = widget.changed;
+    // shortcut: Wave 2 quick-add sheet isn't built yet.
     void notYet(String what) => showNotYetAvailable(context, what);
 
-    return WorkspaceShell(
-      tab: WorkspaceTab.today,
-      onTabSelected: (t) => t == WorkspaceTab.today ? null : notYet(t.label),
-      onNotifications: () => notYet('Notifications'),
-      onProfile: () => notYet('Profile'),
+    return Scaffold(
+      appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.today),
       body: RefreshIndicator(
         color: AppColors.accent,
         onRefresh: () => ref.refresh(todayPlanProvider.future),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, AppSpacing.xxl),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, 96),
           children: [
-            _Greeting(onAdd: () => notYet('Quick add')),
+            if (showAdaptive)
+              _AdaptiveHeader(onReset: () => context.go(AppRoutes.today))
+            else
+              _Greeting(onAdd: () => notYet('Quick add')),
             const SizedBox(height: 20),
             ...plan.when(
               loading: () => const [_Skeleton()],
               error: (_, _) => [_LoadError(onRetry: () => ref.invalidate(todayPlanProvider))],
               data: (p) => [
-                _DaySummary(day: p.today),
-                if (p.change != null && !_changeDismissed) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  _ChangeBanner(
-                    reason: p.change!,
-                    onDetails: () => notYet('Plan change details'),
-                    onDismiss: () => setState(() => _changeDismissed = true),
+                if (showAdaptive) ...[
+                  _AdaptiveUpdateCard(
+                    headline: p.adaptiveHeadline ?? 'Plan updated after your last session',
+                    body: p.adaptiveBody ?? (p.change ?? ''),
+                    adjustments: p.adjustments,
+                    expanded: _adjustmentsExpanded,
+                    onToggle: () => setState(() => _adjustmentsExpanded = !_adjustmentsExpanded),
                   ),
+                ] else ...[
+                  _DaySummary(day: p.today),
+                  if (p.change != null && !_changeDismissed) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    AdaptiveBanner(
+                      lead: 'Plan updated',
+                      reason: p.change!,
+                      actionLabel: 'Details',
+                      onAction: () => context.go('${AppRoutes.today}?changed=1'),
+                      onDismiss: () => setState(() => _changeDismissed = true),
+                    ),
+                  ],
                 ],
                 if (p.today.current case final now?) ...[
                   const SizedBox(height: AppSpacing.lg),
-                  _NowCard(block: now, onStart: () => notYet('Focus sessions')),
+                  _NowCard(
+                    block: now,
+                    eyebrowPrefix: showAdaptive ? 'UP NEXT' : 'NOW',
+                    pillLabel: showAdaptive ? 'Autonomous' : 'Focused',
+                    onStart: () => context.push(AppRoutes.focusPath(now.id ?? 'task-bst-delete')),
+                  ),
                 ],
                 const SizedBox(height: AppSpacing.xl),
                 Row(
                   children: [
-                    Expanded(child: Text('Today’s Schedule', style: AppTypography.headlineMd)),
-                    _Chip(
-                      icon: Symbols.edit_calendar,
-                      label: 'Something changed?',
-                      onTap: () => notYet('Rescheduling'),
+                    Expanded(
+                      child: Text(
+                        showAdaptive ? 'Today’s Timeline' : 'Today’s Schedule',
+                        style: AppTypography.headlineMd,
+                      ),
                     ),
+                    if (showAdaptive)
+                      Text(
+                        '${formatDuration(p.today.plannedTime)} planned study',
+                        style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                      )
+                    else
+                      _Chip(
+                        icon: Symbols.edit_calendar,
+                        label: 'Something changed?',
+                        onTap: () => context.go('${AppRoutes.today}?changed=1'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -80,9 +115,30 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary),
                   )
                 else
-                  DayTimeline(day: p.today),
-                const SizedBox(height: AppSpacing.lg),
-                _TomorrowCard(day: p.tomorrow, onViewSchedule: () => notYet('Plan')),
+                  DayTimeline(
+                    day: p.today,
+                    showRail: showAdaptive,
+                    onBlockTap: (b) => context.push(
+                      AppRoutes.taskDetailPath(b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.today),
+                    ),
+                  ),
+                if (showAdaptive && p.adjustments.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  Text('Adapted Today', style: AppTypography.headlineMd),
+                  const SizedBox(height: AppSpacing.md),
+                  _AdaptedTodayList(adjustments: p.adjustments.take(2).toList()),
+                  const SizedBox(height: AppSpacing.lg),
+                  _ContinuingTomorrowCard(
+                    day: p.tomorrow,
+                    onViewSchedule: () => context.go('${AppRoutes.plan}?horizon=upcoming'),
+                  ),
+                ] else ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _TomorrowCard(
+                    day: p.tomorrow,
+                    onViewSchedule: () => context.go('${AppRoutes.plan}?horizon=upcoming'),
+                  ),
+                ],
               ],
             ),
           ],
@@ -166,55 +222,17 @@ class _DaySummary extends StatelessWidget {
   }
 }
 
-class _ChangeBanner extends StatelessWidget {
-  const _ChangeBanner({required this.reason, required this.onDetails, required this.onDismiss});
-  final String reason;
-  final VoidCallback onDetails;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.xs, AppSpacing.md),
-      decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.lg),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(Symbols.tune, size: 22, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(
-                    text: 'Plan updated',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  TextSpan(text: ' · $reason'),
-                ],
-              ),
-              style: AppTypography.bodyMd.copyWith(fontSize: 15, height: 1.45, color: AppColors.textSecondary),
-            ),
-          ),
-          TextButton(
-            onPressed: onDetails,
-            style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: EdgeInsets.zero),
-            child: const Text('Details'),
-          ),
-          IconButton(onPressed: onDismiss, tooltip: 'Dismiss', icon: const Icon(Symbols.close, size: 20)),
-        ],
-      ),
-    );
-  }
-}
-
 class _NowCard extends StatelessWidget {
-  const _NowCard({required this.block, required this.onStart});
+  const _NowCard({
+    required this.block,
+    required this.onStart,
+    this.eyebrowPrefix = 'NOW',
+    this.pillLabel = 'Focused',
+  });
   final ScheduleBlock block;
   final VoidCallback onStart;
+  final String eyebrowPrefix;
+  final String pillLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -239,14 +257,14 @@ class _NowCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'NOW · $time',
+                        '$eyebrowPrefix · $time',
                         style: AppTypography.labelLg.copyWith(color: AppColors.accent, letterSpacing: 0.6),
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                       decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.full),
-                      child: Text('Focused', style: AppTypography.labelMd),
+                      child: Text(pillLabel, style: AppTypography.labelMd),
                     ),
                   ],
                 ),
@@ -266,7 +284,14 @@ class _NowCard extends StatelessWidget {
                       children: [
                         const Icon(Symbols.menu_book, size: 18, color: AppColors.textSecondary),
                         const SizedBox(width: 6),
-                        Text(block.resource!, style: AppTypography.labelLg),
+                        Flexible(
+                          child: Text(
+                            block.resource!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLg,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -403,6 +428,258 @@ class _LoadError extends StatelessWidget {
           Text('Your data is safe. Try again.', style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: AppSpacing.lg),
           OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdaptiveHeader extends StatelessWidget {
+  const _AdaptiveHeader({required this.onReset});
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            Text(
+              DateFormat('EEEE, MMMM d').format(now).toUpperCase(),
+              style: AppTypography.labelSm.copyWith(color: AppColors.textSecondary, letterSpacing: 0.9),
+            ),
+            InkWell(
+              onTap: onReset,
+              borderRadius: AppRadii.full,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: const BoxDecoration(color: AppColors.successSubtle, borderRadius: AppRadii.full),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('Plan updated · Just now', style: AppTypography.labelMd.copyWith(color: AppColors.textPrimary)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text('Today’s Schedule', style: AppTypography.headlineLg),
+      ],
+    );
+  }
+}
+
+class _AdaptiveUpdateCard extends StatelessWidget {
+  const _AdaptiveUpdateCard({
+    required this.headline,
+    required this.body,
+    required this.adjustments,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String headline;
+  final String body;
+  final List<AdaptiveAdjustment> adjustments;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated.withValues(alpha: 0.75),
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Symbols.sync_alt, size: 16, color: AppColors.accent),
+              const SizedBox(width: 6),
+              Text(
+                'ADAPTIVE UPDATE',
+                style: AppTypography.labelSm.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(headline, style: AppTypography.headlineSm),
+          const SizedBox(height: AppSpacing.xs),
+          Text(body, style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary, height: 1.45)),
+          if (adjustments.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            const Divider(height: 1, color: AppColors.dividerSubtle),
+            InkWell(
+              onTap: onToggle,
+              borderRadius: AppRadii.sm,
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'What changed? (${adjustments.length} adjustments)',
+                        style: AppTypography.labelLg.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Icon(
+                      expanded ? Symbols.expand_less : Symbols.expand_more,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (expanded) ...[
+              const SizedBox(height: AppSpacing.sm),
+              for (final (i, adj) in adjustments.indexed) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: const BoxDecoration(color: AppColors.surface, borderRadius: AppRadii.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(adj.title, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                            Text(adj.detail, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      Text(adj.durationLabel, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AdaptedTodayList extends StatelessWidget {
+  const _AdaptedTodayList({required this.adjustments});
+  final List<AdaptiveAdjustment> adjustments;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final (i, adj) in adjustments.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadii.lg,
+              border: Border.all(color: AppColors.dividerSubtle),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(adj.title, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(adj.detail, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                Text(adj.durationLabel, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ContinuingTomorrowCard extends StatelessWidget {
+  const _ContinuingTomorrowCard({required this.day, required this.onViewSchedule});
+  final DayPlan day;
+  final VoidCallback onViewSchedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final sessions = day.sessions.toList();
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Continuing Tomorrow', style: AppTypography.headlineSm)),
+              Text(
+                DateFormat('EEEE, MMM d').format(day.date),
+                style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          for (final (i, s) in sessions.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormat.Hm().format(s.start),
+                  style: AppTypography.labelMd.copyWith(color: AppColors.textSecondary),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.title, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                      Text(
+                        '${formatDuration(s.duration)} session',
+                        style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          TextButton.icon(
+            onPressed: onViewSchedule,
+            icon: const Icon(Symbols.arrow_forward, size: 16),
+            iconAlignment: IconAlignment.end,
+            style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: EdgeInsets.zero),
+            label: const Text('View full schedule in Plan'),
+          ),
         ],
       ),
     );

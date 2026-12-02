@@ -6,9 +6,10 @@ import 'app_typography.dart';
 
 /// DESIGN.md §13 — tokens mapped into Material so screens rarely pass styles.
 abstract final class AppTheme {
-  static final light = _build();
+  static final light = _buildLight();
+  static final focusDark = _buildFocusDark();
 
-  static ThemeData _build() {
+  static ThemeData _buildLight() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
       primary: AppColors.accent,
@@ -121,6 +122,55 @@ abstract final class AppTheme {
       datePickerTheme: const DatePickerThemeData(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.xl),
+      ),
+    );
+  }
+
+  /// Dark theme dedicated to Focus Mode (S18, DESIGN.md §3.4 & §13).
+  static ThemeData _buildFocusDark() {
+    const scheme = ColorScheme(
+      brightness: Brightness.dark,
+      primary: AppColors.accent,
+      onPrimary: AppColors.onAccent,
+      secondary: AppColors.success,
+      onSecondary: AppColors.onAccent,
+      secondaryContainer: AppColors.darkSurfaceAlt,
+      onSecondaryContainer: AppColors.onDarkPrimary,
+      error: AppColors.error,
+      onError: AppColors.onAccent,
+      surface: AppColors.darkSurface,
+      onSurface: AppColors.onDarkPrimary,
+      onSurfaceVariant: AppColors.onDarkSecondary,
+      surfaceContainerHighest: AppColors.darkSurfaceAlt,
+      outline: AppColors.dividerMuted,
+      outlineVariant: AppColors.darkSurfaceAlt,
+      shadow: AppColors.darkCanvas,
+      scrim: AppColors.scrim,
+    );
+
+    final base = _buildLight();
+    return base.copyWith(
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppColors.darkCanvas,
+      iconTheme: const IconThemeData(weight: 400, color: AppColors.onDarkPrimary),
+      textTheme: base.textTheme.apply(
+        bodyColor: AppColors.onDarkPrimary,
+        displayColor: AppColors.onDarkPrimary,
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.md),
+          textStyle: AppTypography.labelLg.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+          backgroundColor: AppColors.darkSurfaceAlt,
+          foregroundColor: AppColors.onDarkPrimary,
+          side: BorderSide(color: AppColors.dividerMuted.withValues(alpha: 0.25)),
+        ),
+      ),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        fillColor: AppColors.darkSurfaceAlt,
+        hintStyle: AppTypography.bodyLg.copyWith(color: AppColors.onDarkSecondary),
       ),
     );
   }

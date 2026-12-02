@@ -15,15 +15,15 @@
 | Phase 0 — Documentation | ✅ Done | idea, architecture, database_schema, API_SPECIFICATION, CODE_GUIDELINES, security (14), architecture docs 01–19 |
 | Design system (DESIGN.md v2) | ✅ Done | Derived from the 21 Stitch screens; tokens implemented in Flutter |
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
-| **Wave 1 UI screens (21)** | 🟡 **12 / 21 built** | S01–S12 working end to end on device |
+| **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on fixtures |
 | Wave 2 UI screens (~10) | ⬜ Not started | Not yet designed in Stitch (DESIGN.md §15) |
 | Backend (FastAPI, Supabase, scheduler, AI, integrations) | ⬜ Not started | Intentionally after frontend |
 | CI/CD, environments, `test`/`dev` branches | ⬜ Not started | Only `main` + `feature/*` exist today |
 
-**Rough overall progress toward V1 (IDEA.md §74): ~15 %.**
-How that number is derived: frontend UI ≈ 35 % of V1 effort and is ~45 % done (12/21 Wave 1 screens + foundation, Wave 2 untouched) → ~16 %; documentation is done but small in effort; backend, scheduler, AI, integrations, offline sync and hardening (≈ 65 %) are at 0 %. Treat it as an order of magnitude, not a metric.
+**Rough overall progress toward V1 (IDEA.md §74): ~25 %.**
+How that number is derived: frontend UI ≈ 35 % of V1 effort and is ~70 % done (all 21/21 Wave 1 screens + foundation, Wave 2 untouched) → ~25 %; documentation is done but small in effort; backend, scheduler, AI, integrations, offline sync and hardening (≈ 65 %) are at 0 %. Treat it as an order of magnitude, not a metric.
 
-**Frontend-only progress (the current target): ~40 %** (12 of ~31 screens incl. Wave 2, foundation done).
+**Frontend-only progress (the current target): ~68 %** (21 of ~31 screens incl. Wave 2, foundation done).
 
 ---
 
@@ -48,10 +48,13 @@ mobile/lib/
 │   └── utilities/  date_time_utils.dart
 ├── shared/widgets/ kairon_wordmark, or_divider, not_yet_available
 └── features/
-    ├── auth/        S01–S03 (presentation only)
-    ├── onboarding/  domain models + Riverpod controller + S04–S11
-    ├── plan/        plan domain models, PlanRepository (+ fixture), ScheduleBlockCard, DayStrip
-    └── today/       S12
+    ├── auth/          S01–S03 (presentation only)
+    ├── onboarding/    domain models + Riverpod controller + S04–S11
+    ├── plan/          plan domain models, PlanRepository (+ fixture), ScheduleBlockCard, DayStrip, S13 Plan
+    ├── today/         S12 Today
+    ├── goals/         goal/roadmap domain models, GoalsRepository (+ fixture), S14–S16
+    ├── tasks/         task detail models, TaskRepository (+ fixture), S17
+    └── focus_session/ timestamp FocusSessionTimer, controller, S18 Focus Mode (dark)
 ```
 
 Rules already followed (keep following them): no hex colours outside `app_colors.dart`; one icon family (Material Symbols); widgets move to `shared/` only when a second feature needs them; every unfinished action is a `shortcut:` comment, never a silent dead button.
@@ -71,16 +74,16 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | S09 | Review & Confirm | `/onboarding/review` | ✅ | Built from the real draft; Edit reopens a step and returns | Fixed schedule always empty (no timetable yet); Save as draft |
 | S10 | Plan Generation | `/onboarding/generating` | ✅ | Stage pipeline from repository stream; cancel dialog; retry on error | **Stages come from the fixture**, not a real job |
 | S11 | Initial Plan Review | `/onboarding/plan-review` | ✅ | Week stats, day strip, timeline; "Use this plan" → Today (clears setup stack) | Adjust plan |
-| S12 | Today | `/today` | ✅ | Summary, change banner (dismissible), NOW card, timeline, tomorrow, pull-to-refresh, loading/error states | **Data is the fixture**; Start session, bell, profile, quick add, other tabs |
-| S13 | Plan (Week/Day) | — | ⬜ | | |
-| S14 | Goals hub | — | ⬜ | | |
-| S15 | Goal detail / Roadmap | — | ⬜ | | |
-| S16 | Roadmap step detail | — | ⬜ | | |
-| S17 | Task detail | — | ⬜ | | |
-| S18 | Focus Mode (dark) | — | ⬜ | | |
-| S19 | Session summary | — | ⬜ | | |
-| S20 | Today — "What changed?" state | — | ⬜ | | Same route as S12, expanded change state |
-| S21 | Plan — Upcoming | — | ⬜ | | Same `PlanScreen` as S13 with a horizon parameter |
+| S12 | Today | `/today` | ✅ | Summary, change banner (dismissible), NOW card, timeline, tomorrow, pull-to-refresh, loading/error states; Start session → S18; View schedule → S13 | **Data is the fixture**; bell, profile, quick add, S20 change details |
+| S13 | Plan (Week/Day) | `/plan` | ✅ | Week/Day toggle, Today jump, week pager, DayStrip with session dots, dismissible change banner, day timelines + milestones, block actions sheet | **Data is the fixture**; quick add, reschedule window, S21 Upcoming horizon |
+| S14 | Goals hub | `/goals` | ✅ | Active/Planned/Completed filters, pacing banner, goal cards, tap-to-activate planned goal, local New goal sheet | **Data is the fixture**; goal archive view |
+| S15 | Goal detail / Roadmap | `/goals/:goalId` | ✅ | Header card, adaptive banner, progress bar, step progression (completed/current/upcoming/milestone), toggle step complete, resources, upcoming work | **Data is the fixture**; Edit/Archive goal, Add step, Add link |
+| S16 | Roadmap step detail | `/goals/:goalId/steps/:stepId` | ✅ | Step header & live progress, adaptive banner, interactive work breakdown checklist + local Add task, scheduled sessions, resources, continuity, Mark Step Complete | **Data is the fixture**; Edit/Reschedule/Skip/Delete step, Add link |
+| S17 | Task detail | `/tasks/:taskId` | ✅ | Session meta card, Start session/focus mode → S18, Plan in sync banner, scope, interactive checklist + local Add item, resources, editable scratchpad note, flow context | **Data is the fixture**; Reschedule window |
+| S18 | Focus Mode (dark) | `/focus/:sessionId` | ✅ | Full-screen `AppTheme.focusDark`, wall-clock `FocusSessionTimer` (survives backgrounding), Pause/Resume, Finish confirm → S19, session note sheet, live checklist sync, resources | **Data is the fixture**; keep-awake / chimes |
+| S19 | Session summary | `/sessions/:sessionId/summary` | ✅ | Hero + stat trio (Planned/Actual/Checklist), completed & remaining work, adaptive "Plan updated" card, editable session note, GitHub chip (`shortcut:`), Back to Today (S20) / View updated schedule (S21) | **Data is the fixture**; GitHub activity chip (`shortcut:`) |
+| S20 | Today — "What changed?" state | `/today?changed=1` | ✅ | Adaptive update card with expandable "What changed? (3 adjustments)", Up Next card, vertical timeline rail with Rescheduled block, Adapted Today, Continuing Tomorrow → S21 | **Data is the fixture**; same route as S12 |
+| S21 | Plan — Upcoming | `/plan?horizon=upcoming` | ✅ | Unified `PlanScreen` (`Today \| Week \| Upcoming`), "Updated just now" pill, "This week summary" + roadmap link, Move/Adjust (`shortcut:`) & Open detail actions | **Data is the fixture**; Move/Adjust sheet (`shortcut:`), Plan settings (`shortcut:`) |
 
 ### 2.4 Tests
 - `test/widget_test.dart` — full first-run flow S01 → S12 (incl. disabled states, validation, Edit-returns-to-review, no back into setup).
@@ -105,13 +108,9 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 
 ### 4.1 Frontend — current focus (in this order)
 
-1. **Workspace navigation:** move `WorkspaceShell` to go_router `StatefulShellRoute` (one stack per tab) — needed before S13/S14.
-2. **S13 + S21 Plan** (one `PlanScreen`, Week/Day/Upcoming), reusing `DayStrip` + `ScheduleBlockCard`.
-3. **S14 → S15 → S16 Goals / Roadmap / Step detail** (goal + roadmap-step models in the domain layer, fixture data via a repository like plan).
-4. **S17 Task detail → S18 Focus Mode (dark theme, timer that survives backgrounding) → S19 Session summary → S20 Today "What changed?"** — the adaptive loop.
-5. **Design Wave 2 in Stitch, then build:** email sign-in form, timetable extraction review, roadmap AI proposal review, voice input sheet, Resources tab, Settings/Profile, Notifications, Integrations, quick-add / reschedule bottom sheets, empty/error/offline variants (DESIGN.md §15).
-6. **Frontend quality gate (DESIGN.md §18):** 360 dp + 412 dp devices, text scale 1.3×, TalkBack, reduced motion, golden tests for shared widgets, Focus-Mode dark theme.
-7. Native polish: app icon + native splash from the Kairon emblem; back-arrow stroke weight (still slightly thinner than Stitch).
+1. **Design Wave 2 in Stitch, then build:** email sign-in form, timetable extraction review, roadmap AI proposal review, voice input sheet, Resources tab, Settings/Profile, Notifications, Integrations, quick-add / reschedule bottom sheets, empty/error/offline variants (DESIGN.md §15).
+2. **Frontend quality gate (DESIGN.md §18):** 360 dp + 412 dp devices, text scale 1.3×, TalkBack, reduced motion, golden tests for shared widgets, Focus-Mode dark theme.
+3. Native polish: app icon + native splash from the Kairon emblem; back-arrow stroke weight (still slightly thinner than Stitch).
 
 **Frontend "done" =** all Wave 1 + Wave 2 screens navigable, every action either works locally or is an explicit `shortcut:`, quality gate passed, fixtures behind repository interfaces.
 

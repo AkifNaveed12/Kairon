@@ -26,6 +26,11 @@ abstract final class AppTypography {
   static final labelMd = _s(12, 16, FontWeight.w500, 0.02);
   static final labelSm = _s(11, 14, FontWeight.w500, 0.04);
 
+  /// Focus Mode countdown only (DESIGN.md §4.2).
+  static final display = _s(60, 60, FontWeight.w600, -0.03).copyWith(
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
   /// Uppercase brand descriptor ("PERSONAL PLANNING SYSTEM").
   static final eyebrow = labelSm.copyWith(letterSpacing: 11 * 0.14, color: AppColors.textSecondary);
 }

@@ -1,0 +1,626 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../../../core/routing/app_router.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../tasks/data/task_repository.dart';
+import '../../../tasks/domain/task_models.dart';
+
+/// S19 — Session Summary & Plan Update (DESIGN.md §14 S19).
+/// Visual proof of the product loop: execute -> observe -> reschedule -> explain.
+class SessionSummaryScreen extends ConsumerWidget {
+  const SessionSummaryScreen({
+    super.key,
+    required this.sessionId,
+    this.elapsed,
+  });
+
+  final String sessionId;
+  final Duration? elapsed;
+
+  void _openEditNoteSheet(BuildContext context, WidgetRef ref, TaskDetail task) {
+    final controller = TextEditingController(text: task.note ?? '');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetCtx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Edit session note', style: AppTypography.headlineSm),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: 4,
+              decoration: const InputDecoration(hintText: 'Capture where to pick up next time…'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: () {
+                ref.read(tasksProvider.notifier).saveNote(task.id, controller.text);
+                Navigator.pop(sheetCtx);
+              },
+              child: const Text('Save note'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(tasksProvider);
+    final task = tasks[sessionId] ?? tasks.values.first;
+    final actualDuration = elapsed ?? const Duration(minutes: 42);
+    final actualMinutes = actualDuration.inMinutes > 0 ? actualDuration.inMinutes : 1;
+    final plannedMinutes = task.plannedDuration.inMinutes;
+    final completedItems = task.checklist.where((c) => c.completed).toList();
+    final remainingItems = task.checklist.where((c) => !c.completed).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppColors.canvas,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          onPressed: () => context.go('${AppRoutes.today}?changed=1'),
+          tooltip: 'Close',
+          icon: const Icon(Symbols.close, size: 22),
+        ),
+        title: Text('Session Complete', style: AppTypography.headlineSm),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: Semantics(
+              button: true,
+              label: 'Profile',
+              child: InkResponse(
+                // shortcut: Profile screen is Wave 2 (DESIGN.md §15).
+                onTap: () => showNotYetAvailable(context, 'Profile'),
+                child: const CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppColors.accent,
+                  child: Icon(Symbols.person, size: 20, color: AppColors.onAccent),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.md, AppSpacing.gutter, AppSpacing.xxl),
+        children: [
+          Center(
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(color: AppColors.successSubtle, shape: BoxShape.circle),
+              child: const Icon(Symbols.check, size: 28, color: AppColors.success),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'SESSION FINISHED',
+            textAlign: TextAlign.center,
+            style: AppTypography.labelSm.copyWith(color: AppColors.textSecondary, letterSpacing: 1.2),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text('Session complete', textAlign: TextAlign.center, style: AppTypography.headlineLgMobile),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'You worked for $actualMinutes ${actualMinutes == 1 ? 'minute' : 'minutes'}.',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _ContextCard(task: task, completedCount: completedItems.length),
+          const SizedBox(height: AppSpacing.md),
+          _StatTrioCard(
+            plannedMinutes: plannedMinutes,
+            actualMinutes: actualMinutes,
+            completedCount: completedItems.length,
+            totalCount: task.checklist.length,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _WorkRecapCard(
+            actualMinutes: actualMinutes,
+            completedItems: completedItems,
+            remainingItems: remainingItems,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const _PlanUpdatedCard(),
+          const SizedBox(height: AppSpacing.md),
+          _SessionNoteCard(
+            note: task.note,
+            onEdit: () => _openEditNoteSheet(context, ref, task),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _GitHubActivityChip(
+            // shortcut: GitHub activity integration lands in PLANNING.md Phase 17.
+            onTap: () => showNotYetAvailable(context, 'GitHub activity'),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          FilledButton(
+            onPressed: () => context.go('${AppRoutes.today}?changed=1'),
+            child: const Text('Back to Today'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton(
+            onPressed: () => context.go('${AppRoutes.plan}?horizon=upcoming'),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.surfaceElevated,
+              side: BorderSide.none,
+            ),
+            child: const Text('View updated schedule'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContextCard extends StatelessWidget {
+  const _ContextCard({required this.task, required this.completedCount});
+  final TaskDetail task;
+  final int completedCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Symbols.folder_open, size: 15, color: AppColors.textSecondary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  task.eyebrow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelSm.copyWith(color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(task.title, style: AppTypography.headlineSm),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.full),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'In progress · $completedCount of ${task.checklist.length} items finished',
+                  style: AppTypography.labelMd.copyWith(color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTrioCard extends StatelessWidget {
+  const _StatTrioCard({
+    required this.plannedMinutes,
+    required this.actualMinutes,
+    required this.completedCount,
+    required this.totalCount,
+  });
+
+  final int plannedMinutes;
+  final int actualMinutes;
+  final int completedCount;
+  final int totalCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: _StatCell(label: 'PLANNED', value: '$plannedMinutes min')),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
+              child: _StatCell(label: 'ACTUAL', value: '$actualMinutes min'),
+            ),
+          ),
+          Expanded(child: _StatCell(label: 'CHECKLIST', value: '$completedCount / $totalCount')),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCell extends StatelessWidget {
+  const _StatCell({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(label, style: AppTypography.labelSm.copyWith(color: AppColors.textSecondary)),
+        const SizedBox(height: 2),
+        Text(value, style: AppTypography.headlineMd),
+      ],
+    );
+  }
+}
+
+class _WorkRecapCard extends StatelessWidget {
+  const _WorkRecapCard({
+    required this.actualMinutes,
+    required this.completedItems,
+    required this.remainingItems,
+  });
+
+  final int actualMinutes;
+  final List<TaskChecklistItem> completedItems;
+  final List<TaskChecklistItem> remainingItems;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Symbols.check_circle, size: 18, color: AppColors.success),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text('Completed in this session', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+              ),
+              Text('${actualMinutes}m logged', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (completedItems.isEmpty)
+            Text(
+              'Focus time logged toward your active step.',
+              style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+            )
+          else
+            for (final (i, item) in completedItems.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: const BoxDecoration(color: AppColors.canvas, borderRadius: AppRadii.md),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: const BoxDecoration(color: AppColors.successSubtle, shape: BoxShape.circle),
+                      child: const Icon(Symbols.check, size: 14, color: AppColors.success),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: AppTypography.bodyMd.copyWith(
+                              color: AppColors.textTertiary,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: AppColors.textTertiary,
+                            ),
+                          ),
+                          Text(item.subtitle, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          if (remainingItems.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                const Icon(Symbols.radio_button_unchecked, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text('Remaining work', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                ),
+                Text('1h 00m estimated', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (final (i, item) in remainingItems.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: AppRadii.xs,
+                        border: Border.all(color: AppColors.dividerMuted),
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item.title, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                          Text(item.subtitle, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanUpdatedCard extends StatelessWidget {
+  const _PlanUpdatedCard();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget slotRow(String time, String title, String duration) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: const BoxDecoration(color: AppColors.surface, borderRadius: AppRadii.md),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.sm),
+              child: const Icon(Symbols.calendar_today, size: 18, color: AppColors.textSecondary),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(time, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600))),
+                      Text(duration, style: AppTypography.labelMd.copyWith(color: AppColors.accent)),
+                    ],
+                  ),
+                  Text(title, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated.withValues(alpha: 0.7),
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: const BoxDecoration(color: AppColors.accentWash, borderRadius: AppRadii.full),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Symbols.alt_route, size: 14, color: AppColors.accent),
+                    const SizedBox(width: 4),
+                    Text('ADAPTIVE UPDATE', style: AppTypography.labelSm.copyWith(color: AppColors.accent)),
+                  ],
+                ),
+              ),
+              Text('Nov 30 deadline held', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text('Plan updated', style: AppTypography.headlineMd),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Your remaining 60m of work has been automatically redistributed across your upcoming available slots without extending your Nov 30 target.',
+            style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary, height: 1.45),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          slotRow('Tomorrow · 14:30 – 15:15', 'Two-child node in-order successor swap', '45 min'),
+          const SizedBox(height: AppSpacing.sm),
+          slotRow('Friday · 16:00 – 16:30', 'BST edge case testing & balance factor review', '30 min'),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Symbols.info, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Tree height and balance checks shifted smoothly by 30 mins to preserve buffer.',
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SessionNoteCard extends StatelessWidget {
+  const _SessionNoteCard({required this.note, required this.onEdit});
+  final String? note;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Symbols.edit_note, size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text('Session Note', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+              ),
+              TextButton(
+                onPressed: onEdit,
+                style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: const BoxDecoration(color: AppColors.canvas, borderRadius: AppRadii.md),
+            child: Text(
+              note ?? 'No session note recorded.',
+              style: AppTypography.bodyMd.copyWith(height: 1.45),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GitHubActivityChip extends StatelessWidget {
+  const _GitHubActivityChip({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.lg,
+        side: const BorderSide(color: AppColors.dividerSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(color: AppColors.surfaceElevated, shape: BoxShape.circle),
+                child: const Icon(Symbols.code, size: 18, color: AppColors.textSecondary),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('GitHub activity · 1 commit pushed', style: AppTypography.labelLg),
+                    Text(
+                      'to feat/bst-node-deletion · 4 min ago',
+                      style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Symbols.open_in_new, size: 18, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
