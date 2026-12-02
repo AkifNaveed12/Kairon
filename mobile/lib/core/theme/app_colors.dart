@@ -23,6 +23,7 @@ abstract final class AppColors {
 
   // Semantic (§3.3).
   static const error = Color(0xFFB3412E);
+  static const errorSubtle = Color(0x1FB3412E); // error @ 12 %
 
   // Focus Mode (§3.4).
   static const darkCanvas = Color(0xFF171513);

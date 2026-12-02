@@ -7,6 +7,7 @@ import '../core/theme/app_elevation.dart';
 import '../core/theme/app_radii.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
+import '../core/routing/app_router.dart';
 import '../shared/widgets/kairon_wordmark.dart';
 import '../shared/widgets/not_yet_available.dart';
 
@@ -139,51 +140,11 @@ class _ProfileAvatarAction extends StatelessWidget {
         button: true,
         label: 'Profile',
         child: InkResponse(
-          // shortcut: Profile/Settings screen is Wave 2 (DESIGN.md §15).
-          onTap: () => showNotYetAvailable(context, 'Profile'),
+          onTap: () => context.go(AppRoutes.settings),
           child: const CircleAvatar(
             radius: 18,
             backgroundColor: AppColors.accent,
             child: Icon(Symbols.person, size: 20, color: AppColors.onAccent),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Calm Wave 2 placeholder tab for Resources and Settings until designed.
-class Wave2TabPlaceholder extends StatelessWidget {
-  const Wave2TabPlaceholder({super.key, required this.tab, required this.description});
-
-  final WorkspaceTab tab;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: WorkspaceRootAppBar(tab: tab),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
-                child: Icon(tab.icon, size: 24, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(tab.label, style: AppTypography.headlineMd),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                description,
-                textAlign: TextAlign.center,
-                style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
-              ),
-            ],
           ),
         ),
       ),

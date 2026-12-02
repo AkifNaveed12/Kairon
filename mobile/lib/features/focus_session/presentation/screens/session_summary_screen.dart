@@ -15,11 +15,7 @@ import '../../../tasks/domain/task_models.dart';
 /// S19 — Session Summary & Plan Update (DESIGN.md §14 S19).
 /// Visual proof of the product loop: execute -> observe -> reschedule -> explain.
 class SessionSummaryScreen extends ConsumerWidget {
-  const SessionSummaryScreen({
-    super.key,
-    required this.sessionId,
-    this.elapsed,
-  });
+  const SessionSummaryScreen({super.key, required this.sessionId, this.elapsed});
 
   final String sessionId;
   final Duration? elapsed;
@@ -99,8 +95,7 @@ class SessionSummaryScreen extends ConsumerWidget {
               button: true,
               label: 'Profile',
               child: InkResponse(
-                // shortcut: Profile screen is Wave 2 (DESIGN.md §15).
-                onTap: () => showNotYetAvailable(context, 'Profile'),
+                onTap: () => context.go(AppRoutes.settings),
                 child: const CircleAvatar(
                   radius: 18,
                   backgroundColor: AppColors.accent,
@@ -146,35 +141,22 @@ class SessionSummaryScreen extends ConsumerWidget {
             totalCount: task.checklist.length,
           ),
           const SizedBox(height: AppSpacing.md),
-          _WorkRecapCard(
-            actualMinutes: actualMinutes,
-            completedItems: completedItems,
-            remainingItems: remainingItems,
-          ),
+          _WorkRecapCard(actualMinutes: actualMinutes, completedItems: completedItems, remainingItems: remainingItems),
           const SizedBox(height: AppSpacing.md),
           const _PlanUpdatedCard(),
           const SizedBox(height: AppSpacing.md),
-          _SessionNoteCard(
-            note: task.note,
-            onEdit: () => _openEditNoteSheet(context, ref, task),
-          ),
+          _SessionNoteCard(note: task.note, onEdit: () => _openEditNoteSheet(context, ref, task)),
           const SizedBox(height: AppSpacing.md),
           _GitHubActivityChip(
             // shortcut: GitHub activity integration lands in PLANNING.md Phase 17.
             onTap: () => showNotYetAvailable(context, 'GitHub activity'),
           ),
           const SizedBox(height: AppSpacing.xl),
-          FilledButton(
-            onPressed: () => context.go('${AppRoutes.today}?changed=1'),
-            child: const Text('Back to Today'),
-          ),
+          FilledButton(onPressed: () => context.go('${AppRoutes.today}?changed=1'), child: const Text('Back to Today')),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton(
             onPressed: () => context.go('${AppRoutes.plan}?horizon=upcoming'),
-            style: OutlinedButton.styleFrom(
-              backgroundColor: AppColors.surfaceElevated,
-              side: BorderSide.none,
-            ),
+            style: OutlinedButton.styleFrom(backgroundColor: AppColors.surfaceElevated, side: BorderSide.none),
             child: const Text('View updated schedule'),
           ),
         ],
@@ -266,7 +248,9 @@ class _StatTrioCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: _StatCell(label: 'PLANNED', value: '$plannedMinutes min')),
+          Expanded(
+            child: _StatCell(label: 'PLANNED', value: '$plannedMinutes min'),
+          ),
           Expanded(
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -274,7 +258,9 @@ class _StatTrioCard extends StatelessWidget {
               child: _StatCell(label: 'ACTUAL', value: '$actualMinutes min'),
             ),
           ),
-          Expanded(child: _StatCell(label: 'CHECKLIST', value: '$completedCount / $totalCount')),
+          Expanded(
+            child: _StatCell(label: 'CHECKLIST', value: '$completedCount / $totalCount'),
+          ),
         ],
       ),
     );
@@ -299,11 +285,7 @@ class _StatCell extends StatelessWidget {
 }
 
 class _WorkRecapCard extends StatelessWidget {
-  const _WorkRecapCard({
-    required this.actualMinutes,
-    required this.completedItems,
-    required this.remainingItems,
-  });
+  const _WorkRecapCard({required this.actualMinutes, required this.completedItems, required this.remainingItems});
 
   final int actualMinutes;
   final List<TaskChecklistItem> completedItems;
@@ -326,7 +308,10 @@ class _WorkRecapCard extends StatelessWidget {
               const Icon(Symbols.check_circle, size: 18, color: AppColors.success),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text('Completed in this session', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                child: Text(
+                  'Completed in this session',
+                  style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600),
+                ),
               ),
               Text('${actualMinutes}m logged', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
             ],
@@ -453,7 +438,9 @@ class _PlanUpdatedCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(time, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600))),
+                      Expanded(
+                        child: Text(time, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                      ),
                       Text(duration, style: AppTypography.labelMd.copyWith(color: AppColors.accent)),
                     ],
                   ),
@@ -567,10 +554,7 @@ class _SessionNoteCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: const BoxDecoration(color: AppColors.canvas, borderRadius: AppRadii.md),
-            child: Text(
-              note ?? 'No session note recorded.',
-              style: AppTypography.bodyMd.copyWith(height: 1.45),
-            ),
+            child: Text(note ?? 'No session note recorded.', style: AppTypography.bodyMd.copyWith(height: 1.45)),
           ),
         ],
       ),

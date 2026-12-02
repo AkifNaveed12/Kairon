@@ -76,10 +76,24 @@ Changed:
 Rewrote planning.md as a backend-only roadmap (Phase 1 = backend foundation + Supabase + Google/email auth → Phase 29 release), recorded backend decisions B1–B12, auth/session design, API/schema gaps the built UI needs, and per-phase gates. Created the `backend/` modular-monolith skeleton, `supabase/{migrations,seed,tests}`, `backend/.env.example`, and git-ignored `backend/.env` + `mobile/env/dev.json`.
 
 Issue / Root Cause:
-Docs disagreed on backend layout (architecture.md §7 layered vs docs 05/06 per-module), queue tech and migration ownership; Firebase was assumed for push; Google Sheets was requested but is not in IDEA.md.
+Docs disagreed on backend layout (architecture.md §7 layered vs docs 05/06 per-module), queue tech and migration ownership; Firebase was assumed for push.
 
 Resolution:
-Per-module layout (docs 05/06), Supabase SQL migrations as the only schema source, Postgres SKIP LOCKED job table (no Redis), JWKS JWT verification, Gemini + Groq behind AIProvider, Supabase-only notifications (in-app + local; no remote push). Sheets parked in planning.md §45.1. Old phase numbers map via planning.md §8.3.
+Per-module layout (docs 05/06), Supabase SQL migrations as the only schema source, Postgres SKIP LOCKED job table (no Redis), JWKS JWT verification, Gemini + Groq behind AIProvider, Supabase-only notifications (in-app + local; no remote push).  Old phase numbers map via planning.md §8.3.
 
 Affected:
 Kairon_Documentation/Developement_Documentation/{planning.md,PROGRESS.md}, backend/, supabase/, mobile/env/, .gitignore.
+
+## 2026-12-03 — Settings, Resources and email auth (Wave 2 UI)
+
+Changed:
+Built `/auth/email` (sign-in, sign-up, forgot password with validation), the Settings tab (profile, account, planning, notifications, integrations, privacy & data, about, sign out, delete account with confirmation) and the Resources tab (resources grouped by goal with filters). Avatar now opens Settings. Env templates trimmed to required keys; Google Sheets removed from scope.
+
+Issue / Root Cause:
+Resources/Settings were placeholders and the auth buttons skipped straight to onboarding, so sign-out and account deletion had nowhere to live.
+
+Resolution:
+`AuthRepository` + `AuthController` with a `FixtureAuthRepository` (swap for Supabase in backend Phase 1); `endSession()` in `app/session.dart` signs out/deletes and invalidates every user-scoped provider so the next account starts clean.
+
+Affected:
+mobile/lib/{app/session.dart,app/workspace_shell.dart,core/routing/app_router.dart,core/theme/app_colors.dart (errorSubtle),features/auth/{data,domain,presentation/screens/email_auth_screen.dart},features/settings,features/resources,shared/widgets/resource_item_tile.dart}, mobile/test/, DESIGN.md §15, backend/.env.example, mobile/env/example.json.

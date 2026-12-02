@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/workspace_shell.dart';
 import '../../features/auth/presentation/screens/auth_screen.dart';
+import '../../features/auth/presentation/screens/email_auth_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/welcome_screen.dart';
 import '../../features/focus_session/presentation/screens/focus_mode_screen.dart';
@@ -20,6 +21,8 @@ import '../../features/onboarding/presentation/screens/roadmap_screen.dart';
 import '../../features/onboarding/presentation/screens/timetable_screen.dart';
 import '../../features/plan/domain/plan_models.dart';
 import '../../features/plan/presentation/screens/plan_screen.dart';
+import '../../features/resources/presentation/screens/resource_library_screen.dart';
+import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/tasks/presentation/screens/task_detail_screen.dart';
 import '../../features/today/presentation/screens/today_screen.dart';
 
@@ -28,6 +31,7 @@ abstract final class AppRoutes {
   static const splash = '/splash';
   static const welcome = '/welcome';
   static const auth = '/auth';
+  static const emailAuth = '/auth/email';
   static const onboardingDomains = '/onboarding/domains';
   static const onboardingTimetable = '/onboarding/timetable';
   static const onboardingGoals = '/onboarding/goals';
@@ -64,6 +68,10 @@ final appRouter = GoRouter(
     GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
     GoRoute(path: AppRoutes.welcome, builder: (_, _) => const WelcomeScreen()),
     GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
+    GoRoute(
+      path: AppRoutes.emailAuth,
+      builder: (_, state) => EmailAuthScreen(signUp: state.uri.queryParameters['mode'] == 'signup'),
+    ),
     GoRoute(path: AppRoutes.onboardingDomains, builder: (_, _) => const DomainsScreen()),
     GoRoute(path: AppRoutes.onboardingTimetable, builder: (_, _) => const TimetableScreen()),
     GoRoute(path: AppRoutes.onboardingGoals, builder: (_, _) => const onboarding_goals.GoalsScreen()),
@@ -93,9 +101,8 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: AppRoutes.plan,
-              builder: (_, state) => PlanScreen(
-                initialHorizon: PlanHorizon.fromParam(state.uri.queryParameters['horizon']),
-              ),
+              builder: (_, state) =>
+                  PlanScreen(initialHorizon: PlanHorizon.fromParam(state.uri.queryParameters['horizon'])),
               routes: [_taskSubroute()],
             ),
           ],
@@ -125,33 +132,14 @@ final appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AppRoutes.resources,
-              builder: (_, _) => const Wave2TabPlaceholder(
-                tab: WorkspaceTab.resources,
-                description: 'Resource library & filters land in Wave 2.',
-              ),
-            ),
-          ],
+          routes: [GoRoute(path: AppRoutes.resources, builder: (_, _) => const ResourceLibraryScreen())],
         ),
         StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AppRoutes.settings,
-              builder: (_, _) => const Wave2TabPlaceholder(
-                tab: WorkspaceTab.settings,
-                description: 'Account, planning preferences, and integrations land in Wave 2.',
-              ),
-            ),
-          ],
+          routes: [GoRoute(path: AppRoutes.settings, builder: (_, _) => const SettingsScreen())],
         ),
       ],
     ),
-    GoRoute(
-      path: '/tasks/:taskId',
-      redirect: (_, state) => AppRoutes.taskDetailPath(state.pathParameters['taskId']!),
-    ),
+    GoRoute(path: '/tasks/:taskId', redirect: (_, state) => AppRoutes.taskDetailPath(state.pathParameters['taskId']!)),
     GoRoute(
       path: '/focus/:sessionId',
       parentNavigatorKey: _rootNavigatorKey,

@@ -1,7 +1,6 @@
 {
-  "APP_ENV": "development",
   "API_BASE_URL": "http://10.0.2.2:8000/api/v1",
-  "SUPABASE_URL": "https://<project-ref>.supabase.co",
+  "SUPABASE_URL": "",
   "SUPABASE_ANON_KEY": "",
   "GOOGLE_WEB_CLIENT_ID": "",
   "GOOGLE_IOS_CLIENT_ID": ""

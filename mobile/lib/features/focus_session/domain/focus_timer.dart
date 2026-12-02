@@ -3,11 +3,7 @@ import 'package:flutter/foundation.dart';
 /// Timestamp-backed focus timer (DESIGN.md §14 S18: survives backgrounding).
 @immutable
 class FocusSessionTimer {
-  const FocusSessionTimer({
-    required this.plannedDuration,
-    this.accumulated = Duration.zero,
-    this.startedAt,
-  });
+  const FocusSessionTimer({required this.plannedDuration, this.accumulated = Duration.zero, this.startedAt});
 
   factory FocusSessionTimer.start({required Duration plannedDuration, required DateTime now}) =>
       FocusSessionTimer(plannedDuration: plannedDuration, startedAt: now);

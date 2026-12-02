@@ -1,0 +1,20 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../features/auth/data/auth_repository.dart';
+import '../features/goals/data/goals_repository.dart';
+import '../features/onboarding/presentation/controllers/onboarding_controller.dart';
+import '../features/plan/data/plan_repository.dart';
+import '../features/tasks/data/task_repository.dart';
+
+/// Ends the session and drops every piece of user data held in memory, so the next
+/// account on this device starts clean.
+Future<void> endSession(WidgetRef ref, {bool deleteAccount = false}) async {
+  final auth = ref.read(authControllerProvider.notifier);
+  await (deleteAccount ? auth.deleteAccount() : auth.signOut());
+  ref
+    ..invalidate(onboardingControllerProvider)
+    ..invalidate(goalsProvider)
+    ..invalidate(tasksProvider)
+    ..invalidate(todayPlanProvider)
+    ..invalidate(weekPlanProvider);
+}
