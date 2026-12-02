@@ -2,23 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kairon/app/app.dart';
+import 'package:kairon/features/plan/data/plan_repository.dart';
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text).last);
+  await tester.tap(find.text(text).last);
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('splash → welcome → auth → domains → timetable → goals', (tester) async {
+  testWidgets('full first-run flow: splash → onboarding → plan → today', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 884));
-    await tester.pumpWidget(const ProviderScope(child: KaironApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero))],
+        child: const KaironApp(),
+      ),
+    );
 
     expect(find.text('Preparing your workspace'), findsOneWidget);
     await tester.pumpAndSettle();
 
-    expect(find.text('Get started'), findsOneWidget);
-    await tester.tap(find.text('Get started'));
-    await tester.pumpAndSettle();
+    await tapText(tester, 'Get started');
+    await tapText(tester, 'Continue with email');
 
-    await tester.tap(find.text('Continue with email'));
-    await tester.pumpAndSettle();
-
-    // Continue is disabled until a domain is chosen.
+    // S04: Continue is disabled until a domain is chosen.
     final continueButton = find.widgetWithText(FilledButton, 'Continue');
     expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
     await tester.tap(find.bySemanticsLabel('Learning'));
@@ -27,21 +35,49 @@ void main() {
     await tester.tap(continueButton);
     await tester.pumpAndSettle();
 
+    // S05
     expect(find.text('Let’s start with your schedule.'), findsOneWidget);
-    await tester.tap(find.text('Skip for now'));
-    await tester.pumpAndSettle();
+    await tapText(tester, 'Skip for now');
 
-    // Blank titles are rejected; real ones are trimmed and listed.
-    await tester.tap(find.text('Add goal'));
-    await tester.pump();
+    // S06: blank titles are rejected; real ones are trimmed and listed.
+    await tapText(tester, 'Add goal');
     expect(find.byTooltip('Remove goal'), findsNothing);
     await tester.enterText(find.byType(TextField), '  Finish backend course  ');
-    await tester.tap(find.text('Add goal'));
-    await tester.pump();
+    await tapText(tester, 'Add goal');
     expect(find.text('Finish backend course'), findsOneWidget);
+    await tapText(tester, 'Continue');
 
-    await tester.tap(find.byTooltip('Remove goal'));
+    // S07: Add roadmap needs a description; the goal selector defaults to the goal just added.
+    expect(find.text('Finish backend course'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add roadmap')).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'Node basics, then REST APIs, then a capstone.');
     await tester.pump();
-    expect(find.text('Finish backend course'), findsNothing);
+    await tapText(tester, 'Add roadmap');
+
+    // S08
+    expect(find.text('For roadmap: Finish backend course'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'https://nodejs.org/docs');
+    await tapText(tester, 'Add resource');
+    expect(find.text('nodejs.org'), findsOneWidget);
+    await tapText(tester, 'Continue to my plan');
+
+    // S09 reflects the draft, and Edit returns here instead of moving on.
+    expect(find.text('Ready to build your plan?'), findsOneWidget);
+    expect(find.text('1 Active'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Edit goals'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Continue');
+    expect(find.text('Ready to build your plan?'), findsOneWidget);
+
+    // S10 → S11
+    await tapText(tester, 'Create my plan');
+    expect(find.text('Your plan is ready'), findsOneWidget);
+
+    // S11 → S12, with no way back into setup.
+    await tester.scrollUntilVisible(find.text('Use this plan'), 300);
+    await tapText(tester, 'Use this plan');
+    expect(find.text('Today’s Schedule'), findsOneWidget);
+    expect(find.text('Start session'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
   });
 }
