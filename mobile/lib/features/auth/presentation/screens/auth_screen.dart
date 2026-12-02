@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,16 +12,26 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/kairon_wordmark.dart';
 import '../../../../shared/widgets/or_divider.dart';
+import '../../data/auth_repository.dart';
 
 /// S03 — choose a sign-in method.
-class AuthScreen extends StatelessWidget {
+class AuthScreen extends ConsumerWidget {
   const AuthScreen({super.key});
 
-  // shortcut: both methods go straight to onboarding; wire Supabase Auth (Google OAuth + email) in PLANNING.md Phase 2.
-  void _continue(BuildContext context) => context.push(AppRoutes.onboardingDomains);
+  Future<void> _google(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(authControllerProvider.notifier).signInWithGoogle();
+      if (context.mounted) context.push(AppRoutes.onboardingDomains);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Google sign-in didn’t complete. Try again or use email.')));
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final legal = AppTypography.bodyMd.copyWith(color: AppColors.textSecondary, height: 1.45);
 
     return Scaffold(
@@ -71,14 +82,14 @@ class AuthScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => _continue(context),
+                            onPressed: () => _google(context, ref),
                             icon: SvgPicture.asset('assets/logos/google_g.svg', width: 20, height: 20),
                             label: const Text('Continue with Google'),
                             style: OutlinedButton.styleFrom(side: BorderSide.none, elevation: 1),
                           ),
                           const OrDivider(),
                           FilledButton.icon(
-                            onPressed: () => _continue(context),
+                            onPressed: () => context.push(AppRoutes.emailAuth),
                             icon: const Icon(Symbols.mail, size: 20),
                             label: const Text('Continue with email'),
                           ),
@@ -92,7 +103,7 @@ class AuthScreen extends StatelessWidget {
                       children: [
                         Text('New to Kairon?', style: legal),
                         TextButton(
-                          onPressed: () => _continue(context),
+                          onPressed: () => context.push('${AppRoutes.emailAuth}?mode=signup'),
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.accent,
                             padding: const EdgeInsets.symmetric(horizontal: 6),
