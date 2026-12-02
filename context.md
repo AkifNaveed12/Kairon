@@ -69,3 +69,17 @@ Wired S18 Finish confirmation → S19 Session Summary → S20 `/today?changed=1`
 
 Affected:
 mobile/lib/{core/routing/app_router.dart,features/focus_session/presentation/screens/{focus_mode_screen,session_summary_screen}.dart,features/plan/{domain/plan_models,data/plan_repository,presentation/screens/plan_screen,presentation/widgets/schedule_block_card}.dart,features/today/presentation/screens/today_screen.dart}, mobile/test/features/workspace/workspace_screens_test.dart, mobile/web/, PROGRESS.md.
+
+## 2026-12-03 — Backend roadmap, skeleton and env files
+
+Changed:
+Rewrote planning.md as a backend-only roadmap (Phase 1 = backend foundation + Supabase + Google/email auth → Phase 29 release), recorded backend decisions B1–B12, auth/session design, API/schema gaps the built UI needs, and per-phase gates. Created the `backend/` modular-monolith skeleton, `supabase/{migrations,seed,tests}`, `backend/.env.example`, and git-ignored `backend/.env` + `mobile/env/dev.json`.
+
+Issue / Root Cause:
+Docs disagreed on backend layout (architecture.md §7 layered vs docs 05/06 per-module), queue tech and migration ownership; Firebase was assumed for push; Google Sheets was requested but is not in IDEA.md.
+
+Resolution:
+Per-module layout (docs 05/06), Supabase SQL migrations as the only schema source, Postgres SKIP LOCKED job table (no Redis), JWKS JWT verification, Gemini + Groq behind AIProvider, Supabase-only notifications (in-app + local; no remote push). Sheets parked in planning.md §45.1. Old phase numbers map via planning.md §8.3.
+
+Affected:
+Kairon_Documentation/Developement_Documentation/{planning.md,PROGRESS.md}, backend/, supabase/, mobile/env/, .gitignore.

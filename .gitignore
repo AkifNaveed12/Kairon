@@ -12,3 +12,20 @@ Thumbs.db
 # Claude Code local-only settings
 .claude/settings.local.json
 .claude
+
+# Flutter compile-time config (public values only; run with --dart-define-from-file=env/dev.json)
+mobile/env/*.json
+!mobile/env/example.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/

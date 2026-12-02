@@ -4,6 +4,8 @@
 **Current strategy:** **Frontend first.** Every UI screen is built and working against local state / a dev fixture before backend work starts. Backend (FastAPI + Supabase + scheduler) follows, replacing fixtures behind the seams already in the code.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
+> **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
+
 > Read this first if you are joining. It says what exists, what is fake on purpose, what is next, and where secrets will go.
 
 ---
