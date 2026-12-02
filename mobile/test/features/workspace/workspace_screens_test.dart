@@ -97,7 +97,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Session complete'), findsOneWidget);
 
-    final summaryScroll = find.descendant(of: find.byType(SessionSummaryScreen), matching: find.byType(Scrollable)).first;
+    final summaryScroll = find
+        .descendant(of: find.byType(SessionSummaryScreen), matching: find.byType(Scrollable))
+        .first;
     await tester.scrollUntilVisible(find.text('Plan updated'), 300, scrollable: summaryScroll);
     expect(find.text('Plan updated'), findsOneWidget);
 

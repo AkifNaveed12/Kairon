@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kairon/app/app.dart';
+import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
@@ -15,7 +16,10 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 884));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero))],
+        overrides: [
+          planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+          authRepositoryProvider.overrideWithValue(FixtureAuthRepository(latency: Duration.zero)),
+        ],
         child: const KaironApp(),
       ),
     );
@@ -25,6 +29,20 @@ void main() {
 
     await tapText(tester, 'Get started');
     await tapText(tester, 'Continue with email');
+
+    // Email form: switch to sign-up, empty submit shows validation, valid input continues.
+    await tapText(tester, 'Create an account');
+    await tapText(tester, 'Create account');
+    expect(find.text('Enter your name.'), findsOneWidget);
+    expect(find.text('Enter your email address.'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Ayesha Khan');
+    await tester.enterText(fields.at(1), 'ayesha@example.com');
+    await tester.enterText(fields.at(2), 'short');
+    await tapText(tester, 'Create account');
+    expect(find.text('Use at least 8 characters.'), findsOneWidget);
+    await tester.enterText(fields.at(2), 'a-long-password');
+    await tapText(tester, 'Create account');
 
     // S04: Continue is disabled until a domain is chosen.
     final continueButton = find.widgetWithText(FilledButton, 'Continue');
@@ -79,5 +97,21 @@ void main() {
     expect(find.text('Today’s Schedule'), findsOneWidget);
     expect(find.text('Start session'), findsOneWidget);
     expect(find.byTooltip('Back'), findsNothing);
+
+    // Resources tab lists resources grouped by goal.
+    await tapText(tester, 'Resources');
+    expect(find.textContaining('across your goals'), findsOneWidget);
+
+    // Settings shows the signed-in account; delete asks first; sign out returns to Welcome.
+    await tester.tap(find.bySemanticsLabel('Settings').last);
+    await tester.pumpAndSettle();
+    expect(find.text('ayesha@example.com'), findsWidgets);
+    final settingsList = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(find.text('Delete account'), 300, scrollable: settingsList);
+    await tapText(tester, 'Delete account');
+    expect(find.text('Delete your account?'), findsOneWidget);
+    await tapText(tester, 'Cancel');
+    await tapText(tester, 'Sign out');
+    expect(find.text('Get started'), findsOneWidget);
   });
 }
