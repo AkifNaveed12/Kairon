@@ -123,10 +123,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               style: TextButton.styleFrom(foregroundColor: AppColors.onDarkSecondary),
               child: const Text('Keep going'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dlgCtx, true),
-              child: const Text('Finish'),
-            ),
+            FilledButton(onPressed: () => Navigator.pop(dlgCtx, true), child: const Text('Finish')),
           ],
         ),
       ),
@@ -236,10 +233,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              task.title,
-              style: AppTypography.headlineLgMobile.copyWith(color: AppColors.onDarkPrimary),
-            ),
+            Text(task.title, style: AppTypography.headlineLgMobile.copyWith(color: AppColors.onDarkPrimary)),
             const SizedBox(height: AppSpacing.lg),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xl),
@@ -325,10 +319,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Task Checklist',
-                      style: AppTypography.headlineSm.copyWith(color: AppColors.onDarkPrimary),
-                    ),
+                    Text('Task Checklist', style: AppTypography.headlineSm.copyWith(color: AppColors.onDarkPrimary)),
                     const SizedBox(width: AppSpacing.sm),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
