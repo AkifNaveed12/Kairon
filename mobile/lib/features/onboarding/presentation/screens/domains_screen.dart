@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/routing/app_router.dart';
@@ -56,7 +55,7 @@ class DomainsScreen extends ConsumerWidget {
       ],
       footer: [
         OnboardingContinueButton(
-          onPressed: selected.isEmpty ? null : () => context.push(AppRoutes.onboardingTimetable),
+          onPressed: selected.isEmpty ? null : () => OnboardingScaffold.advance(context, AppRoutes.onboardingTimetable),
         ),
         const SizedBox(height: 10),
         Text(

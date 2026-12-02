@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
@@ -146,10 +147,12 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
         ),
       ],
       footer: [
-        // shortcut: step 4 (S07 roadmap) isn't built yet; route there when it lands.
-        OnboardingContinueButton(onPressed: () => showNotYetAvailable(context, 'Roadmap setup')),
+        OnboardingContinueButton(onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingRoadmap)),
         const SizedBox(height: AppSpacing.xs),
-        TextButton(onPressed: () => showNotYetAvailable(context, 'Roadmap setup'), child: const Text('Skip for now')),
+        TextButton(
+          onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingRoadmap),
+          child: const Text('Skip for now'),
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'You can refine priorities and add goals at any time in your workspace.',
