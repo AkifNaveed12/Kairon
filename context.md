@@ -13,3 +13,17 @@ Onboarding uses a plain scroll column with a 40 dp footer gap; the domain grid i
 
 Affected:
 mobile/lib/{app,core/theme,core/routing,shared/widgets,features/auth,features/onboarding}, mobile/assets, pubspec (flutter_svg added, google_fonts removed), DESIGN.md (accentWash token, icon weight 400).
+
+## 2026-12-02 — Onboarding S07–S11 and Today S12 (frontend-first)
+
+Changed:
+Roadmap, Resources, Review, Plan Generation and Plan Review steps plus the Today workspace with its 5-tab shell. Review reads the real onboarding draft; S11 → Today replaces the stack.
+
+Issue / Root Cause:
+No scheduler backend exists yet, but S10–S12 need a plan; the Android build also failed on Kotlin incremental caches across drives (C: pub cache vs D: project).
+
+Resolution:
+`PlanRepository` is the single seam; `FixturePlanRepository` (marked `shortcut:`) returns a deterministic week until the FastAPI scheduler lands. `kotlin.incremental=false` in android/gradle.properties. Resource input only becomes a link for http(s).
+
+Affected:
+mobile/lib/features/{onboarding,plan,today}, mobile/lib/app/workspace_shell.dart, core/routing, core/utilities, shared/widgets (OrDivider, showNotYetAvailable).
