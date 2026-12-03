@@ -869,6 +869,8 @@ Response:
   "display_name": "User",
   "avatar_url": null,
   "timezone": "Asia/Karachi",
+  "domains": ["studies", "learning"],
+  "onboarding_completed": false,
   "preferences": {},
   "created_at": "2026-09-20T10:00:00Z",
   "updated_at": "2026-09-20T10:00:00Z"
@@ -889,23 +891,30 @@ Request:
 {
   "display_name": "Muhammad",
   "timezone": "Asia/Karachi",
-  "preferences": {
-    "preferred_session_minutes": 60
-  }
+  "domains": ["studies", "work"],
+  "onboarding_completed": true
 }
 ```
+
+All fields optional; unknown fields → `422 VALIDATION_ERROR`.
 
 Validation:
 
 ```text
 display_name:
-1–100 characters
+1–80 characters, not blank
 
 timezone:
 valid IANA timezone
 
+domains:
+unique values from studies | learning | work | personal | fitness | projects (max 6)
+
+onboarding_completed:
+boolean — client-set until POST /onboarding/complete owns it (planning.md Phase 8)
+
 preferences:
-bounded JSON object
+not writable yet — planning preferences arrive in planning.md Phase 10
 ```
 
 Response:
@@ -923,6 +932,19 @@ id
 user_id
 created_at
 ```
+
+## 31.1 Account (planning.md Phase 1)
+
+```http
+GET    /api/v1/account/export   → 200 {"profile": {...}, "jobs": [...]}  (grows as tables are added)
+DELETE /api/v1/account          → 204; deletes the Supabase auth user, which cascades to every app row
+```
+
+`DELETE /account` returns `502 AUTH_PROVIDER_UNAVAILABLE` and deletes nothing if Supabase Auth can't be reached. Both use the `auth` rate-limit category; an `account.deleted` row is written to `audit_logs`.
+
+## 31.2 Auth errors
+
+Missing bearer token → `401 AUTH_REQUIRED`. Bad signature, expired, wrong `aud`/`iss` or malformed token → `401 AUTH_INVALID`. Rate limit → `429 RATE_LIMITED` with `Retry-After`.
 
 to be modified by the client.
 

@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/workspace_shell.dart';
+import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/screens/auth_screen.dart';
 import '../../features/auth/presentation/screens/email_auth_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
@@ -61,9 +64,31 @@ GoRoute _taskSubroute() => GoRoute(
   builder: (_, state) => TaskDetailScreen(taskId: state.pathParameters['taskId']!),
 );
 
-final appRouter = GoRouter(
+const _signInRoutes = {AppRoutes.welcome, AppRoutes.auth, AppRoutes.emailAuth};
+
+/// Signed out → only Splash and the sign-in screens. Signed in on a sign-in screen → Splash, which picks
+/// onboarding vs Today from the profile (one decision point).
+String? _authRedirect(bool signedIn, String location) {
+  if (!signedIn) return location == AppRoutes.splash || _signInRoutes.contains(location) ? null : AppRoutes.welcome;
+  return _signInRoutes.contains(location) ? AppRoutes.splash : null;
+}
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final signedIn = ValueNotifier(ref.read(authControllerProvider) != null);
+  ref.listen(authControllerProvider, (_, user) => signedIn.value = user != null);
+  final router = _buildRouter(signedIn);
+  ref.onDispose(() {
+    router.dispose();
+    signedIn.dispose();
+  });
+  return router;
+});
+
+GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
   navigatorKey: _rootNavigatorKey,
   initialLocation: AppRoutes.splash,
+  refreshListenable: signedIn,
+  redirect: (_, state) => _authRedirect(signedIn.value, state.matchedLocation),
   routes: [
     GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
     GoRoute(path: AppRoutes.welcome, builder: (_, _) => const WelcomeScreen()),

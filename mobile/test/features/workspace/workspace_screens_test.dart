@@ -3,13 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/core/routing/app_router.dart';
+import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/focus_session/presentation/screens/session_summary_screen.dart';
 import 'package:kairon/features/goals/presentation/screens/goal_detail_screen.dart';
 import 'package:kairon/features/goals/presentation/screens/step_detail_screen.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
+import 'package:kairon/features/profile/data/profile_repository.dart';
 import 'package:kairon/features/tasks/presentation/screens/task_detail_screen.dart';
 import 'package:kairon/features/today/presentation/screens/today_screen.dart';
 import 'package:kairon/shared/widgets/checklist_item_card.dart';
+
+import '../../support/fakes.dart';
 
 Future<void> scrollAndTap<T extends Widget>(WidgetTester tester, Finder finder, {double delta = 300}) async {
   final scrollable = find.descendant(of: find.byType(T), matching: find.byType(Scrollable)).first;
@@ -24,7 +28,11 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 800));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero))],
+        overrides: [
+          planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
+          profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
+        ],
         child: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
           child: const KaironApp(),
@@ -33,7 +41,7 @@ void main() {
     );
 
     // Jump straight into Today workspace (simulating post-onboarding entry).
-    appRouter.go(AppRoutes.today);
+    ProviderScope.containerOf(tester.element(find.byType(KaironApp))).read(appRouterProvider).go(AppRoutes.today);
     await tester.pumpAndSettle();
     final todayScroll = find.descendant(of: find.byType(TodayScreen), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Today’s Schedule'), 200, scrollable: todayScroll);

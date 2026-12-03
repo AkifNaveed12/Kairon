@@ -590,7 +590,9 @@ Authentication identity remains in Supabase Auth.
 | `id` | UUID PK | Same identity as authenticated user |
 | `display_name` | TEXT | User-facing name |
 | `avatar_url` | TEXT | Optional avatar |
-| `timezone` | TEXT | IANA timezone |
+| `timezone` | TEXT | IANA timezone (default `UTC`) |
+| `domains` | TEXT[] | Life domains chosen in onboarding (`studies, learning, work, personal, fitness, projects`) |
+| `onboarding_completed` | BOOLEAN | Routes the app to onboarding vs Today |
 | `preferences` | JSONB | Flexible user preferences |
 | `created_at` | TIMESTAMPTZ | Creation time |
 | `updated_at` | TIMESTAMPTZ | Last modification |
@@ -601,6 +603,8 @@ Authentication identity remains in Supabase Auth.
 id → auth.users.id
 timezone must be valid application input
 ```
+
+Created by the `on_auth_user_created` trigger (`handle_new_user`, security definer; display name from sign-up metadata or Google). RLS: owner select/update only; no client insert/delete. Implemented in `supabase/migrations/20261203000001_profiles_audit_jobs.sql`, which also creates `audit_logs` (backend-only, no FK so it outlives deletion), `jobs` (B4 queue; owner read-only) and the private `user-uploads` bucket.
 
 Do not store authentication passwords here.
 

@@ -48,12 +48,11 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
     });
     final auth = ref.read(authControllerProvider.notifier);
     try {
+      // On success the router's auth redirect moves on to Splash → onboarding or Today.
       if (_signUp) {
         await auth.signUpWithEmail(_name.text, _email.text, _password.text);
-        if (mounted) context.push(AppRoutes.onboardingDomains);
       } else {
         await auth.signInWithEmail(_email.text, _password.text);
-        if (mounted) context.go(AppRoutes.today);
       }
     } on AuthFailure catch (e) {
       setState(() => _error = e.message);
