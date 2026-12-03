@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError
+from pydantic import AliasChoices, Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -11,10 +11,15 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
-    app_env: Literal["development", "test", "staging", "production"]
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     supabase_url: str = Field(min_length=1)
-    supabase_service_role_key: str = Field(min_length=1, repr=False)
-    database_url: str = Field(min_length=1, repr=False)
+    # Supabase now calls the service-role key the "secret key"; accept either name.
+    supabase_service_role_key: str = Field(
+        min_length=1, repr=False, validation_alias=AliasChoices("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY")
+    )
+    database_url: str = Field(
+        min_length=1, repr=False, validation_alias=AliasChoices("DATABASE_URL", "SUPABASE_DB_URL", "POSTGRES_URL")
+    )
     token_encryption_key: str = Field(min_length=1, repr=False)
     oauth_state_signing_key: str = Field(min_length=1, repr=False)
 
