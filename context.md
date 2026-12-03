@@ -97,3 +97,17 @@ Resolution:
 
 Affected:
 mobile/lib/{app/session.dart,app/workspace_shell.dart,core/routing/app_router.dart,core/theme/app_colors.dart (errorSubtle),features/auth/{data,domain,presentation/screens/email_auth_screen.dart},features/settings,features/resources,shared/widgets/resource_item_tile.dart}, mobile/test/, DESIGN.md §15, backend/.env.example, mobile/env/example.json.
+
+## 2026-12-03 — Backend Phase 1: foundation, Supabase auth, profile (`feature/auth-foundation`)
+
+Changed:
+FastAPI modular monolith (`backend/app`): pydantic-settings config that names missing keys only, async SQLAlchemy via the pooler (statement cache off), `{"error":{code,message,request_id}}` envelope, request-ID + security-header middleware, JSON logs without headers/queries, per-user in-process rate limits, `/health` + `/ready`, Supabase JWT verification via JWKS (ES256/RS256, `aud`, `iss`, `exp`). Migration `profiles` + `handle_new_user` trigger + RLS, `audit_logs`, `jobs`, private `user-uploads` bucket. `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: `SupabaseAuthRepository` (Google via `google_sign_in` 7 → `signInWithIdToken`, email/password, reset), session in `flutter_secure_storage`, dio client (bearer, request id, 401 → refresh once → retry once on a bare client → local sign-out), `appRouterProvider` redirect by session + Splash routing by `onboarding_completed`, S04 saves domains, S11 marks onboarding done.
+
+Issue / Root Cause:
+The system Python 3.12 is 32-bit (greenlet won't build); Windows has no IANA tz database; Supabase's `AuthUser` clashes with ours; retrying inside a `QueuedInterceptor` with the same Dio deadlocks on a second error; refreshing while offline would have signed users out.
+
+Resolution:
+`python-preference = "only-managed"` (uv 64-bit 3.12), `tzdata` dependency, `hide AuthUser`, retry on a bare Dio, keep the session on `AuthRetryableFetchException`. Account deletion calls the Supabase admin API first and relies on `on delete cascade`, so no transaction is held across the external call. Unit tests never read real secrets; integration/RLS tests run only with `KAIRON_TEST_ENV=real`.
+
+Affected:
+backend/{pyproject.toml,uv.lock,Dockerfile,README.md,app/{core,api/v1,modules/{profile,audit,jobs}},tests}, supabase/{config.jsonc,migrations/20261203000001_profiles_audit_jobs.sql}, mobile/lib/{main.dart,app/app.dart,core/{config,networking,routing/app_router.dart},features/{auth,profile},features/onboarding/.../{domains,plan_review}_screen.dart}, mobile/android (INTERNET permission, auth deep link, debug cleartext to 10.0.2.2), mobile/test/support/fakes.dart, API_SPECIFICATION.md §30–31, database_schema.md §11.

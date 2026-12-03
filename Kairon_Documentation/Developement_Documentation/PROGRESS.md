@@ -6,6 +6,8 @@
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
+> **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
+
 > Read this first if you are joining. It says what exists, what is fake on purpose, what is next, and where secrets will go.
 
 ---
@@ -19,8 +21,8 @@
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
 | **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on fixtures |
 | Wave 2 UI screens (~10) | 🟡 3 built (email sign-in/up, Settings, Resources) | Not yet designed in Stitch (DESIGN.md §15) |
-| Backend (FastAPI, Supabase, scheduler, AI, integrations) | ⬜ Not started | Intentionally after frontend |
-| CI/CD, environments, `test`/`dev` branches | ⬜ Not started | Only `main` + `feature/*` exist today |
+| Backend (FastAPI, Supabase, scheduler, AI, integrations) | 🟡 Phase 1 code done | Auth + profile; live run against Supabase pending |
+| CI/CD, environments, `test`/`dev` branches | 🟡 Branches created locally | `test`/`dev` not pushed or protected yet; no CI |
 
 **Rough overall progress toward V1 (IDEA.md §74): ~25 %.**
 How that number is derived: frontend UI ≈ 35 % of V1 effort and is ~70 % done (all 21/21 Wave 1 screens + foundation, Wave 2 untouched) → ~25 %; documentation is done but small in effort; backend, scheduler, AI, integrations, offline sync and hardening (≈ 65 %) are at 0 %. Treat it as an order of magnitude, not a metric.
@@ -100,8 +102,9 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 |---|---|---|---|
 | `FixturePlanRepository` | `features/plan/data/plan_repository.dart` | No scheduler backend yet; S10–S12 need a plan | `ApiPlanRepository` calling FastAPI `/api/v1/schedule/*` (PLANNING.md Phase 9). Swap **one provider** (`planRepositoryProvider`); no screen changes |
 | Fixture week content | same file | Mirrors the Stitch sample (Python/ML, University, Gym) | Real scheduler output. It does **not** use the user's entered goals |
-| Onboarding draft in memory only | `onboarding_controller.dart` | No API yet | Persist via onboarding/profile API (Phase 2) — lost on app restart today |
-| Auth buttons skip to onboarding | `auth_screen.dart` | Supabase not set up | Supabase Auth (Phase 2) + router redirect by session |
+| Onboarding draft in memory only | `onboarding_controller.dart` | No API yet | Domains are saved to the profile (S04); the rest is submitted in Phase 8 — lost on app restart today |
+| `onboarding_completed` set by the client at S11 | `plan_review_screen.dart` | No onboarding submit yet | `POST /onboarding/complete` (Phase 8) |
+| No "set new password" screen | `supabase_auth_repository.dart` | Wave 2 UI | Reset link opens the app; the screen is still to build |
 | "… isn't available yet." snackbars | `shared/widgets/not_yet_available.dart` | Unbuilt destinations | Delete each call as the screen/feature lands. `grep -rn "shortcut:" mobile/lib` lists every one |
 
 ---
@@ -120,8 +123,7 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 
 | Phase | Work | Status |
 |---|---|---|
-| 1 (rest) | `backend/` FastAPI skeleton, Supabase projects (dev/staging/prod), CI (Flutter + Python), `test` & `dev` branches + protection | ⬜ |
-| 2 | Supabase Auth, profile, FastAPI JWT verification, RLS | ⬜ |
+| 1 (new; = old 1 rest + 2) | Backend foundation, Supabase Auth (Google + email), JWT verification, profile/account APIs, RLS, Flutter wiring | 🟡 Code + unit tests done; pending: `backend/.env` in KEY=value form, `supabase db push`, integration tests, emulator run, Google console setup |
 | 3 | Fixed schedule, recurrence, availability, conflicts | ⬜ |
 | 4–8 | Goals, roadmaps, resources, weekly targets, tasks (+ APIs) | ⬜ |
 | 9 | **Scheduler V1** (deterministic Python) → replaces the fixture | ⬜ |
