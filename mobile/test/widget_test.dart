@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
+import 'package:kairon/features/profile/data/profile_repository.dart';
+
+import 'support/fakes.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);
@@ -14,11 +18,13 @@ Future<void> tapText(WidgetTester tester, String text) async {
 void main() {
   testWidgets('full first-run flow: splash → onboarding → plan → today', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 884));
+    final profile = FakeProfileRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
-          authRepositoryProvider.overrideWithValue(FixtureAuthRepository(latency: Duration.zero)),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          profileRepositoryProvider.overrideWithValue(profile),
         ],
         child: const KaironApp(),
       ),
@@ -94,6 +100,8 @@ void main() {
     // S11 → S12, with no way back into setup.
     await tester.scrollUntilVisible(find.text('Use this plan'), 300);
     await tapText(tester, 'Use this plan');
+    expect(profile.domains, ['learning']);
+    expect(profile.onboardingCompleted, isTrue);
     expect(find.text('Today’s Schedule'), findsOneWidget);
     expect(find.text('Start session'), findsOneWidget);
     expect(find.byTooltip('Back'), findsNothing);
@@ -112,6 +120,29 @@ void main() {
     expect(find.text('Delete your account?'), findsOneWidget);
     await tapText(tester, 'Cancel');
     await tapText(tester, 'Sign out');
+    expect(find.text('Get started'), findsOneWidget);
+  });
+
+  testWidgets('restored session skips sign-in; signed-out deep links land on Welcome', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 884));
+    Widget app(FakeAuthRepository auth) => ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
+        planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+      ],
+      child: const KaironApp(),
+    );
+
+    await tester.pumpWidget(app(FakeAuthRepository(signedInAs: signedInUser)));
+    await tester.pumpAndSettle();
+    expect(find.text('Today’s Schedule'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(FakeAuthRepository()));
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.go('/settings');
+    await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
   });
 }

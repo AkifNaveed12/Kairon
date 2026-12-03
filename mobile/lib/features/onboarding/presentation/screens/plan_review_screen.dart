@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,22 +12,23 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../plan/domain/plan_models.dart';
+import '../../../profile/data/profile_repository.dart';
 import '../../../plan/presentation/widgets/day_strip.dart';
 import '../../../plan/presentation/widgets/schedule_block_card.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S11 — the freshly generated week, before the user accepts it.
-class PlanReviewScreen extends StatefulWidget {
+class PlanReviewScreen extends ConsumerStatefulWidget {
   const PlanReviewScreen({super.key, required this.plan});
 
   final WeekPlan plan;
 
   @override
-  State<PlanReviewScreen> createState() => _PlanReviewScreenState();
+  ConsumerState<PlanReviewScreen> createState() => _PlanReviewScreenState();
 }
 
-class _PlanReviewScreenState extends State<PlanReviewScreen> {
+class _PlanReviewScreenState extends ConsumerState<PlanReviewScreen> {
   late int _selected = _todayIndex();
 
   int _todayIndex() {
@@ -115,7 +117,11 @@ class _PlanReviewScreenState extends State<PlanReviewScreen> {
           const SizedBox(height: AppSpacing.xxl),
           FilledButton(
             // Onboarding is done: replace the whole stack so Back can't return into setup.
-            onPressed: () => context.go(AppRoutes.today),
+            onPressed: () {
+              // shortcut: client marks onboarding done; POST /onboarding/complete owns this in Phase 8.
+              ref.read(profileRepositoryProvider).update(onboardingCompleted: true).ignore();
+              context.go(AppRoutes.today);
+            },
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [Text('Use this plan'), SizedBox(width: 6), Icon(Symbols.arrow_forward, size: 20)],
