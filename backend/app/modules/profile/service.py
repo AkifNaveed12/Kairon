@@ -18,6 +18,7 @@ from app.modules.focus_sessions.models import FocusSession
 from app.modules.goals.models import Goal
 from app.modules.jobs.models import Job
 from app.modules.profile.models import Profile
+from app.modules.profile.preferences import PlanningPreferences, validate_preferences
 from app.modules.profile.schemas import ProfileOut, ProfileUpdate
 from app.modules.progress.models import ActivityRecord, ProgressRecord
 from app.modules.resources.models import Resource, ResourceLink
@@ -38,8 +39,27 @@ async def get_profile(db: AsyncSession, user_id: UUID) -> Profile:
 async def update_profile(db: AsyncSession, user_id: UUID, changes: ProfileUpdate) -> Profile:
     values = changes.model_dump(exclude_unset=True, exclude_none=True)
     profile = await get_profile(db, user_id)
+    prefs_changed = False
+    if "preferences" in values:
+        merged_raw = {**PlanningPreferences.from_raw(profile.preferences).to_dict(), **values["preferences"]}
+        merged_prefs = PlanningPreferences.from_raw(merged_raw)
+        errors = validate_preferences(merged_prefs)
+        if errors:
+            raise AppError(422, "VALIDATION_ERROR", "Conflicting planning preferences.", errors)
+        values["preferences"] = merged_prefs.to_dict()
+        prefs_changed = values["preferences"] != PlanningPreferences.from_raw(profile.preferences).to_dict()
     if values:
         await db.execute(update(Profile).where(Profile.id == user_id).values(**values))
+        await db.refresh(profile)
+    if prefs_changed:
+        from app.modules.rescheduling import service as rescheduling_service
+
+        await rescheduling_service.trigger_for_mutation(
+            db,
+            user_id,
+            reason="availability_changed",
+            trigger_label="updated planning preferences",
+        )
         await db.refresh(profile)
     return profile
 

@@ -5,6 +5,7 @@ import '../features/goals/data/goals_repository.dart';
 import '../features/goals/data/weekly_targets_repository.dart';
 import '../features/onboarding/presentation/controllers/onboarding_controller.dart';
 import '../features/plan/data/plan_repository.dart';
+import '../features/profile/data/profile_repository.dart';
 import '../features/tasks/data/task_repository.dart';
 
 /// Ends the session and drops every piece of user data held in memory, so the next
@@ -14,9 +15,11 @@ Future<void> endSession(WidgetRef ref, {bool deleteAccount = false}) async {
   await (deleteAccount ? auth.deleteAccount() : auth.signOut());
   ref
     ..invalidate(onboardingControllerProvider)
+    ..invalidate(profileProvider)
     ..invalidate(goalsProvider)
     ..invalidate(weeklyTargetsProvider)
     ..invalidate(tasksProvider)
     ..invalidate(todayPlanProvider)
-    ..invalidate(weekPlanProvider);
+    ..invalidate(weekPlanProvider)
+    ..invalidate(scheduleChangesProvider);
 }

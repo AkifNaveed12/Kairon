@@ -940,6 +940,16 @@ GET    /api/v1/account/export   → 200 {"profile": {...}, "jobs": [...]}  (grow
 DELETE /api/v1/account          → 204; deletes the Supabase auth user, which cascades to every app row
 ```
 
+## 31.2 Planning Preferences as implemented (planning.md Phase 10, `feature/planning-preferences`)
+
+- `GET /api/v1/profile` and `PATCH /api/v1/profile` hydrate and validate `preferences` cleanly via `PlanningPreferences`:
+  - `day_mode`: `minimum | normal | deep_work` (default `normal`)
+  - `minimum_day_minutes` (`15–480`, default `60`), `normal_day_minutes` (`30–720`, default `180`), `deep_work_day_minutes` (`60–960`, default `300`) with `minimum <= normal <= deep_work`
+  - `preferred_session_minutes` (`25–120`, default `60`), `break_minutes` (`0–60`, default `10`)
+  - `latest_work_time` (`HH:MM`, default `"22:00"`), `sleep_start` (`"23:00"`), `sleep_end` (`"07:00"`) with 4–14h sleep duration and cutoff outside sleep
+  - Server computes `active_day_budget_minutes` and rejects conflicting settings or unknown fields (`extra="forbid"`) with `422 VALIDATION_ERROR`.
+- Updating `preferences` triggers selective future rescheduling if an active schedule exists. Soft preference scoring guides daily pacing, break spacing, session split size, cutoff preference, and emits `DAY_OVERLOAD` warnings when days exceed budget.
+
 `DELETE /account` returns `502 AUTH_PROVIDER_UNAVAILABLE` and deletes nothing if Supabase Auth can't be reached. Both use the `auth` rate-limit category; an `account.deleted` row is written to `audit_logs`.
 
 ## 31.2 Auth errors

@@ -3,6 +3,155 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/networking/api_client.dart';
+import '../../../core/utilities/date_time_utils.dart';
+
+enum DayMode {
+  minimum('minimum', 'Minimum viable'),
+  normal('normal', 'Normal'),
+  deepWork('deep_work', 'Deep work');
+
+  const DayMode(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static DayMode fromApi(String? value) => switch (value) {
+    'minimum' => DayMode.minimum,
+    'deep_work' => DayMode.deepWork,
+    _ => DayMode.normal,
+  };
+}
+
+@immutable
+class PlanningPreferences {
+  const PlanningPreferences({
+    this.dayMode = DayMode.normal,
+    this.minimumDayMinutes = 60,
+    this.normalDayMinutes = 180,
+    this.deepWorkDayMinutes = 300,
+    this.preferredSessionMinutes = 60,
+    this.breakMinutes = 10,
+    this.latestWorkTime = '22:00',
+    this.sleepStart = '23:00',
+    this.sleepEnd = '07:00',
+  });
+
+  factory PlanningPreferences.fromJson(Map<String, dynamic>? json) {
+    final map = json ?? const <String, dynamic>{};
+    return PlanningPreferences(
+      dayMode: DayMode.fromApi(map['day_mode'] as String?),
+      minimumDayMinutes: (map['minimum_day_minutes'] as num?)?.toInt() ?? 60,
+      normalDayMinutes: (map['normal_day_minutes'] as num?)?.toInt() ?? 180,
+      deepWorkDayMinutes: (map['deep_work_day_minutes'] as num?)?.toInt() ?? 300,
+      preferredSessionMinutes: (map['preferred_session_minutes'] as num?)?.toInt() ?? 60,
+      breakMinutes: (map['break_minutes'] as num?)?.toInt() ?? 10,
+      latestWorkTime: map['latest_work_time'] as String? ?? '22:00',
+      sleepStart: map['sleep_start'] as String? ?? '23:00',
+      sleepEnd: map['sleep_end'] as String? ?? '07:00',
+    );
+  }
+
+  final DayMode dayMode;
+  final int minimumDayMinutes;
+  final int normalDayMinutes;
+  final int deepWorkDayMinutes;
+  final int preferredSessionMinutes;
+  final int breakMinutes;
+  final String latestWorkTime;
+  final String sleepStart;
+  final String sleepEnd;
+
+  int get activeDayBudgetMinutes => switch (dayMode) {
+    DayMode.minimum => minimumDayMinutes,
+    DayMode.normal => normalDayMinutes,
+    DayMode.deepWork => deepWorkDayMinutes,
+  };
+
+  String get summaryLabel =>
+      '${dayMode.label} (${formatDuration(Duration(minutes: activeDayBudgetMinutes))}/day) · ${preferredSessionMinutes}m · Sleep $sleepStart–$sleepEnd';
+
+  PlanningPreferences copyWith({
+    DayMode? dayMode,
+    int? minimumDayMinutes,
+    int? normalDayMinutes,
+    int? deepWorkDayMinutes,
+    int? preferredSessionMinutes,
+    int? breakMinutes,
+    String? latestWorkTime,
+    String? sleepStart,
+    String? sleepEnd,
+  }) => PlanningPreferences(
+    dayMode: dayMode ?? this.dayMode,
+    minimumDayMinutes: minimumDayMinutes ?? this.minimumDayMinutes,
+    normalDayMinutes: normalDayMinutes ?? this.normalDayMinutes,
+    deepWorkDayMinutes: deepWorkDayMinutes ?? this.deepWorkDayMinutes,
+    preferredSessionMinutes: preferredSessionMinutes ?? this.preferredSessionMinutes,
+    breakMinutes: breakMinutes ?? this.breakMinutes,
+    latestWorkTime: latestWorkTime ?? this.latestWorkTime,
+    sleepStart: sleepStart ?? this.sleepStart,
+    sleepEnd: sleepEnd ?? this.sleepEnd,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'day_mode': dayMode.apiValue,
+    'minimum_day_minutes': minimumDayMinutes,
+    'normal_day_minutes': normalDayMinutes,
+    'deep_work_day_minutes': deepWorkDayMinutes,
+    'preferred_session_minutes': preferredSessionMinutes,
+    'break_minutes': breakMinutes,
+    'latest_work_time': latestWorkTime,
+    'sleep_start': sleepStart,
+    'sleep_end': sleepEnd,
+  };
+
+  static int? _parseMinutes(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  }
+
+  /// Mirrors backend validation rules so conflicting settings fail before saving.
+  String? validate() {
+    if (minimumDayMinutes < 15 || minimumDayMinutes > 480) {
+      return 'Minimum day length must be between 15 and 480 minutes.';
+    }
+    if (normalDayMinutes < 30 || normalDayMinutes > 720) {
+      return 'Normal day length must be between 30 and 720 minutes.';
+    }
+    if (deepWorkDayMinutes < 60 || deepWorkDayMinutes > 960) {
+      return 'Deep-work day length must be between 60 and 960 minutes.';
+    }
+    if (minimumDayMinutes > normalDayMinutes) {
+      return 'Minimum day length cannot exceed normal day length.';
+    }
+    if (normalDayMinutes > deepWorkDayMinutes) {
+      return 'Deep-work day length must be at least normal day length.';
+    }
+    if (preferredSessionMinutes < 25 || preferredSessionMinutes > 120) {
+      return 'Preferred session length must be between 25 and 120 minutes.';
+    }
+    if (breakMinutes < 0 || breakMinutes > 60) {
+      return 'Break length must be between 0 and 60 minutes.';
+    }
+    final cutoff = _parseMinutes(latestWorkTime);
+    final sStart = _parseMinutes(sleepStart);
+    final sEnd = _parseMinutes(sleepEnd);
+    if (cutoff == null || sStart == null || sEnd == null) {
+      return 'Enter valid 24-hour HH:MM times.';
+    }
+    final sleepSpan = (sEnd - sStart) % (24 * 60);
+    if (sleepSpan == 0 || sleepSpan < 240 || sleepSpan > 840) {
+      return 'Sleep window must be between 4 and 14 hours.';
+    }
+    final insideSleep = sStart < sEnd ? (cutoff > sStart && cutoff < sEnd) : (cutoff > sStart || cutoff < sEnd);
+    if (insideSleep) {
+      return 'Latest work cutoff conflicts with your sleep window.';
+    }
+    return null;
+  }
+}
 
 @immutable
 class Profile {
@@ -11,6 +160,7 @@ class Profile {
     required this.displayName,
     required this.domains,
     required this.onboardingCompleted,
+    this.preferences = const PlanningPreferences(),
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
@@ -18,22 +168,31 @@ class Profile {
     displayName: json['display_name'] as String?,
     domains: (json['domains'] as List).cast<String>(),
     onboardingCompleted: json['onboarding_completed'] as bool,
+    preferences: PlanningPreferences.fromJson(json['preferences'] as Map<String, dynamic>?),
   );
 
   final String id;
   final String? displayName;
   final List<String> domains;
   final bool onboardingCompleted;
+  final PlanningPreferences preferences;
 }
 
 abstract interface class ProfileRepository {
   Future<Profile> fetch();
-  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted});
+  Future<Profile> update({
+    List<String>? domains,
+    String? timezone,
+    bool? onboardingCompleted,
+    PlanningPreferences? preferences,
+  });
 }
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => ApiProfileRepository(ref.watch(apiClientProvider)),
 );
+
+final profileProvider = FutureProvider.autoDispose<Profile>((ref) => ref.watch(profileRepositoryProvider).fetch());
 
 class ApiProfileRepository implements ProfileRepository {
   ApiProfileRepository(this._api);
@@ -44,10 +203,20 @@ class ApiProfileRepository implements ProfileRepository {
   Future<Profile> fetch() => _call(() => _api.get<Map<String, dynamic>>('/profile'));
 
   @override
-  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted}) => _call(
+  Future<Profile> update({
+    List<String>? domains,
+    String? timezone,
+    bool? onboardingCompleted,
+    PlanningPreferences? preferences,
+  }) => _call(
     () => _api.patch<Map<String, dynamic>>(
       '/profile',
-      data: {'domains': ?domains, 'timezone': ?timezone, 'onboarding_completed': ?onboardingCompleted},
+      data: {
+        'domains': ?domains,
+        'timezone': ?timezone,
+        'onboarding_completed': ?onboardingCompleted,
+        'preferences': ?preferences?.toJson(),
+      },
     ),
   );
 
