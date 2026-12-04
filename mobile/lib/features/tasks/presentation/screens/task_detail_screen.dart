@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/open_link.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/checklist_item_card.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -236,8 +237,7 @@ class TaskDetailScreen extends ConsumerWidget {
                 icon: r.icon,
                 title: r.title,
                 meta: r.meta,
-                // shortcut: External resource URL launch needs url_launcher.
-                onTap: () => showNotYetAvailable(context, r.title),
+                onTap: () => openLink(context, r.url),
               ),
             ],
           ],
