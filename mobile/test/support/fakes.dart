@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/auth/domain/auth_models.dart';
@@ -93,4 +94,45 @@ class FakeCalendarRepository implements CalendarRepository {
 
   @override
   Future<void> delete(String id) async => items.removeWhere((c) => c.id == id);
+}
+
+/// In-memory weekly targets; "completed" stays 0 like a fresh week.
+class FakeWeeklyTargetsRepository implements WeeklyTargetsRepository {
+  final targets = <WeeklyTarget>[];
+  int _seq = 0;
+
+  @override
+  Future<List<WeeklyTarget>> list(DateTime weekStart) async => [
+    for (final t in targets)
+      if (t.weekStart == weekStart) t,
+  ];
+
+  @override
+  Future<void> create({
+    required String goalId,
+    required DateTime weekStart,
+    required TargetMetric metric,
+    required int value,
+  }) async => targets.add(_target('wt-${_seq++}', goalId, weekStart, metric, value, 1));
+
+  @override
+  Future<void> update(WeeklyTarget target, int value) async {
+    final i = targets.indexWhere((t) => t.id == target.id);
+    targets[i] = _target(target.id, target.goalId, target.weekStart, target.metric, value, target.version + 1);
+  }
+
+  @override
+  Future<void> delete(String id) async => targets.removeWhere((t) => t.id == id);
+
+  static WeeklyTarget _target(String id, String goalId, DateTime week, TargetMetric metric, int value, int version) =>
+      WeeklyTarget(
+        id: id,
+        goalId: goalId,
+        weekStart: week,
+        metric: metric,
+        targetValue: value,
+        completedValue: 0,
+        percent: 0,
+        version: version,
+      );
 }
