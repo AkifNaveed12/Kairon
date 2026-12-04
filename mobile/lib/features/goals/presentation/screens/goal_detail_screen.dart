@@ -17,6 +17,8 @@ import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
 import '../widgets/goal_unavailable.dart';
 import '../widgets/step_sheet.dart';
+import '../../../resources/presentation/link_sheet.dart';
+import '../../../../shared/widgets/open_link.dart';
 
 /// S15 — Goal detail & Roadmap progression (DESIGN.md §14 S15).
 class GoalDetailScreen extends ConsumerWidget {
@@ -117,14 +119,17 @@ class GoalDetailScreen extends ConsumerWidget {
                 onToggleComplete: () => runGuarded(context, () => notifier.toggleStepComplete(goal.id, step.id)),
               ),
             ],
-          if (goal.resources.isNotEmpty) ...[
+          ...[
             const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(child: Text('Resources (${goal.resources.length})', style: AppTypography.headlineMd)),
                 TextButton(
-                  // shortcut: Add resource link sheet is Wave 2.
-                  onPressed: () => showNotYetAvailable(context, 'Add link'),
+                  onPressed: () => showLinkSheet(
+                    context,
+                    onSave: (url, title, type) =>
+                        notifier.addResource((title: title, url: url, type: type, goalId: goal.id, stepId: null)),
+                  ),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   child: const Text('Add link'),
                 ),
@@ -133,13 +138,7 @@ class GoalDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             for (final (i, r) in goal.resources.indexed) ...[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
-              ResourceItemTile(
-                icon: r.icon,
-                title: r.title,
-                meta: r.meta,
-                // shortcut: External URL launch needs url_launcher / backend resource linking.
-                onTap: () => showNotYetAvailable(context, r.title),
-              ),
+              ResourceItemTile(icon: r.icon, title: r.title, meta: r.meta, onTap: () => openLink(context, r.url)),
             ],
           ],
           if (goal.upcomingWork.isNotEmpty) ...[

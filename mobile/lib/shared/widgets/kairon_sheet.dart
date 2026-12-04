@@ -105,3 +105,38 @@ class SheetSubmitButton extends StatelessWidget {
         : Text(label),
   );
 }
+
+/// Single-select pill in a sheet (S08 type-chip states).
+class SheetChoiceChip extends StatelessWidget {
+  const SheetChoiceChip({super.key, required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    button: true,
+    child: Material(
+      color: selected ? AppColors.accent : AppColors.surfaceElevated,
+      borderRadius: AppRadii.full,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.full,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: AppTypography.labelLg.copyWith(color: selected ? AppColors.onAccent : AppColors.textPrimary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
