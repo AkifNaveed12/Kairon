@@ -82,10 +82,10 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | S13 | Plan (Week/Day) | `/plan` | ✅ | Week/Day toggle, Today jump, week pager, DayStrip with session dots, dismissible change banner, day timelines + milestones, block actions sheet | **Data is the fixture**; quick add, reschedule window, S21 Upcoming horizon |
 | S14 | Goals hub | `/goals` | ✅ | Active/Planned/Completed filters, pacing banner, goal cards, tap-to-activate planned goal, local New goal sheet | **Data is the fixture**; goal archive view |
 | S15 | Goal detail / Roadmap | `/goals/:goalId` | ✅ | Header card, adaptive banner, progress bar, step progression (completed/current/upcoming/milestone), toggle step complete, resources, upcoming work | **Data is the fixture**; Edit/Archive goal, Add step, Add link |
-| S16 | Roadmap step detail | `/goals/:goalId/steps/:stepId` | ✅ | Step header & live progress, adaptive banner, interactive work breakdown checklist + local Add task, scheduled sessions, resources, continuity, Mark Step Complete | **Data is the fixture**; Edit/Reschedule/Skip/Delete step, Add link |
-| S17 | Task detail | `/tasks/:taskId` | ✅ | Session meta card, Start session/focus mode → S18, Plan in sync banner, scope, interactive checklist + local Add item, resources, editable scratchpad note, flow context | **Data is the fixture**; Reschedule window |
-| S18 | Focus Mode (dark) | `/focus/:sessionId` | ✅ | Full-screen `AppTheme.focusDark`, wall-clock `FocusSessionTimer` (survives backgrounding), Pause/Resume, Finish confirm → S19, session note sheet, live checklist sync, resources | **Data is the fixture**; keep-awake / chimes |
-| S19 | Session summary | `/sessions/:sessionId/summary` | ✅ | Hero + stat trio (Planned/Actual/Checklist), completed & remaining work, adaptive "Plan updated" card, editable session note, GitHub chip (`shortcut:`), Back to Today (S20) / View updated schedule (S21) | **Data is the fixture**; GitHub activity chip (`shortcut:`) |
+| S16 | Roadmap step detail | `/goals/:goalId/steps/:stepId` | ✅ | Step header & live progress, step tasks loaded & added/completed via API, continuity, Mark Step Complete, edit/skip/delete | Bulk reschedule (`shortcut:`) |
+| S17 | Task detail | `/tasks/:taskId` | ✅ | Live task detail, checklist CRUD + toggle, Start session/focus mode → S18, editable scratchpad note | Reschedule window (`shortcut:`) |
+| S18 | Focus Mode (dark) | `/focus/:sessionId` | ✅ | Full-screen `AppTheme.focusDark`, server-backed session + wall-clock timer, API Pause/Resume/Finish → S19, session note & checklist sync | Keep-awake / chimes (`shortcut:`) |
+| S19 | Session summary | `/sessions/:sessionId/summary` | ✅ | Reads finished session + task checklist recap, stats, editable session note (`PATCH /focus-sessions/{id}`) | Adaptive "Plan updated" card is fixture until Phase 9; GitHub chip (`shortcut:`) |
 | S20 | Today — "What changed?" state | `/today?changed=1` | ✅ | Adaptive update card with expandable "What changed? (3 adjustments)", Up Next card, vertical timeline rail with Rescheduled block, Adapted Today, Continuing Tomorrow → S21 | **Data is the fixture**; same route as S12 |
 | S21 | Plan — Upcoming | `/plan?horizon=upcoming` | ✅ | Unified `PlanScreen` (`Today \| Week \| Upcoming`), "Updated just now" pill, "This week summary" + roadmap link, Move/Adjust (`shortcut:`) & Open detail actions | **Data is the fixture**; Move/Adjust sheet (`shortcut:`), Plan settings (`shortcut:`) |
 
@@ -129,8 +129,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 4 (new) | Roadmaps + items: order, nesting, prerequisites, derived progress; S07 saves, S15 add step/toggle, S16 edit/skip/delete | ✅ `feature/roadmaps` |
 | 5 (new) | Resources + links: http(s)-only URLs, goal/step links, filters; S08 saves, add-link sheet, links open in the browser | ✅ `feature/resources` |
 | 6 (new) | Weekly targets: Monday weeks in the user timezone, computed progress; S15 pacing line + target sheet, S21 weekly targets | ✅ `feature/weekly-targets` |
-| 7–8 | Tasks, focus sessions, progress, scheduler (+ APIs) | ⬜ |
-| 9 | **Scheduler V1** (deterministic Python) → replaces the fixture | ⬜ |
+| 7 (new) | Tasks, dependencies, checklists, focus sessions, progress & activity records, weekly target `minutes`/`sessions` math; S16–S19 wired | ✅ `feature/tasks-focus` — unit, live integration & RLS tests pass |
+| 8 (new) | **Scheduler V1**, onboarding submit (`POST /onboarding/complete`), generation job, `schedule_blocks` → replaces plan fixture | ⬜ |
 | 10–11 | Dynamic rescheduling, workload preferences | ⬜ |
 | 12 | Offline cache + sync queue in Flutter | ⬜ |
 | 13–15 | Voice, timetable AI, roadmap AI (proposal → validation → user confirmation) | ⬜ |
