@@ -68,6 +68,7 @@ async def test_export_and_delete_account(api: AsyncClient, http: httpx.AsyncClie
     user = await create_user(http, "Doomed")
     export = (await api.get("/api/v1/account/export", headers=user.headers)).json()
     assert export["profile"]["id"] == str(user.id)
+    assert {"goals", "roadmap_items", "resources", "resource_links", "calendar_events"} <= export.keys()
 
     assert (await api.delete("/api/v1/account", headers=user.headers)).status_code == 204
     r = await http.get(f"{get_settings().supabase_base}/auth/v1/admin/users/{user.id}", headers=admin_headers())
