@@ -96,6 +96,45 @@ class FixtureGoalsRepository implements GoalsRepository {
   @override
   Future<void> deleteRoadmap(String roadmapId) async {}
 
+  /// Saved resources, for assertions.
+  final resources = <String, ResourceInput>{};
+
+  @override
+  Future<String> addResource(ResourceInput resource) async {
+    final id = 'res-new-${_seq++}';
+    resources[id] = resource;
+    final link = LearningResource(
+      id: id,
+      title: resource.title ?? Uri.parse(resource.url!).host,
+      meta: resource.type.label,
+      icon: resource.type.icon,
+      url: resource.url == null ? null : Uri.parse(resource.url!),
+    );
+    final i = _goals.indexWhere((g) => g.id == resource.goalId || g.steps.any((s) => s.id == resource.stepId));
+    if (i >= 0) {
+      _goals[i] = _goals[i].copyWith(
+        resources: [..._goals[i].resources, link],
+        steps: [
+          for (final s in _goals[i].steps) s.id == resource.stepId ? s.copyWith(resources: [...s.resources, link]) : s,
+        ],
+      );
+    }
+    return id;
+  }
+
+  @override
+  Future<void> deleteResource(String resourceId) async {
+    resources.remove(resourceId);
+    for (final (i, g) in _goals.indexed) {
+      _goals[i] = g.copyWith(
+        resources: [
+          for (final r in g.resources)
+            if (r.id != resourceId) r,
+        ],
+      );
+    }
+  }
+
   RoadmapStep _fromInput(String id, StepInput input, StepStatus status) => RoadmapStep(
     id: id,
     number: 0,

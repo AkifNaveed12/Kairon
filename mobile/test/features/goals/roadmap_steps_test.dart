@@ -6,6 +6,7 @@ import 'package:kairon/core/routing/app_router.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/goals/domain/goal_models.dart';
+import 'package:kairon/features/onboarding/domain/onboarding_models.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
 
@@ -89,5 +90,22 @@ void main() {
     await tapText(tester, 'Delete step'); // the dialog's destructive action
     expect((await goals.fetchGoals()).first.steps.where((s) => s.id == added.id), isEmpty);
     expect(find.text('Roadmap Steps'), findsOneWidget); // back on the roadmap
+
+    // Add link: unsafe schemes are refused before saving; a bare host becomes https.
+    await tester.scrollUntilVisible(find.text('Add link'), 300, scrollable: find.byType(Scrollable).first);
+    await tapText(tester, 'Add link');
+    final addLink = find.widgetWithText(FilledButton, 'Add link');
+    await tester.enterText(find.byType(TextField).first, 'javascript:alert(1)');
+    await tester.pump();
+    expect(find.textContaining('starts with http'), findsOneWidget);
+    expect(tester.widget<FilledButton>(addLink).onPressed, isNull);
+    await tester.enterText(find.byType(TextField).first, 'go.dev/tour');
+    await tester.pump();
+    await tapText(tester, 'Docs');
+    await tester.tap(addLink);
+    await tester.pumpAndSettle();
+    final link = goals.resources.values.single;
+    expect((link.url, link.type, link.goalId), ('https://go.dev/tour', ResourceType.docs, 'goal-python-ml'));
+    expect(find.text('go.dev'), findsOneWidget);
   });
 }

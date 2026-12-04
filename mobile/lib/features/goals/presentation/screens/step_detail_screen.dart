@@ -19,6 +19,8 @@ import '../../domain/goal_models.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../widgets/goal_unavailable.dart';
 import '../widgets/step_sheet.dart';
+import '../../../resources/presentation/link_sheet.dart';
+import '../../../../shared/widgets/open_link.dart';
 
 /// S16 — Roadmap step detail & work breakdown (DESIGN.md §14 S16).
 class StepDetailScreen extends ConsumerWidget {
@@ -345,14 +347,22 @@ class StepDetailScreen extends ConsumerWidget {
               ),
             ],
           ],
-          if (step.resources.isNotEmpty) ...[
+          ...[
             const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(child: Text('Resources (${step.resources.length})', style: AppTypography.headlineMd)),
                 TextButton.icon(
-                  // shortcut: Add link sheet is Wave 2.
-                  onPressed: () => showNotYetAvailable(context, 'Add link'),
+                  onPressed: () => showLinkSheet(
+                    context,
+                    onSave: (url, title, type) => ref.read(goalsProvider.notifier).addResource((
+                      title: title,
+                      url: url,
+                      type: type,
+                      goalId: null,
+                      stepId: step.id,
+                    )),
+                  ),
                   icon: const Icon(Symbols.add_link, size: 18),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   label: const Text('Add link'),
@@ -362,13 +372,7 @@ class StepDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             for (final (i, r) in step.resources.indexed) ...[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
-              ResourceItemTile(
-                icon: r.icon,
-                title: r.title,
-                meta: r.meta,
-                // shortcut: External URL launch needs url_launcher / backend resource linking.
-                onTap: () => showNotYetAvailable(context, r.title),
-              ),
+              ResourceItemTile(icon: r.icon, title: r.title, meta: r.meta, onTap: () => openLink(context, r.url)),
             ],
           ],
           if (step.dependsOnLabel != null || step.nextStepLabel != null) ...[

@@ -104,6 +104,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'https://nodejs.org/docs');
     await tapText(tester, 'Add resource');
     expect(find.text('nodejs.org'), findsOneWidget);
+    final saved = goalsRepo.resources.values.single; // saved server-side, linked to the roadmap's goal
+    expect(saved.url, 'https://nodejs.org/docs');
+    expect(saved.goalId, isNotNull);
     await tapText(tester, 'Continue to my plan');
 
     // S09 reflects the draft, and Edit returns here instead of moving on.

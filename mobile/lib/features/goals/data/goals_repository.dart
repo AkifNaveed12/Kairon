@@ -27,6 +27,26 @@ abstract interface class GoalsRepository {
   Future<void> updateStep(String roadmapId, String stepId, StepInput step);
   Future<void> setStepProgress(String roadmapId, String stepId, StepProgress progress);
   Future<void> deleteStep(String roadmapId, String stepId);
+
+  /// Saves a resource linked to a goal and/or one of its steps; returns its id.
+  Future<String> addResource(ResourceInput resource);
+  Future<void> deleteResource(String resourceId);
+}
+
+/// What the add-link sheet and S08 collect. The server normalizes the URL and rejects anything but http(s).
+typedef ResourceInput = ({String? title, String? url, ResourceType type, String? goalId, String? stepId});
+
+LearningResource resourceFromApi(Map<String, dynamic> json) {
+  final type = ResourceType.values.asNameMap()[json['type']] ?? ResourceType.website;
+  final provider = json['provider'] as String?;
+  final url = json['url'] as String?;
+  return LearningResource(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    meta: provider == null ? type.label : '${type.label} · $provider',
+    icon: type.icon,
+    url: url == null ? null : Uri.tryParse(url),
+  );
 }
 
 /// What the add/edit step sheet collects.
@@ -143,6 +163,10 @@ class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
 
   Future<void> updateStep(String goalId, String stepId, StepInput step) =>
       _mutate(() => _repo.updateStep(goalById(goalId)!.roadmapId!, stepId, step));
+
+  Future<String> addResource(ResourceInput resource) => _mutate(() => _repo.addResource(resource));
+
+  Future<void> deleteResource(String resourceId) => _mutate(() => _repo.deleteResource(resourceId));
 
   Future<void> deleteStep(String goalId, String stepId) =>
       _mutate(() => _repo.deleteStep(goalById(goalId)!.roadmapId!, stepId));
@@ -263,10 +287,16 @@ class ApiGoalsRepository implements GoalsRepository {
   Future<List<GoalItem>> fetchGoals() => _guard(() async {
     // shortcut: first 100 goals/roadmaps and one items request per roadmap; add paging or a bulk endpoint at scale.
     final page = {'limit': 100};
-    final (goals, roadmaps) = await (
+    final (goals, roadmaps, resources) = await (
       _api.get<Map<String, dynamic>>('/goals', queryParameters: page),
       _api.get<Map<String, dynamic>>('/roadmaps', queryParameters: page),
+      _api.get<Map<String, dynamic>>('/resources', queryParameters: page),
     ).wait;
+    final links = (resources.data!['items'] as List).cast<Map<String, dynamic>>();
+    List<LearningResource> linkedTo(String key, Set<String> ids) => [
+      for (final r in links)
+        if ((r[key] as List).any(ids.contains)) resourceFromApi(r),
+    ];
     final roadmapByGoal = <String, Map<String, dynamic>>{};
     for (final r in (roadmaps.data!['items'] as List).cast<Map<String, dynamic>>()) {
       roadmapByGoal.putIfAbsent(r['goal_id'] as String, () => r); // oldest roadmap per goal
@@ -279,9 +309,42 @@ class ApiGoalsRepository implements GoalsRepository {
     };
     return [
       for (final g in (goals.data!['items'] as List).cast<Map<String, dynamic>>())
-        _withRoadmap(goalFromApi(g), roadmapByGoal[g['id']], itemsByRoadmap),
+        _withResources(_withRoadmap(goalFromApi(g), roadmapByGoal[g['id']], itemsByRoadmap), linkedTo),
     ];
   });
+
+  /// A step shows its own links; the goal shows its links plus its steps' links.
+  static GoalItem _withResources(GoalItem goal, List<LearningResource> Function(String key, Set<String> ids) linkedTo) {
+    final steps = [
+      for (final s in goal.steps) s.copyWith(resources: linkedTo('roadmap_item_ids', {s.id})),
+    ];
+    final seen = <String>{};
+    return goal.copyWith(
+      steps: steps,
+      resources: [
+        ...linkedTo('goal_ids', {goal.id}),
+        ...linkedTo('roadmap_item_ids', {for (final s in steps) s.id}),
+      ].where((r) => seen.add(r.id)).toList(),
+    );
+  }
+
+  @override
+  Future<String> addResource(ResourceInput r) => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>(
+      '/resources',
+      data: {
+        'title': ?r.title,
+        'url': ?r.url,
+        'type': r.type.name,
+        'goal_ids': [?r.goalId],
+        'roadmap_item_ids': [?r.stepId],
+      },
+    );
+    return res.data!['id'] as String;
+  });
+
+  @override
+  Future<void> deleteResource(String resourceId) => _guard(() => _api.delete<void>('/resources/$resourceId'));
 
   static GoalItem _withRoadmap(
     GoalItem goal,
