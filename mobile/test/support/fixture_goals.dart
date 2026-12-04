@@ -1,144 +1,64 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kairon/features/goals/data/goals_repository.dart';
+import 'package:kairon/features/goals/domain/goal_models.dart';
+import 'package:kairon/features/onboarding/domain/onboarding_models.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../domain/goal_models.dart';
+/// In-memory goals with rich sample steps/resources for widget tests (the app uses the API).
+class FixtureGoalsRepository implements GoalsRepository {
+  late final List<GoalItem> _goals = _seed();
 
-abstract interface class GoalsRepository {
-  List<GoalItem> initialGoals();
-}
-
-// shortcut: dev fixture until FastAPI goals/roadmaps endpoints exist (PLANNING.md Phase 4–5).
-final goalsRepositoryProvider = Provider<GoalsRepository>((_) => FixtureGoalsRepository());
-
-final goalsProvider = NotifierProvider<GoalsNotifier, List<GoalItem>>(GoalsNotifier.new);
-
-class GoalsNotifier extends Notifier<List<GoalItem>> {
   @override
-  List<GoalItem> build() => ref.watch(goalsRepositoryProvider).initialGoals();
+  Future<List<GoalItem>> fetchGoals() async => List.of(_goals);
 
-  GoalItem? goalById(String id) => state.where((g) => g.id == id).firstOrNull;
-
-  RoadmapStep? stepById(String goalId, String stepId) =>
-      goalById(goalId)?.steps.where((s) => s.id == stepId).firstOrNull;
-
-  void addGoal({required String title, String priorityLabel = 'Normal priority', String targetLabel = 'Target: Dec 30'}) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return;
-    final id = 'goal-${DateTime.now().millisecondsSinceEpoch}';
-    state = [
+  @override
+  Future<String> createGoal({
+    required String title,
+    GoalPriority priority = GoalPriority.normal,
+    LifeDomain? category,
+    DateTime? targetDate,
+  }) async {
+    final id = 'goal-${_goals.length + 1}';
+    _goals.insert(
+      0,
       GoalItem(
         id: id,
-        title: trimmed,
-        shortTitle: trimmed.length > 18 ? '${trimmed.substring(0, 18)}…' : trimmed,
-        description: 'Custom goal added to your active workspace.',
+        title: title,
+        shortTitle: title,
+        description: '',
         status: GoalStatus.active,
-        priorityLabel: priorityLabel,
-        targetLabel: targetLabel,
-        roadmapTitle: trimmed,
+        priorityLabel: priority.label,
+        targetLabel: 'No target date',
+        roadmapTitle: title,
         completedSteps: 0,
-        totalSteps: 4,
-        nextStepTitle: 'Outline milestones & first tasks',
-        nextStepStage: 'Stage 1 · Getting started',
-        sessionsThisWeek: 1,
-        plannedThisWeek: const Duration(minutes: 45),
+        totalSteps: 0,
+        nextStepTitle: '',
+        nextStepStage: '',
+        sessionsThisWeek: 0,
+        plannedThisWeek: Duration.zero,
       ),
-      ...state,
-    ];
-  }
-
-  void toggleGoalStatus(String goalId, GoalStatus status) {
-    state = [for (final g in state) g.id == goalId ? g.copyWith(status: status) : g];
-  }
-
-  void toggleStepComplete(String goalId, String stepId) {
-    state = [
-      for (final g in state)
-        if (g.id == goalId) _completeStepInGoal(g, stepId) else g,
-    ];
-  }
-
-  GoalItem _completeStepInGoal(GoalItem goal, String stepId) {
-    final idx = goal.steps.indexWhere((s) => s.id == stepId);
-    if (idx < 0) return goal;
-    final target = goal.steps[idx];
-    final markingDone = target.status != StepStatus.completed;
-    final updatedSteps = <RoadmapStep>[];
-    var promotedNext = false;
-    for (var i = 0; i < goal.steps.length; i++) {
-      final s = goal.steps[i];
-      if (i == idx) {
-        updatedSteps.add(s.copyWith(status: markingDone ? StepStatus.completed : StepStatus.current));
-      } else if (markingDone && !promotedNext && i > idx && s.status == StepStatus.upcoming) {
-        promotedNext = true;
-        updatedSteps.add(s.copyWith(status: StepStatus.current));
-      } else {
-        updatedSteps.add(s);
-      }
-    }
-    final nextCurrent = updatedSteps.where((s) => s.status == StepStatus.current).firstOrNull;
-    final delta = markingDone ? 1 : -1;
-    return goal.copyWith(
-      completedSteps: (goal.completedSteps + delta).clamp(0, goal.totalSteps),
-      nextStepTitle: nextCurrent?.title ?? goal.nextStepTitle,
-      steps: updatedSteps,
     );
+    return id;
   }
 
-  void toggleTask(String goalId, String stepId, String taskId) {
-    state = [
-      for (final g in state)
-        if (g.id == goalId)
-          g.copyWith(
-            steps: [
-              for (final s in g.steps)
-                if (s.id == stepId)
-                  s.copyWith(
-                    tasks: [
-                      for (final t in s.tasks) t.id == taskId ? t.copyWith(completed: !t.completed) : t,
-                    ],
-                  )
-                else
-                  s,
-            ],
-          )
-        else
-          g,
-    ];
-  }
-
-  void addTaskToStep(String goalId, String stepId, String title) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return;
-    state = [
-      for (final g in state)
-        if (g.id == goalId)
-          g.copyWith(
-            steps: [
-              for (final s in g.steps)
-                if (s.id == stepId)
-                  s.copyWith(
-                    tasks: [
-                      ...s.tasks,
-                      StepTaskItem(
-                        id: 'task-${DateTime.now().millisecondsSinceEpoch}',
-                        title: trimmed,
-                        subtitle: 'Unscheduled · 45 min estimate',
-                      ),
-                    ],
-                  )
-                else
-                  s,
-            ],
-          )
-        else
-          g,
-    ];
-  }
-}
-
-class FixtureGoalsRepository implements GoalsRepository {
   @override
-  List<GoalItem> initialGoals() {
+  Future<void> setStatus(String goalId, GoalLifecycle status) async {
+    final i = _goals.indexWhere((g) => g.id == goalId);
+    if (status == GoalLifecycle.archived) {
+      _goals.removeAt(i);
+      return;
+    }
+    final ui = switch (status) {
+      GoalLifecycle.active => GoalStatus.active,
+      GoalLifecycle.completed => GoalStatus.completed,
+      _ => GoalStatus.planned,
+    };
+    _goals[i] = _goals[i].copyWith(status: ui);
+  }
+
+  @override
+  Future<void> deleteGoal(String goalId) async => _goals.removeWhere((g) => g.id == goalId);
+
+  List<GoalItem> _seed() {
     const sharedResources = [
       LearningResource(
         id: 'res-py-docs',

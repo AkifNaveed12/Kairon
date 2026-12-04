@@ -10,10 +10,12 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
+import '../widgets/goal_unavailable.dart';
 
 /// S15 — Goal detail & Roadmap progression (DESIGN.md §14 S15).
 class GoalDetailScreen extends ConsumerWidget {
@@ -24,7 +26,9 @@ class GoalDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goals = ref.watch(goalsProvider);
-    final goal = goals.where((g) => g.id == goalId).firstOrNull ?? goals.first;
+    final goal = goals.value?.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return GoalUnavailable(goals: goals);
+    final notifier = ref.read(goalsProvider.notifier);
 
     return Scaffold(
       appBar: WorkspaceDetailAppBar(
@@ -36,15 +40,20 @@ class GoalDetailScreen extends ConsumerWidget {
             child: const Text('Edit goal'),
           ),
           PopupMenuItem(
-            value: () => ref.read(goalsProvider.notifier).toggleGoalStatus(
-                  goal.id,
-                  goal.status == GoalStatus.active ? GoalStatus.planned : GoalStatus.active,
-                ),
+            value: () => runGuarded(
+              context,
+              () => notifier.setStatus(
+                goal.id,
+                goal.status == GoalStatus.active ? GoalLifecycle.paused : GoalLifecycle.active,
+              ),
+            ),
             child: Text(goal.status == GoalStatus.active ? 'Pause goal' : 'Resume goal'),
           ),
           PopupMenuItem(
-            // shortcut: Archive goal needs backend persistence.
-            value: () => showNotYetAvailable(context, 'Archive goal'),
+            value: () async {
+              final router = GoRouter.of(context);
+              if (await runGuarded(context, () => notifier.setStatus(goal.id, GoalLifecycle.archived))) router.pop();
+            },
             child: const Text('Archive goal'),
           ),
         ],
@@ -345,11 +354,7 @@ class _ProgressCard extends StatelessWidget {
 }
 
 class _RoadmapStepCard extends StatelessWidget {
-  const _RoadmapStepCard({
-    required this.step,
-    required this.onTap,
-    required this.onToggleComplete,
-  });
+  const _RoadmapStepCard({required this.step, required this.onTap, required this.onToggleComplete});
 
   final RoadmapStep step;
   final VoidCallback onTap;
@@ -378,7 +383,10 @@ class _RoadmapStepCard extends StatelessWidget {
           border: Border.all(color: AppColors.accent, width: 1.5),
         ),
         child: Center(
-          child: Text(numLabel, style: AppTypography.labelSm.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
+          child: Text(
+            numLabel,
+            style: AppTypography.labelSm.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+          ),
         ),
       ),
       _ => Container(
@@ -501,7 +509,10 @@ class _RoadmapStepCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Mark step complete', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                                Text(
+                                  'Mark step complete',
+                                  style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600),
+                                ),
                                 Text(
                                   'Completing this step will automatically advance the roadmap and adjust your sessions.',
                                   style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
