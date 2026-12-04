@@ -453,7 +453,7 @@ Some backend phases need a screen that was never designed in Stitch. These are f
 ```text
 Email sign-in / sign-up form          → built (/auth/email)
 Settings / Profile (account, sign-out, delete account) → built (Settings tab)
-Manual fixed-commitment entry sheet   → Phase 2
+Manual fixed-commitment entry sheet   → built (S05 "Add manually", Phase 2)
 Resources tab (library)               → built (Resources tab; add/edit sheets in Phase 5)
 Planning preferences editors (Settings rows exist) → Phase 10
 Voice input sheet                     → Phase 12

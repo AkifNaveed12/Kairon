@@ -1865,6 +1865,37 @@ Never silently break provider synchronization state.
 
 ---
 
+## 72.1 Fixed schedule as implemented (planning.md Phase 2)
+
+All routes need a bearer token; ids belong to the caller or return `404 *_NOT_FOUND`.
+
+```text
+GET    /api/v1/calendar/events?source=&fixed=&page=&limit=   page envelope (§17)
+POST   /api/v1/calendar/events                              201 event
+GET    /api/v1/calendar/events/{id}
+PATCH  /api/v1/calendar/events/{id}                         optional "version" → 409 VERSION_CONFLICT on mismatch
+DELETE /api/v1/calendar/events/{id}                         204
+GET    /api/v1/calendar/occurrences?start=&end=             recurring events expanded, ≤ 62 days, aware datetimes
+GET    /api/v1/availability?page=&limit=
+POST   /api/v1/availability                                 201 rule
+PATCH  /api/v1/availability/{id}
+DELETE /api/v1/availability/{id}                            204
+GET    /api/v1/availability/free?start=YYYY-MM-DD&end=      free windows (≤ 31 local days, profile timezone)
+```
+
+Event body: `title` (1–200), `location?` (≤ 200), `start_at`/`end_at` (timezone-aware, end > start, ≤ 24 h),
+`timezone?` (IANA, defaults to the profile), `recurrence_weekdays?` (unique ISO 1–7), `recurrence_until?` (date, repeating
+events only), `is_fixed` (default true). Response adds `id, source (manual|import|google), version, created_at, updated_at`.
+Events from `import`/`google` only accept `is_fixed` changes (`409 PROVIDER_OWNED`).
+
+Rule body: `weekday` (ISO 1–7), `start_time`, `end_time` (end ≤ start = overnight), `kind` (available|blocked|sleep),
+`valid_from?`, `valid_until?`, `is_active`. Free time = available rules (whole day when none) − blocked/sleep rules − fixed events.
+
+Errors: `409 SCHEDULE_CONFLICT` when a fixed event overlaps another fixed event within ~6 months —
+`fields: {conflict_event_id, conflict_start_at, start_at}`; `422 INVALID_RANGE` for an empty or too-long window.
+
+---
+
 # 73. SCHEDULE APIs
 
 Scheduling is a critical subsystem.

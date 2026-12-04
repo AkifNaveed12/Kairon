@@ -111,3 +111,17 @@ Resolution:
 
 Affected:
 backend/{pyproject.toml,uv.lock,Dockerfile,README.md,app/{core,api/v1,modules/{profile,audit,jobs}},tests}, supabase/{config.jsonc,migrations/20261203000001_profiles_audit_jobs.sql}, mobile/lib/{main.dart,app/app.dart,core/{config,networking,routing/app_router.dart},features/{auth,profile},features/onboarding/.../{domains,plan_review}_screen.dart}, mobile/android (INTERNET permission, auth deep link, debug cleartext to 10.0.2.2), mobile/test/support/fakes.dart, API_SPECIFICATION.md §30–31, database_schema.md §11.
+
+## 2026-12-04 — Backend Phase 2: fixed schedule + availability (`feature/fixed-schedule`)
+
+Changed:
+Migration `availability_rules` + `calendar_events` (weekly recurrence as `recurrence_weekdays` + `recurrence_until` + event timezone, expanded on read), `/calendar/events` CRUD + `/calendar/occurrences`, `/availability` CRUD + `/availability/free`, fixed-event conflict detection (`409 SCHEDULE_CONFLICT`), optimistic `version`, `IntegrityError` → `409 CONFLICT`, shared `time`/`pagination`/`ownership` helpers. Flutter: `CalendarRepository`, shared `showKaironSheet`, Wave 2 manual commitment sheet on S05, S09 lists commitments, S04 sends the device IANA timezone (`flutter_timezone`).
+
+Issue / Root Cause:
+`Mapped[datetime]` defaulted to `timestamp without time zone`, so asyncpg rejected aware datetimes — only the live DB showed it. The dev DB host is IPv6-only and the `.env` URL was malformed, so migrations ran through the IPv4 session pooler (`aws-1-ap-southeast-1`).
+
+Resolution:
+`Base.type_annotation_map = {datetime: DateTime(timezone=True)}` once for every model; DB password is percent-encoded in config. Integration fixtures moved to `tests/integration/conftest.py` (fresh user pair per module).
+
+Affected:
+supabase/migrations/20261204000001_fixed_schedule.sql, backend/app/{core/{config,database,errors}.py,shared,modules/{calendar,availability}}, backend/tests, mobile/lib/{features/schedule,shared/widgets/kairon_sheet.dart,features/onboarding/.../{timetable,review,domains}_screen.dart,features/profile}, API_SPECIFICATION.md §72.1, database_schema.md §24.1.
