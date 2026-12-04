@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func
+from sqlalchemy import DateTime, func
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -12,7 +12,8 @@ from app.core.config import get_settings
 
 
 class Base(DeclarativeBase):
-    pass
+    # Every instant is timestamptz (B10); without this, asyncpg binds aware datetimes as naive timestamps.
+    type_annotation_map = {datetime: DateTime(timezone=True)}
 
 
 class OwnedMixin:

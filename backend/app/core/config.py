@@ -1,8 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote, unquote
 
-from pydantic import AliasChoices, Field, ValidationError
+from pydantic import AliasChoices, Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -30,6 +31,17 @@ class Settings(BaseSettings):
     db_max_overflow: int = 5
     rate_limit_window_seconds: int = 60
     rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10}
+
+    @field_validator("database_url")
+    @classmethod
+    def _encode_password(cls, url: str) -> str:
+        """Percent-encode the password so dashboard-copied URLs with @ : / # in it still parse."""
+        scheme, sep, rest = url.partition("://")
+        creds, at, host = rest.rpartition("@")
+        if not (sep and at and ":" in creds):
+            return url
+        user, _, password = creds.partition(":")
+        return f"{scheme}://{user}:{quote(unquote(password), safe='')}@{host}"
 
     @property
     def supabase_base(self) -> str:
