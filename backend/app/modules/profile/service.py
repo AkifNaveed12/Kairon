@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 import httpx
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +12,14 @@ from app.core.config import get_settings
 from app.core.context import request_id_var
 from app.core.errors import AppError
 from app.modules.audit.models import AuditLog
+from app.modules.availability.models import AvailabilityRule
+from app.modules.calendar.models import CalendarEvent
+from app.modules.goals.models import Goal
 from app.modules.jobs.models import Job
 from app.modules.profile.models import Profile
 from app.modules.profile.schemas import ProfileOut, ProfileUpdate
+from app.modules.resources.models import Resource, ResourceLink
+from app.modules.roadmaps.models import Roadmap, RoadmapItem, RoadmapItemPrerequisite
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +39,18 @@ async def update_profile(db: AsyncSession, user_id: UUID, changes: ProfileUpdate
     return profile
 
 
+_EXPORTED = (
+    AvailabilityRule,
+    CalendarEvent,
+    Goal,
+    Roadmap,
+    RoadmapItem,
+    RoadmapItemPrerequisite,
+    Resource,
+    ResourceLink,
+)
+
+
 async def export_account(db: AsyncSession, user_id: UUID) -> dict[str, Any]:
     profile = await get_profile(db, user_id)
     jobs = (await db.execute(select(Job).where(Job.user_id == user_id).order_by(Job.created_at))).scalars()
@@ -41,7 +59,14 @@ async def export_account(db: AsyncSession, user_id: UUID) -> dict[str, Any]:
         "jobs": [
             {"id": str(j.id), "type": j.type, "status": j.status, "created_at": j.created_at.isoformat()} for j in jobs
         ],
+        **{model.__tablename__: await _rows(db, model, user_id) for model in _EXPORTED},
     }
+
+
+async def _rows(db: AsyncSession, model: Any, user_id: UUID) -> list[dict[str, Any]]:
+    """Every column of the user's rows, JSON-ready (uuid/datetime → str)."""
+    rows = (await db.execute(select(model.__table__).where(model.user_id == user_id))).mappings()
+    return [jsonable_encoder(dict(r)) for r in rows]
 
 
 async def delete_account(db: AsyncSession, user_id: UUID) -> None:
