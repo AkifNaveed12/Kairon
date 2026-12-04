@@ -1,11 +1,13 @@
-"""Free-slot allocator with task splitting, dependency ordering, and factual warnings."""
+"""Free-slot allocator with task splitting, dependency ordering, soft preferences & warnings."""
 
-from datetime import datetime, time, timedelta
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.modules.availability.domain import Interval, merge, subtract
-from app.modules.scheduling.engine.scoring import slot_suitability, task_score
+from app.modules.profile.preferences import PlanningPreferences
+from app.modules.scheduling.engine.scoring import slot_suitability, task_score, window_preference_bonus
 from app.modules.scheduling.engine.types import (
     PlannedPlacement,
     PlanningContext,
@@ -13,10 +15,10 @@ from app.modules.scheduling.engine.types import (
     ScheduleWarning,
     TaskCandidate,
 )
-from app.shared.time import local_datetime
+from app.shared.time import local_date, local_datetime
 
 MIN_BLOCK_MINUTES = 25
-MAX_BLOCK_MINUTES = 90
+MAX_BLOCK_MINUTES = 120
 MIN_LEFTOVER_MINUTES = 15
 
 
@@ -55,22 +57,54 @@ def _best_slot(
     earliest: datetime,
     slots: list[Interval],
     tz: ZoneInfo,
+    prefs: PlanningPreferences,
+    daily_minutes: dict[date, int],
+    last_end_by_day: dict[date, datetime],
 ) -> tuple[int, datetime, int] | None:
-    """Pick `(slot_index, alloc_start, alloc_minutes)` preferring suitable local windows then earlier times."""
+    """Pick `(slot_index, alloc_start, alloc_minutes)` balancing preferences, deadlines, and order."""
     needed_min = min(rem_minutes, MIN_BLOCK_MINUTES)
+    target_max = max(MIN_BLOCK_MINUTES, min(MAX_BLOCK_MINUTES, prefs.preferred_session_minutes))
     best: tuple[float, int, datetime, int] | None = None
     for idx, (s, e) in enumerate(slots):
-        avail_start = max(s, earliest)
+        raw_start = max(s, earliest)
+        raw_mins = _minutes(raw_start, e)
+        if raw_mins < needed_min:
+            continue
+
+        day = local_date(raw_start, tz)
+        prev_end = last_end_by_day.get(day)
+        has_break = True
+        avail_start = raw_start
+        if (
+            prefs.break_minutes > 0
+            and prev_end is not None
+            and raw_start < prev_end + timedelta(minutes=prefs.break_minutes)
+        ):
+            padded = min(e, prev_end + timedelta(minutes=prefs.break_minutes))
+            ideal_chunk = min(rem_minutes, target_max)
+            if _minutes(padded, e) >= ideal_chunk:
+                avail_start = padded
+            else:
+                has_break = False
+
         avail_mins = _minutes(avail_start, e)
         if avail_mins < needed_min:
             continue
-        alloc_mins = min(rem_minutes, avail_mins, MAX_BLOCK_MINUTES)
+        alloc_mins = min(rem_minutes, avail_mins, target_max)
         # Avoid stranding a tiny sub-15m sliver when absorbing it fits cleanly within MAX_BLOCK_MINUTES.
         leftover = rem_minutes - alloc_mins
         if 0 < leftover < MIN_LEFTOVER_MINUTES and alloc_mins + leftover <= min(avail_mins, MAX_BLOCK_MINUTES):
             alloc_mins += leftover
-        # Chronological preference penalized gently (hours from earliest window), suitability rewarded.
-        suit = slot_suitability(task, avail_start, tz)
+
+        suit = slot_suitability(task, avail_start, tz) + window_preference_bonus(
+            avail_start,
+            alloc_mins,
+            tz,
+            prefs,
+            daily_minutes.get(day, 0),
+            has_break_room=has_break,
+            deadline=task.deadline,
+        )
         hours_offset = (avail_start - earliest).total_seconds() / 3600.0
         rank = (suit - hours_offset * 0.25, -idx)
         if best is None or rank > (best[0], best[1]):
@@ -90,12 +124,21 @@ def _consume_slot(slots: list[Interval], idx: int, alloc_start: datetime, alloc_
 
 
 def schedule(ctx: PlanningContext) -> ScheduleOutput:
-    """Deterministically allocate tasks into free time slots respecting constraints & dependencies."""
+    """Deterministically allocate tasks into free time slots respecting constraints & preferences."""
     slots = _open_slots(ctx)
     total_free_minutes = sum(_minutes(s, e) for s, e in slots)
     tasks_by_id = {t.id: t for t in ctx.tasks if t.remaining_minutes > 0}
     remaining = {tid: t.remaining_minutes for tid, t in tasks_by_id.items()}
     ordered_tasks = sorted(tasks_by_id.values(), key=lambda t: task_score(t, ctx.now))
+
+    daily_minutes: dict[date, int] = defaultdict(int)
+    last_end_by_day: dict[date, datetime] = {}
+    for b in ctx.locked_blocks:
+        if b.task_id is not None:
+            b_day = local_date(b.start_at, ctx.timezone)
+            daily_minutes[b_day] += max(0, _minutes(b.start_at, b.end_at))
+            prev = last_end_by_day.get(b_day)
+            last_end_by_day[b_day] = max(prev, b.end_at) if prev else b.end_at
 
     # Track when each task finished so dependents can only start strictly at/after prerequisite completion.
     task_last_end: dict[UUID, datetime] = {}
@@ -116,13 +159,26 @@ def schedule(ctx: PlanningContext) -> ScheduleOutput:
                 earliest = max(
                     [ctx.window_start] + [task_last_end[d] for d in deps if d in task_last_end],
                 )
-                choice = _best_slot(task, rem, earliest, slots, ctx.timezone)
+                choice = _best_slot(
+                    task,
+                    rem,
+                    earliest,
+                    slots,
+                    ctx.timezone,
+                    ctx.preferences,
+                    daily_minutes,
+                    last_end_by_day,
+                )
                 if choice is None:
                     continue
                 idx, alloc_start, alloc_mins = choice
                 alloc_end = alloc_start + timedelta(minutes=alloc_mins)
                 _consume_slot(slots, idx, alloc_start, alloc_end)
                 remaining[task.id] -= alloc_mins
+                p_day = local_date(alloc_start, ctx.timezone)
+                daily_minutes[p_day] += alloc_mins
+                prev_day_end = last_end_by_day.get(p_day)
+                last_end_by_day[p_day] = max(prev_day_end, alloc_end) if prev_day_end else alloc_end
                 prev_end = task_last_end.get(task.id)
                 task_last_end[task.id] = max(prev_end, alloc_end) if prev_end else alloc_end
                 reason = _build_reason(task, alloc_mins, alloc_start, ctx.timezone)
@@ -140,7 +196,9 @@ def schedule(ctx: PlanningContext) -> ScheduleOutput:
 
     placements.sort(key=lambda p: (p.start_at, str(p.task_id)))
     unscheduled = sum(remaining.values())
-    warnings = _build_warnings(ctx, tasks_by_id, remaining, task_last_end, total_free_minutes, unscheduled)
+    warnings = _build_warnings(
+        ctx, tasks_by_id, remaining, task_last_end, total_free_minutes, unscheduled, daily_minutes
+    )
     return ScheduleOutput(placements=placements, unscheduled_minutes=unscheduled, warnings=warnings)
 
 
@@ -157,6 +215,7 @@ def _build_warnings(
     task_last_end: dict[UUID, datetime],
     total_free_minutes: int,
     unscheduled_minutes: int,
+    daily_minutes: dict[date, int],
 ) -> list[ScheduleWarning]:
     warnings: list[ScheduleWarning] = []
     if tasks_by_id and total_free_minutes == 0:
@@ -202,6 +261,18 @@ def _build_warnings(
             ScheduleWarning(
                 code="OVERLOAD",
                 message=f"{unscheduled_minutes} minutes of remaining work did not fit inside this planning window.",
+            )
+        )
+
+    budget = ctx.preferences.active_day_budget_minutes
+    overloaded_days = [(d, mins) for d, mins in sorted(daily_minutes.items()) if mins > budget]
+    if overloaded_days:
+        mode_label = ctx.preferences.day_mode.replace("_", " ")
+        labels = ", ".join(f"{d.strftime('%a %b %d')} ({m}m)" for d, m in overloaded_days[:3])
+        warnings.append(
+            ScheduleWarning(
+                code="DAY_OVERLOAD",
+                message=f"{len(overloaded_days)} day(s) exceed your {budget}m {mode_label} daily target: {labels}.",
             )
         )
     return warnings

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from app.modules.availability.domain import Interval
 from app.modules.calendar.domain import Occurrence
+from app.modules.profile.preferences import PlanningPreferences
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,7 @@ class PlanningContext:
     tasks: list[TaskCandidate]
     dependencies: dict[UUID, frozenset[UUID]] = field(default_factory=dict)
     completed_task_ids: frozenset[UUID] = field(default_factory=frozenset)
+    preferences: PlanningPreferences = field(default_factory=PlanningPreferences)
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ def context_hash(ctx: PlanningContext) -> str:
     payload = {
         "tz": ctx.timezone.key,
         "window": [ctx.window_start.isoformat(), ctx.window_end.isoformat()],
+        "prefs": ctx.preferences.to_dict(),
         "free": [[s.isoformat(), e.isoformat()] for s, e in ctx.free_windows],
         "locked": [[str(b.id), b.start_at.isoformat(), b.end_at.isoformat()] for b in ctx.locked_blocks],
         "tasks": [
