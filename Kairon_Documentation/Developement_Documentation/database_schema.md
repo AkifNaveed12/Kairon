@@ -1117,15 +1117,36 @@ status
 
 ---
 
-## 28.1 As implemented (planning.md Phase 6, `20261204000005_weekly_targets.sql`)
+## 28.1 As implemented (planning.md Phase 6–7, `20261204000005_weekly_targets.sql` & `20261204000006_tasks_focus.sql`)
 
 ```text
-weekly_targets  id, user_id, goal_id → goals (cascade), week_start date (ISO Monday, check), metric minutes|sessions|items,
-                target_value 1–100000, version, timestamps · unique (user_id, goal_id, week_start, metric)
-                · index (user_id, week_start) · RLS owner all
+weekly_targets       id, user_id, goal_id → goals (cascade), week_start date (ISO Monday, check), metric minutes|sessions|items,
+                     target_value 1–100000, version, timestamps · unique (user_id, goal_id, week_start, metric)
+                     · index (user_id, week_start) · RLS owner all
 ```
 
-No `completed_minutes` column: progress is derived from completed work (planning.md §21).
+No `completed_minutes` column: `items` derives from `roadmap_items`; `minutes` and `sessions` derive from `progress_records` (Phase 7).
+
+```text
+tasks                id, user_id, goal_id → goals (cascade, nullable), roadmap_item_id → roadmap_items (set null),
+                     weekly_target_id → weekly_targets (set null), title (1–200), description, status
+                     (todo|in_progress|paused|completed|skipped|cancelled|archived), priority (low|normal|high),
+                     original_estimate_minutes (1–10000), remaining_minutes (0–10000), actual_minutes, deadline,
+                     preferred_time, energy, is_locked, note, completed_at, version, timestamps · RLS owner all
+task_dependencies    id, user_id, task_id → tasks (cascade), depends_on_task_id → tasks (cascade),
+                     dependency_type (blocks|soft), created_at · check (task_id <> depends_on_task_id)
+                     unique (task_id, depends_on_task_id) · RLS owner all
+task_checklist_items id, user_id, task_id → tasks (cascade), title, subtitle, completed, position
+                     unique deferrable (task_id, position) · RLS owner all
+focus_sessions       id, user_id, task_id → tasks (set null), schedule_block_id uuid (Phase 8 FK),
+                     status (active|paused|finished|abandoned), started_at, paused_at, paused_total_seconds,
+                     finished_at, planned_minutes (1–600), actual_minutes, note, version, timestamps · RLS owner all
+progress_records     id, user_id, task_id → tasks (set null), goal_id → goals (cascade), schedule_block_id uuid,
+                     focus_session_id → focus_sessions (set null, unique), planned_minutes, actual_minutes,
+                     remaining_minutes, status (completed|partial|skipped|missed), recorded_at, created_at · RLS owner all
+activity_records     id, user_id, task_id → tasks (set null), goal_id → goals (cascade), activity_type, metadata jsonb,
+                     created_at · RLS owner all
+```
 
 ---
 

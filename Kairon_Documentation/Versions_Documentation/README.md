@@ -10,3 +10,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.4.0](v0.4.0-roadmaps.md) | 4 — Roadmaps + items | `feature/roadmaps` | 2026-12-04 |
 | [v0.5.0](v0.5.0-resources.md) | 5 — Resources | `feature/resources` | 2026-12-04 |
 | [v0.6.0](v0.6.0-weekly-targets.md) | 6 — Weekly targets | `feature/weekly-targets` | 2026-12-04 |
+| [v0.7.0](v0.7.0-tasks-focus.md) | 7 — Tasks, checklists, focus & progress | `feature/tasks-focus` | 2026-12-04 |

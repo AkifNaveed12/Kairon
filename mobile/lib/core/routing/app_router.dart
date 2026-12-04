@@ -9,6 +9,7 @@ import '../../features/auth/presentation/screens/auth_screen.dart';
 import '../../features/auth/presentation/screens/email_auth_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/welcome_screen.dart';
+import '../../features/focus_session/domain/focus_models.dart';
 import '../../features/focus_session/presentation/screens/focus_mode_screen.dart';
 import '../../features/focus_session/presentation/screens/session_summary_screen.dart';
 import '../../features/goals/presentation/screens/goal_detail_screen.dart';
@@ -175,7 +176,7 @@ GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
       parentNavigatorKey: _rootNavigatorKey,
       builder: (_, state) => SessionSummaryScreen(
         sessionId: state.pathParameters['sessionId']!,
-        elapsed: state.extra is Duration ? state.extra! as Duration : null,
+        finishResult: state.extra is FocusFinishResult ? state.extra! as FocusFinishResult : null,
       ),
     ),
   ],

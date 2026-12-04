@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/core/routing/app_router.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
+import 'package:kairon/features/focus_session/data/focus_repository.dart';
 import 'package:kairon/features/focus_session/presentation/screens/session_summary_screen.dart';
 import 'package:kairon/features/goals/presentation/screens/goal_detail_screen.dart';
 import 'package:kairon/features/goals/presentation/screens/step_detail_screen.dart';
@@ -11,11 +12,13 @@ import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/tasks/data/task_repository.dart';
 import 'package:kairon/features/tasks/presentation/screens/task_detail_screen.dart';
 import 'package:kairon/features/today/presentation/screens/today_screen.dart';
 import 'package:kairon/shared/widgets/checklist_item_card.dart';
 
 import '../../support/fixture_goals.dart';
+import '../../support/fixture_tasks.dart';
 import '../../support/fakes.dart';
 
 Future<void> scrollAndTap<T extends Widget>(WidgetTester tester, Finder finder, {double delta = 300}) async {
@@ -29,12 +32,15 @@ Future<void> scrollAndTap<T extends Widget>(WidgetTester tester, Finder finder, 
 void main() {
   testWidgets('workspace navigation and S13–S21 flow at 360dp with 1.3x text scale', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 800));
+    final tasksRepo = FixtureTaskRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
           weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
+          taskRepositoryProvider.overrideWithValue(tasksRepo),
+          focusRepositoryProvider.overrideWithValue(FixtureFocusRepository(tasksRepo)),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
         ],
