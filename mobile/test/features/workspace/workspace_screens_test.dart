@@ -7,12 +7,14 @@ import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/focus_session/presentation/screens/session_summary_screen.dart';
 import 'package:kairon/features/goals/presentation/screens/goal_detail_screen.dart';
 import 'package:kairon/features/goals/presentation/screens/step_detail_screen.dart';
+import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
 import 'package:kairon/features/tasks/presentation/screens/task_detail_screen.dart';
 import 'package:kairon/features/today/presentation/screens/today_screen.dart';
 import 'package:kairon/shared/widgets/checklist_item_card.dart';
 
+import '../../support/fixture_goals.dart';
 import '../../support/fakes.dart';
 
 Future<void> scrollAndTap<T extends Widget>(WidgetTester tester, Finder finder, {double delta = 300}) async {
@@ -30,6 +32,7 @@ void main() {
       ProviderScope(
         overrides: [
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+          goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
         ],

@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
+import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
 
+import 'support/fixture_goals.dart';
 import 'support/fakes.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
@@ -21,11 +23,13 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 884));
     final profile = FakeProfileRepository();
     final calendar = FakeCalendarRepository();
+    final goalsRepo = FixtureGoalsRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           calendarRepositoryProvider.overrideWithValue(calendar),
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+          goalsRepositoryProvider.overrideWithValue(goalsRepo),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           profileRepositoryProvider.overrideWithValue(profile),
         ],
@@ -85,6 +89,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '  Finish backend course  ');
     await tapText(tester, 'Add goal');
     expect(find.text('Finish backend course'), findsOneWidget);
+    expect((await goalsRepo.fetchGoals()).first.title, 'Finish backend course'); // saved server-side
     await tapText(tester, 'Continue');
 
     // S07: Add roadmap needs a description; the goal selector defaults to the goal just added.
@@ -147,6 +152,7 @@ void main() {
         authRepositoryProvider.overrideWithValue(auth),
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
         planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+        goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
       ],
       child: const KaironApp(),
     );
