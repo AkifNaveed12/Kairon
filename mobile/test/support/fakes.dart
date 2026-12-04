@@ -48,21 +48,33 @@ class FakeAuthRepository implements AuthRepository {
 
 /// In-memory profile that records what the app saved.
 class FakeProfileRepository implements ProfileRepository {
-  FakeProfileRepository({this.onboardingCompleted = false});
+  FakeProfileRepository({this.onboardingCompleted = false, this.preferences = const PlanningPreferences()});
 
   bool onboardingCompleted;
   List<String> domains = const [];
+  PlanningPreferences preferences;
 
-  Profile get _profile =>
-      Profile(id: 'fake', displayName: null, domains: domains, onboardingCompleted: onboardingCompleted);
+  Profile get _profile => Profile(
+    id: 'fake',
+    displayName: null,
+    domains: domains,
+    onboardingCompleted: onboardingCompleted,
+    preferences: preferences,
+  );
 
   @override
   Future<Profile> fetch() async => _profile;
 
   @override
-  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted}) async {
+  Future<Profile> update({
+    List<String>? domains,
+    String? timezone,
+    bool? onboardingCompleted,
+    PlanningPreferences? preferences,
+  }) async {
     this.domains = domains ?? this.domains;
     this.onboardingCompleted = onboardingCompleted ?? this.onboardingCompleted;
+    this.preferences = preferences ?? this.preferences;
     return _profile;
   }
 }

@@ -14,6 +14,8 @@ import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
+import '../../../profile/data/profile_repository.dart';
+import '../widgets/planning_preferences_sheet.dart';
 
 /// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
 class SettingsScreen extends ConsumerWidget {
@@ -61,6 +63,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider);
     final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
+    final prefs = ref.watch(profileProvider).value?.preferences ?? const PlanningPreferences();
     // shortcut: each destination below lands in the planning.md phase named on the row.
     void notYet(String what) => showNotYetAvailable(context, what);
 
@@ -98,8 +101,8 @@ class SettingsScreen extends ConsumerWidget {
               _Row(
                 icon: Symbols.tune,
                 title: 'Planning preferences',
-                value: 'Day length, sleep, cutoff',
-                onTap: () => notYet('Planning preferences'),
+                value: prefs.summaryLabel,
+                onTap: () => showPlanningPreferencesSheet(context, ref, initial: prefs),
               ),
             ],
           ),
