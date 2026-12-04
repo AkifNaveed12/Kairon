@@ -20,6 +20,7 @@ from app.modules.profile.models import Profile
 from app.modules.profile.schemas import ProfileOut, ProfileUpdate
 from app.modules.resources.models import Resource, ResourceLink
 from app.modules.roadmaps.models import Roadmap, RoadmapItem, RoadmapItemPrerequisite
+from app.modules.weekly_targets.models import WeeklyTarget
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ _EXPORTED = (
     RoadmapItemPrerequisite,
     Resource,
     ResourceLink,
+    WeeklyTarget,
 )
 
 
