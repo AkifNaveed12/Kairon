@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,16 +8,18 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/kairon_wordmark.dart';
+import '../../../profile/data/profile_repository.dart';
+import '../../data/auth_repository.dart';
 
-/// S01 — brand moment while the app boots.
-class SplashScreen extends StatefulWidget {
+/// S01 — brand moment while the app boots; then routes by session and onboarding status.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
   static const _phrases = [
     'Preparing your workspace',
     'Calibrating daily rhythm',
@@ -26,12 +29,26 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
     ..addStatusListener((status) {
-      // shortcut: always lands on Welcome; route by restored session once auth (PLANNING.md Phase 2) exists.
-      if (status == AnimationStatus.completed && mounted) context.go(AppRoutes.welcome);
+      if (status == AnimationStatus.completed) _route();
     })
     ..forward();
 
   late final _progress = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+
+  Future<void> _route() async {
+    if (ref.read(authControllerProvider) == null) {
+      if (mounted) context.go(AppRoutes.welcome);
+      return;
+    }
+    var target = AppRoutes.today;
+    try {
+      final profile = await ref.read(profileRepositoryProvider).fetch().timeout(const Duration(seconds: 10));
+      if (!profile.onboardingCompleted) target = AppRoutes.onboardingDomains;
+    } catch (_) {
+      // API unreachable: keep the signed-in user moving; Today works from the cached session.
+    }
+    if (mounted) context.go(target);
+  }
 
   @override
   void dispose() {

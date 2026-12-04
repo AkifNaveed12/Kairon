@@ -97,3 +97,87 @@ Resolution:
 
 Affected:
 mobile/lib/{app/session.dart,app/workspace_shell.dart,core/routing/app_router.dart,core/theme/app_colors.dart (errorSubtle),features/auth/{data,domain,presentation/screens/email_auth_screen.dart},features/settings,features/resources,shared/widgets/resource_item_tile.dart}, mobile/test/, DESIGN.md §15, backend/.env.example, mobile/env/example.json.
+
+## 2026-12-03 — Backend Phase 1: foundation, Supabase auth, profile (`feature/auth-foundation`)
+
+Changed:
+FastAPI modular monolith (`backend/app`): pydantic-settings config that names missing keys only, async SQLAlchemy via the pooler (statement cache off), `{"error":{code,message,request_id}}` envelope, request-ID + security-header middleware, JSON logs without headers/queries, per-user in-process rate limits, `/health` + `/ready`, Supabase JWT verification via JWKS (ES256/RS256, `aud`, `iss`, `exp`). Migration `profiles` + `handle_new_user` trigger + RLS, `audit_logs`, `jobs`, private `user-uploads` bucket. `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: `SupabaseAuthRepository` (Google via `google_sign_in` 7 → `signInWithIdToken`, email/password, reset), session in `flutter_secure_storage`, dio client (bearer, request id, 401 → refresh once → retry once on a bare client → local sign-out), `appRouterProvider` redirect by session + Splash routing by `onboarding_completed`, S04 saves domains, S11 marks onboarding done.
+
+Issue / Root Cause:
+The system Python 3.12 is 32-bit (greenlet won't build); Windows has no IANA tz database; Supabase's `AuthUser` clashes with ours; retrying inside a `QueuedInterceptor` with the same Dio deadlocks on a second error; refreshing while offline would have signed users out.
+
+Resolution:
+`python-preference = "only-managed"` (uv 64-bit 3.12), `tzdata` dependency, `hide AuthUser`, retry on a bare Dio, keep the session on `AuthRetryableFetchException`. Account deletion calls the Supabase admin API first and relies on `on delete cascade`, so no transaction is held across the external call. Unit tests never read real secrets; integration/RLS tests run only with `KAIRON_TEST_ENV=real`.
+
+Affected:
+backend/{pyproject.toml,uv.lock,Dockerfile,README.md,app/{core,api/v1,modules/{profile,audit,jobs}},tests}, supabase/{config.jsonc,migrations/20261203000001_profiles_audit_jobs.sql}, mobile/lib/{main.dart,app/app.dart,core/{config,networking,routing/app_router.dart},features/{auth,profile},features/onboarding/.../{domains,plan_review}_screen.dart}, mobile/android (INTERNET permission, auth deep link, debug cleartext to 10.0.2.2), mobile/test/support/fakes.dart, API_SPECIFICATION.md §30–31, database_schema.md §11.
+
+## 2026-12-04 — Backend Phase 2: fixed schedule + availability (`feature/fixed-schedule`)
+
+Changed:
+Migration `availability_rules` + `calendar_events` (weekly recurrence as `recurrence_weekdays` + `recurrence_until` + event timezone, expanded on read), `/calendar/events` CRUD + `/calendar/occurrences`, `/availability` CRUD + `/availability/free`, fixed-event conflict detection (`409 SCHEDULE_CONFLICT`), optimistic `version`, `IntegrityError` → `409 CONFLICT`, shared `time`/`pagination`/`ownership` helpers. Flutter: `CalendarRepository`, shared `showKaironSheet`, Wave 2 manual commitment sheet on S05, S09 lists commitments, S04 sends the device IANA timezone (`flutter_timezone`).
+
+Issue / Root Cause:
+`Mapped[datetime]` defaulted to `timestamp without time zone`, so asyncpg rejected aware datetimes — only the live DB showed it. The dev DB host is IPv6-only and the `.env` URL was malformed, so migrations ran through the IPv4 session pooler (`aws-1-ap-southeast-1`).
+
+Resolution:
+`Base.type_annotation_map = {datetime: DateTime(timezone=True)}` once for every model; DB password is percent-encoded in config. Integration fixtures moved to `tests/integration/conftest.py` (fresh user pair per module).
+
+Affected:
+supabase/migrations/20261204000001_fixed_schedule.sql, backend/app/{core/{config,database,errors}.py,shared,modules/{calendar,availability}}, backend/tests, mobile/lib/{features/schedule,shared/widgets/kairon_sheet.dart,features/onboarding/.../{timetable,review,domains}_screen.dart,features/profile}, API_SPECIFICATION.md §72.1, database_schema.md §24.1.
+
+## 2026-12-04 — Backend Phase 3: goals (`feature/goals`)
+
+Changed:
+Migration `goals` (category, target date, priority low|normal|high, status incl. planned/paused/archived, completed_at, version) + RLS; `/goals` CRUD with status filter (archived hidden by default), lifecycle rules in `goals/domain.py` (`409 INVALID_STATUS_TRANSITION`), optimistic version. Flutter: `goalsProvider` is now an `AsyncNotifier` over `ApiGoalsRepository` (mutate → reload, errors surface as snackbars via `runGuarded`); Goals tab has skeleton/error states; S15 Pause/Resume/Archive persist; S06 creates/deletes goals on the server and keeps their ids on the draft.
+
+Issue / Root Cause:
+Detail screens fell back to `goals.first`, which crashes on an empty list once data is real.
+
+Resolution:
+`GoalUnavailable` covers loading, error and "no longer available". The UI keeps three tabs: API `planned` + `paused` both show under "Planned"; Pause sends `paused`. Scheduler-derived goal fields (sessions this week, upcoming work) stay empty until Phases 7–8. `FixtureGoalsRepository` moved to `mobile/test/support`.
+
+Affected:
+supabase/migrations/20261204000002_goals.sql, backend/app/modules/goals, backend/tests/{unit/test_goals.py,integration/test_goals_api.py}, mobile/lib/{features/goals,features/onboarding/{domain,presentation},features/resources,shared/widgets/async_states.dart}, mobile/test, API_SPECIFICATION.md §36.1, database_schema.md §12.1.
+
+## 2026-12-04 — Backend Phase 4: roadmaps + items (`feature/roadmaps`)
+
+Changed:
+Migration `roadmaps`, `roadmap_items` (nestable, gap-free positions per level), `roadmap_item_prerequisites`, all with RLS. `/roadmaps` CRUD with derived progress, items CRUD, `reorder`, `prerequisites` (cycle → `409 DEPENDENCY_CYCLE`), nesting ≤ 5 levels, ≤ 500 items. Flutter: goals load their roadmap + items (flattened depth-first into steps); step complete/reopen, Wave 2 add/edit step sheet, skip, delete behind a confirm dialog; S07 saves the onboarding roadmap for the chosen goal.
+
+Issue / Root Cause:
+Reordering swaps positions, which a plain unique constraint rejects mid-transaction.
+
+Resolution:
+`unique nulls not distinct (roadmap_id, parent_item_id, position) deferrable initially deferred`; the service renumbers whole sibling groups. Progress is computed (completed ÷ non-skipped), never stored. Client derives "current step" with `normalizeSteps`; the step's tasks stay local until Phase 7.
+
+Affected:
+supabase/migrations/20261204000003_roadmaps.sql, backend/app/modules/roadmaps, backend/tests/{unit/test_roadmaps_domain.py,integration/test_roadmaps_api.py}, mobile/lib/features/{goals,onboarding}, mobile/test/{support/fixture_goals.dart,features/goals}, API_SPECIFICATION.md §45.1, database_schema.md §14.1.
+
+## 2026-12-04 — Backend Phase 5: resources (`feature/resources`)
+
+Changed:
+Migration `resources` + `resource_links` (goal xor roadmap item) with RLS. `/resources` CRUD, `PUT /resources/{id}/links`, filters by goal/step/type. `GET /account/export` now dumps every app table owned by the user (Phases 2–5 had been missing). Flutter: goals and steps load their linked resources; Wave 2 add-link sheet on S15/S16; S08 saves each resource linked to the roadmap's goal; links open through `url_launcher` (http/https only) on S15, S16, task detail, focus mode and the Resources tab; API field errors are shown instead of "Request validation failed."
+
+Issue / Root Cause:
+Resource URLs are user input that the app later opens — `javascript:`/`intent:`/`file:` links would be an attack path.
+
+Resolution:
+Checked three times: Pydantic `normalize_url` (scheme, host, no credentials/control chars), a DB check `url ~* '^https?://'`, and `openLink` on the device (only http(s) ever launches). The server never fetches URLs yet.
+
+Affected:
+supabase/migrations/20261204000004_resources.sql, backend/app/modules/{resources,profile/service.py}, backend/tests/{unit/test_resources.py,integration/test_resources_api.py,integration/test_profile_api.py}, mobile/lib/features/{goals,resources,onboarding}, mobile/lib/shared/widgets/{open_link,kairon_sheet}.dart, AndroidManifest `<queries>`, API_SPECIFICATION.md §46.1, database_schema.md §15.1.
+
+## 2026-12-04 — Backend Phase 6: weekly targets (`feature/weekly-targets`)
+
+Changed:
+Migration `weekly_targets` (Monday `week_start` check, metric minutes|sessions|items, unique per goal/week/metric) with RLS. `/weekly-targets` CRUD; any `week_start` normalizes to its Monday; default week = current week in the profile timezone. Progress computed on read: `items` = roadmap steps completed inside the local week; minutes/sessions return 0 until Phase 7 progress records. Account export includes targets. Flutter: S15 progress card gets a pacing line ("This week: 1 of 3 steps") with a Wave 2 set/edit/remove target sheet; S21 shows a "Weekly targets" card for the viewed week (hidden when none).
+
+Issue / Root Cause:
+Spec §85 has `target_minutes` + stored `completed_minutes`; planning §21 wants metrics and derived progress — a stored counter drifts from real work.
+
+Resolution:
+Followed planning: `metric` + `target_value`, no counter column. Week bounds go through `shared/time.local_datetime` so DST weeks are 167/169 h; tested with a step completed one minute before Monday 00:00 Asia/Karachi.
+
+Affected:
+supabase/migrations/20261204000005_weekly_targets.sql, backend/app/modules/weekly_targets, backend/app/modules/profile/service.py, backend/tests/{unit/test_weekly_targets.py,integration/test_weekly_targets_api.py}, mobile/lib/features/goals/{data/weekly_targets_repository.dart,presentation}, mobile/lib/features/plan/presentation/screens/plan_screen.dart, mobile/test, API_SPECIFICATION.md §86.1, database_schema.md §28.1.

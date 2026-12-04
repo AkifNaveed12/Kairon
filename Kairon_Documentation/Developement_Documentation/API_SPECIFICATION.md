@@ -869,6 +869,8 @@ Response:
   "display_name": "User",
   "avatar_url": null,
   "timezone": "Asia/Karachi",
+  "domains": ["studies", "learning"],
+  "onboarding_completed": false,
   "preferences": {},
   "created_at": "2026-09-20T10:00:00Z",
   "updated_at": "2026-09-20T10:00:00Z"
@@ -889,23 +891,30 @@ Request:
 {
   "display_name": "Muhammad",
   "timezone": "Asia/Karachi",
-  "preferences": {
-    "preferred_session_minutes": 60
-  }
+  "domains": ["studies", "work"],
+  "onboarding_completed": true
 }
 ```
+
+All fields optional; unknown fields → `422 VALIDATION_ERROR`.
 
 Validation:
 
 ```text
 display_name:
-1–100 characters
+1–80 characters, not blank
 
 timezone:
 valid IANA timezone
 
+domains:
+unique values from studies | learning | work | personal | fitness | projects (max 6)
+
+onboarding_completed:
+boolean — client-set until POST /onboarding/complete owns it (planning.md Phase 8)
+
 preferences:
-bounded JSON object
+not writable yet — planning preferences arrive in planning.md Phase 10
 ```
 
 Response:
@@ -923,6 +932,19 @@ id
 user_id
 created_at
 ```
+
+## 31.1 Account (planning.md Phase 1)
+
+```http
+GET    /api/v1/account/export   → 200 {"profile": {...}, "jobs": [...]}  (grows as tables are added)
+DELETE /api/v1/account          → 204; deletes the Supabase auth user, which cascades to every app row
+```
+
+`DELETE /account` returns `502 AUTH_PROVIDER_UNAVAILABLE` and deletes nothing if Supabase Auth can't be reached. Both use the `auth` rate-limit category; an `account.deleted` row is written to `audit_logs`.
+
+## 31.2 Auth errors
+
+Missing bearer token → `401 AUTH_REQUIRED`. Bad signature, expired, wrong `aud`/`iss` or malformed token → `401 AUTH_INVALID`. Rate limit → `429 RATE_LIMITED` with `Retry-After`.
 
 to be modified by the client.
 
@@ -1070,6 +1092,24 @@ Response:
 Deletion semantics must follow database retention rules.
 
 If dependent historical data exists, the service may instead use an archive state.
+
+---
+
+## 36.1 Goals as implemented (planning.md Phase 3)
+
+```text
+GET    /api/v1/goals?status=&status=&page=&limit=   newest first; archived only when status=archived is asked for
+POST   /api/v1/goals                                201 {title 1–200, description? ≤ 5000, category? (LifeDomain),
+                                                    target_date?, priority low|normal|high, status active|planned}
+GET    /api/v1/goals/{id}
+PATCH  /api/v1/goals/{id}                           any field + status + optional version (409 VERSION_CONFLICT)
+DELETE /api/v1/goals/{id}                           204; removes the goal and everything under it
+```
+
+`priority` is a label, not the 1–5 integer above. Status moves follow `goals/domain.py`:
+planned → active · active → planned/paused/completed · paused → active · completed → active (reopen) ·
+archived → active (restore) · anything → archived. Anything else → `409 INVALID_STATUS_TRANSITION`.
+`completed_at` is set on completion and cleared when reopened.
 
 ---
 
@@ -1292,6 +1332,28 @@ Never silently orphan tasks.
 
 ---
 
+## 45.1 Roadmaps as implemented (planning.md Phase 4)
+
+```text
+GET    /api/v1/roadmaps?goal_id=&page=&limit=          page of {…, items_count, completed_count, progress_percent}
+POST   /api/v1/roadmaps                                201 {goal_id (must be the caller's), title, description? ≤ 400, target_date?}
+GET    /api/v1/roadmaps/{id}                           summary with derived progress
+PATCH  /api/v1/roadmaps/{id}                           title, description, status active|completed|archived, target_date
+DELETE /api/v1/roadmaps/{id}                           204, items cascade
+GET    /api/v1/roadmaps/{id}/items                     every item (≤ 500), flat, with prerequisite_ids
+POST   /api/v1/roadmaps/{id}/items                     201 {title, description? ≤ 2000, parent_item_id?, position? (default: last),
+                                                        estimated_minutes? 1–100000, target_date?}
+PATCH  /api/v1/roadmaps/{id}/items/{item_id}           any field + status todo|in_progress|completed|skipped + version
+DELETE /api/v1/roadmaps/{id}/items/{item_id}           204, sub-items cascade, siblings renumbered
+POST   /api/v1/roadmaps/{id}/items/reorder             {parent_item_id?, item_ids: every sibling exactly once} → items
+PUT    /api/v1/roadmaps/{id}/items/{item_id}/prerequisites   {prerequisite_ids ≤ 50, same roadmap} → item
+```
+
+Positions are gap-free per level. Nesting is limited to 5 levels and a parent can't move under its own descendant
+(`422`). Prerequisite cycles → `409 DEPENDENCY_CYCLE`. Progress = completed ÷ (items − skipped), never stored.
+
+---
+
 # 46. RESOURCE APIs
 
 ## 46.1 List Resources
@@ -1310,6 +1372,25 @@ provider
 page
 limit
 ```
+
+---
+
+## 46.1 Resources as implemented (planning.md Phase 5)
+
+```text
+GET    /api/v1/resources?goal_id=&roadmap_item_id=&type=&page=&limit=   page, newest first
+POST   /api/v1/resources        201 {title? (default: link host), url? http(s) only ≤ 2048, type course|book|docs|video|website|article,
+                                progress_percent 0–100, metadata ≤ 2 KB, goal_ids ≤ 50, roadmap_item_ids ≤ 50}
+GET    /api/v1/resources/{id}
+PATCH  /api/v1/resources/{id}   title, url, type, progress_percent, metadata (provider follows the url)
+PUT    /api/v1/resources/{id}/links   {goal_ids, roadmap_item_ids} replaces every link
+DELETE /api/v1/resources/{id}   204
+```
+
+URLs are trimmed, host lower-cased; `javascript:`, `file:`, `intent:`, `data:`, credentials in the URL, bare hosts
+without a dot and control characters → `422` with a field message. Links only to the caller's own goals/steps (`422`
+otherwise). The server never fetches the URL (metadata fetching with SSRF guards is Phase 19).
+`GET /account/export` now includes every app table owned by the user.
 
 ---
 
@@ -1843,6 +1924,37 @@ Never silently break provider synchronization state.
 
 ---
 
+## 72.1 Fixed schedule as implemented (planning.md Phase 2)
+
+All routes need a bearer token; ids belong to the caller or return `404 *_NOT_FOUND`.
+
+```text
+GET    /api/v1/calendar/events?source=&fixed=&page=&limit=   page envelope (§17)
+POST   /api/v1/calendar/events                              201 event
+GET    /api/v1/calendar/events/{id}
+PATCH  /api/v1/calendar/events/{id}                         optional "version" → 409 VERSION_CONFLICT on mismatch
+DELETE /api/v1/calendar/events/{id}                         204
+GET    /api/v1/calendar/occurrences?start=&end=             recurring events expanded, ≤ 62 days, aware datetimes
+GET    /api/v1/availability?page=&limit=
+POST   /api/v1/availability                                 201 rule
+PATCH  /api/v1/availability/{id}
+DELETE /api/v1/availability/{id}                            204
+GET    /api/v1/availability/free?start=YYYY-MM-DD&end=      free windows (≤ 31 local days, profile timezone)
+```
+
+Event body: `title` (1–200), `location?` (≤ 200), `start_at`/`end_at` (timezone-aware, end > start, ≤ 24 h),
+`timezone?` (IANA, defaults to the profile), `recurrence_weekdays?` (unique ISO 1–7), `recurrence_until?` (date, repeating
+events only), `is_fixed` (default true). Response adds `id, source (manual|import|google), version, created_at, updated_at`.
+Events from `import`/`google` only accept `is_fixed` changes (`409 PROVIDER_OWNED`).
+
+Rule body: `weekday` (ISO 1–7), `start_time`, `end_time` (end ≤ start = overnight), `kind` (available|blocked|sleep),
+`valid_from?`, `valid_until?`, `is_active`. Free time = available rules (whole day when none) − blocked/sleep rules − fixed events.
+
+Errors: `409 SCHEDULE_CONFLICT` when a fixed event overlaps another fixed event within ~6 months —
+`fields: {conflict_event_id, conflict_start_at, start_at}`; `422 INVALID_RANGE` for an empty or too-long window.
+
+---
+
 # 73. SCHEDULE APIs
 
 Scheduling is a critical subsystem.
@@ -2174,6 +2286,24 @@ status
 ```
 
 `completed_minutes` should normally be derived from progress rather than trusted from the client.
+
+---
+
+## 86.1 Weekly targets as implemented (planning.md Phase 6)
+
+```text
+GET    /api/v1/weekly-targets?week_start=&goal_id=&page=&limit=   week_start: any day → that week's Monday
+POST   /api/v1/weekly-targets         201 {goal_id (caller's), week_start? (default: this week in the profile timezone),
+                                      metric minutes|sessions|items (default minutes), target_value 1–100000}
+GET    /api/v1/weekly-targets/{id}
+PATCH  /api/v1/weekly-targets/{id}    {target_value, version?} → 409 VERSION_CONFLICT on a stale version
+DELETE /api/v1/weekly-targets/{id}    204
+```
+
+Response adds `completed_value` and `progress_percent` (capped at 100), computed on read, never stored:
+`items` = roadmap steps of the goal completed in [Monday 00:00, next Monday 00:00) in the user's timezone;
+`minutes`/`sessions` = 0 until progress records exist (Phase 7). One target per goal, week and metric → `409 CONFLICT`.
+Supersedes `target_minutes` / `completed_minutes` / `status` above.
 
 ---
 

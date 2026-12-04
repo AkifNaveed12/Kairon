@@ -16,6 +16,11 @@ import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
+import '../../../../shared/widgets/async_states.dart';
+import '../widgets/goal_unavailable.dart';
+import '../widgets/step_sheet.dart';
+import '../../../resources/presentation/link_sheet.dart';
+import '../../../../shared/widgets/open_link.dart';
 
 /// S16 — Roadmap step detail & work breakdown (DESIGN.md §14 S16).
 class StepDetailScreen extends ConsumerWidget {
@@ -73,12 +78,39 @@ class StepDetailScreen extends ConsumerWidget {
     );
   }
 
+  /// Destructive: always behind a confirm dialog (DESIGN.md §9.1). Returns to the roadmap once deleted.
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, GoalItem goal, RoadmapStep step) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Symbols.delete, color: AppColors.error),
+        title: Text('Delete this step?', style: AppTypography.headlineSm),
+        content: Text(
+          '“${step.title}” and any sub-steps are removed from the roadmap. This can’t be undone.',
+          style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete step'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final router = GoRouter.of(context);
+    if (await runGuarded(context, () => ref.read(goalsProvider.notifier).deleteStep(goal.id, step.id))) router.pop();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goals = ref.watch(goalsProvider);
-    final goal = goals.where((g) => g.id == goalId).firstOrNull ?? goals.first;
-    final step = goal.steps.where((s) => s.id == stepId).firstOrNull ??
-        (goal.steps.isNotEmpty ? goal.steps.first : null);
+    final goal = goals.value?.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return GoalUnavailable(goals: goals);
+    final step =
+        goal.steps.where((s) => s.id == stepId).firstOrNull ?? (goal.steps.isNotEmpty ? goal.steps.first : null);
 
     if (step == null) {
       return Scaffold(
@@ -99,8 +131,11 @@ class StepDetailScreen extends ConsumerWidget {
         breadcrumb: goal.shortTitle,
         menuItems: [
           PopupMenuItem(
-            // shortcut: Edit step dialog is Wave 2.
-            value: () => showNotYetAvailable(context, 'Edit step'),
+            value: () => showStepSheet(
+              context,
+              initial: step,
+              onSave: (input) => ref.read(goalsProvider.notifier).updateStep(goal.id, step.id, input),
+            ),
             child: const Text('Edit step'),
           ),
           PopupMenuItem(
@@ -109,13 +144,11 @@ class StepDetailScreen extends ConsumerWidget {
             child: const Text('Reschedule all'),
           ),
           PopupMenuItem(
-            // shortcut: Skip step needs scheduler rebalance.
-            value: () => showNotYetAvailable(context, 'Skip step'),
+            value: () => runGuarded(context, () => ref.read(goalsProvider.notifier).skipStep(goal.id, step.id)),
             child: const Text('Skip step'),
           ),
           PopupMenuItem(
-            // shortcut: Delete step needs confirm + backend persistence.
-            value: () => showNotYetAvailable(context, 'Delete step'),
+            value: () => _confirmDelete(context, ref, goal, step),
             child: Text('Delete step', style: TextStyle(color: AppColors.error)),
           ),
         ],
@@ -173,7 +206,9 @@ class StepDetailScreen extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text('Progress', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: Text('Progress', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                    ),
                     Text(
                       '$doneTasks of $totalTasks tasks ($pct%)',
                       style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
@@ -299,7 +334,10 @@ class StepDetailScreen extends ConsumerWidget {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.full),
+                          decoration: const BoxDecoration(
+                            color: AppColors.surfaceElevated,
+                            borderRadius: AppRadii.full,
+                          ),
                           child: Text(s.statusLabel, style: AppTypography.labelMd),
                         ),
                       ],
@@ -309,14 +347,22 @@ class StepDetailScreen extends ConsumerWidget {
               ),
             ],
           ],
-          if (step.resources.isNotEmpty) ...[
+          ...[
             const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(child: Text('Resources (${step.resources.length})', style: AppTypography.headlineMd)),
                 TextButton.icon(
-                  // shortcut: Add link sheet is Wave 2.
-                  onPressed: () => showNotYetAvailable(context, 'Add link'),
+                  onPressed: () => showLinkSheet(
+                    context,
+                    onSave: (url, title, type) => ref.read(goalsProvider.notifier).addResource((
+                      title: title,
+                      url: url,
+                      type: type,
+                      goalId: null,
+                      stepId: step.id,
+                    )),
+                  ),
                   icon: const Icon(Symbols.add_link, size: 18),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   label: const Text('Add link'),
@@ -326,13 +372,7 @@ class StepDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             for (final (i, r) in step.resources.indexed) ...[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
-              ResourceItemTile(
-                icon: r.icon,
-                title: r.title,
-                meta: r.meta,
-                // shortcut: External URL launch needs url_launcher / backend resource linking.
-                onTap: () => showNotYetAvailable(context, r.title),
-              ),
+              ResourceItemTile(icon: r.icon, title: r.title, meta: r.meta, onTap: () => openLink(context, r.url)),
             ],
           ],
           if (step.dependsOnLabel != null || step.nextStepLabel != null) ...[
@@ -374,16 +414,17 @@ class StepDetailScreen extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpacing.xl),
           FilledButton.icon(
-            onPressed: () {
-              ref.read(goalsProvider.notifier).toggleStepComplete(goal.id, step.id);
-              ScaffoldMessenger.of(context)
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await runGuarded(
+                context,
+                () => ref.read(goalsProvider.notifier).toggleStepComplete(goal.id, step.id),
+              );
+              if (!ok) return;
+              messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      stepDone ? 'Step reopened.' : 'Step $numLabel marked complete.',
-                    ),
-                  ),
+                  SnackBar(content: Text(stepDone ? 'Step reopened.' : 'Step $numLabel marked complete.')),
                 );
             },
             style: stepDone

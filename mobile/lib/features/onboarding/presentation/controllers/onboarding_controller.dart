@@ -23,6 +23,7 @@ class OnboardingController extends Notifier<OnboardingDraft> {
       category: goal.category,
       targetDate: goal.targetDate,
       priority: goal.priority,
+      id: goal.id,
     );
     state = state.copyWith(goals: [...state.goals, clean]);
     return true;
@@ -33,7 +34,7 @@ class OnboardingController extends Notifier<OnboardingDraft> {
   }
 
   /// Returns false when the description is empty after trimming.
-  bool setRoadmap({required String description, String? goalTitle}) {
+  bool setRoadmap({required String description, String? goalTitle, String? id}) {
     final text = description.trim();
     if (text.isEmpty) return false;
     state = state.copyWith(
@@ -42,18 +43,13 @@ class OnboardingController extends Notifier<OnboardingDraft> {
             ? text.substring(0, RoadmapDraft.maxDescriptionLength)
             : text,
         goalTitle: goalTitle,
+        id: id,
       ),
     );
     return true;
   }
 
-  /// Returns false when the input is empty or too long.
-  bool addResource(String input, ResourceType type) {
-    final text = input.trim();
-    if (text.isEmpty || text.length > ResourceDraft.maxInputLength) return false;
-    state = state.copyWith(resources: [...state.resources, ResourceDraft.fromInput(text, type)]);
-    return true;
-  }
+  void addResource(ResourceDraft resource) => state = state.copyWith(resources: [...state.resources, resource]);
 
   void removeResourceAt(int index) {
     state = state.copyWith(resources: [...state.resources]..removeAt(index));

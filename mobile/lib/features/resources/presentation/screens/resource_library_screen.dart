@@ -9,8 +9,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/open_link.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../../goals/data/goals_repository.dart';
+import '../../../goals/domain/goal_models.dart';
 
 /// Resources tab (DESIGN.md §15): every resource, grouped by the goal it supports.
 class ResourceLibraryScreen extends ConsumerStatefulWidget {
@@ -25,7 +27,7 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final goals = ref.watch(goalsProvider).where((g) => g.resources.isNotEmpty).toList();
+    final goals = (ref.watch(goalsProvider).value ?? const <GoalItem>[]).where((g) => g.resources.isNotEmpty).toList();
     final shown = _goalFilter == null ? goals : goals.where((g) => g.id == _goalFilter).toList();
     final total = goals.fold(0, (n, g) => n + g.resources.length);
 
@@ -75,8 +77,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                     icon: r.icon,
                     title: r.title,
                     meta: r.meta,
-                    trailingIcon: Symbols.chevron_right,
-                    onTap: () => context.go(AppRoutes.goalDetailPath(goal.id)),
+                    trailingIcon: r.url == null ? Symbols.chevron_right : Symbols.open_in_new,
+                    onTap: () =>
+                        r.url == null ? context.go(AppRoutes.goalDetailPath(goal.id)) : openLink(context, r.url),
                   ),
                 ),
             ],

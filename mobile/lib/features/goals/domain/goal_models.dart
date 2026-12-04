@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 enum GoalStatus { active, planned, completed }
 
-enum StepStatus { completed, current, upcoming, milestone }
+enum StepStatus { completed, current, upcoming, milestone, skipped }
 
 @immutable
 class LearningResource {
@@ -105,6 +105,7 @@ class RoadmapStep {
   RoadmapStep copyWith({
     StepStatus? status,
     List<StepTaskItem>? tasks,
+    List<LearningResource>? resources,
   }) => RoadmapStep(
     id: id,
     number: number,
@@ -120,7 +121,7 @@ class RoadmapStep {
     nextStepLabel: nextStepLabel,
     tasks: tasks ?? this.tasks,
     scheduledSessions: scheduledSessions,
-    resources: resources,
+    resources: resources ?? this.resources,
   );
 }
 
@@ -164,6 +165,7 @@ class GoalItem {
     this.upcomingWork = const [],
     this.queuedHint,
     this.completedDateLabel,
+    this.roadmapId,
   });
 
   final String id;
@@ -186,6 +188,9 @@ class GoalItem {
   final List<UpcomingGoalWork> upcomingWork;
   final String? queuedHint;
   final String? completedDateLabel;
+
+  /// The goal's roadmap on the server (planning.md Phase 4); null until the first step or roadmap is added.
+  final String? roadmapId;
 
   int get percent => totalSteps == 0 ? 0 : ((completedSteps / totalSteps) * 100).round();
 
@@ -216,5 +221,6 @@ class GoalItem {
     upcomingWork: upcomingWork,
     queuedHint: queuedHint,
     completedDateLabel: completedDateLabel,
+    roadmapId: roadmapId,
   );
 }

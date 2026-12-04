@@ -590,7 +590,9 @@ Authentication identity remains in Supabase Auth.
 | `id` | UUID PK | Same identity as authenticated user |
 | `display_name` | TEXT | User-facing name |
 | `avatar_url` | TEXT | Optional avatar |
-| `timezone` | TEXT | IANA timezone |
+| `timezone` | TEXT | IANA timezone (default `UTC`) |
+| `domains` | TEXT[] | Life domains chosen in onboarding (`studies, learning, work, personal, fitness, projects`) |
+| `onboarding_completed` | BOOLEAN | Routes the app to onboarding vs Today |
 | `preferences` | JSONB | Flexible user preferences |
 | `created_at` | TIMESTAMPTZ | Creation time |
 | `updated_at` | TIMESTAMPTZ | Last modification |
@@ -601,6 +603,8 @@ Authentication identity remains in Supabase Auth.
 id → auth.users.id
 timezone must be valid application input
 ```
+
+Created by the `on_auth_user_created` trigger (`handle_new_user`, security definer; display name from sign-up metadata or Google). RLS: owner select/update only; no client insert/delete. Implemented in `supabase/migrations/20261203000001_profiles_audit_jobs.sql`, which also creates `audit_logs` (backend-only, no FK so it outlives deletion), `jobs` (B4 queue; owner read-only) and the private `user-uploads` bucket.
 
 Do not store authentication passwords here.
 
@@ -645,6 +649,18 @@ archived
 ```
 
 Do not create unnecessary states.
+
+---
+
+## 12.1 As implemented (planning.md Phase 3, `20261204000002_goals.sql`)
+
+```text
+goals  id, user_id → auth.users (cascade), title 1–200, description ≤ 5000, category (LifeDomain set),
+       target_date, priority low|normal|high, status active|planned|completed|paused|archived, completed_at,
+       version, timestamps · index (user_id, status, created_at desc) · RLS owner all
+```
+
+Archive is a status (soft delete); `DELETE` hard-deletes and cascades.
 
 ---
 
@@ -707,6 +723,22 @@ Application-level cycle detection is also required before creating parent relati
 
 ---
 
+## 14.1 As implemented (planning.md Phase 4, `20261204000003_roadmaps.sql`)
+
+```text
+roadmaps                    id, user_id, goal_id → goals (cascade), title 1–200, description ≤ 400,
+                            status active|completed|archived, target_date, timestamps · RLS owner all
+roadmap_items               id, user_id, roadmap_id → roadmaps (cascade), parent_item_id → roadmap_items (cascade,
+                            ≠ id), title 1–200, description ≤ 2000, position ≥ 0, status todo|in_progress|completed|
+                            skipped, estimated_minutes 1–100000, target_date, completed_at, version, timestamps
+                            · unique nulls not distinct (roadmap_id, parent_item_id, position) deferrable initially deferred
+roadmap_item_prerequisites  (item_id, prerequisite_id) pk, both → roadmap_items (cascade), item ≠ prerequisite, user_id
+```
+
+Cycle checks (parents and prerequisites) and the depth limit live in `roadmaps/domain.py`.
+
+---
+
 # 15. Resources
 
 Resources are materials associated with planning.
@@ -732,6 +764,19 @@ roadmap
 ```
 
 Do not force every resource to belong to a task.
+
+---
+
+## 15.1 As implemented (planning.md Phase 5, `20261204000004_resources.sql`)
+
+```text
+resources       id, user_id, title 1–200, url (≤ 2048, ~* '^https?://'), type course|book|docs|video|website|article,
+                provider ≤ 100, progress_percent 0–100, metadata jsonb ≤ 2 KB, timestamps · RLS owner all
+resource_links  id, user_id, resource_id → resources (cascade), goal_id → goals (cascade) xor
+                roadmap_item_id → roadmap_items (cascade), created_at · partial unique per target · RLS owner all
+```
+
+Deleting a goal or step drops its links, never the resource.
 
 ---
 
@@ -963,6 +1008,23 @@ A uniqueness constraint should prevent duplicate imports for the same provider/a
 
 ---
 
+## 24.1 As implemented (planning.md Phase 2, `20261204000001_fixed_schedule.sql`)
+
+```text
+availability_rules  id, user_id → auth.users (cascade), weekday smallint 1–7 (ISO), start_time, end_time
+                    (end ≤ start = overnight; start ≠ end), kind available|blocked|sleep, valid_from, valid_until
+                    (from ≤ until), is_active, timestamps · index (user_id, weekday)
+calendar_events     id, user_id, title 1–200, location ≤ 200, start_at, end_at (end > start, ≤ 24 h), timezone (IANA),
+                    recurrence_weekdays smallint[] ⊆ 1–7, recurrence_until (needs weekdays), is_fixed,
+                    source manual|import|google, external_id ((source = manual) ⇔ external_id is null), version,
+                    timestamps · unique (user_id, source, external_id) · index (user_id, start_at)
+```
+
+Recurrence is a rule, expanded on read for the requested window in the event's own timezone (DST-safe); no
+occurrence rows are stored. Both tables: RLS `owner all` with `(select auth.uid()) = user_id`, `set_updated_at` trigger.
+
+---
+
 # 25. Schedule Blocks
 
 Schedule blocks represent the system's generated plan.
@@ -1052,6 +1114,18 @@ status
 ```
 
 `week_start` should represent a normalized week boundary consistently across the application.
+
+---
+
+## 28.1 As implemented (planning.md Phase 6, `20261204000005_weekly_targets.sql`)
+
+```text
+weekly_targets  id, user_id, goal_id → goals (cascade), week_start date (ISO Monday, check), metric minutes|sessions|items,
+                target_value 1–100000, version, timestamps · unique (user_id, goal_id, week_start, metric)
+                · index (user_id, week_start) · RLS owner all
+```
+
+No `completed_minutes` column: progress is derived from completed work (planning.md §21).
 
 ---
 

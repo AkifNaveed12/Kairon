@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../goals/data/goals_repository.dart';
+import '../../../goals/data/weekly_targets_repository.dart';
+import '../../../goals/domain/goal_models.dart';
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -227,6 +230,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     sessionCounts: [for (final d in plan.days) d.sessions.length],
                     onSelected: (i) => setState(() => _selectedDay = i),
                   ),
+                  _WeeklyTargetsCard(weekStart: _weekStart),
                   if (isUpcoming) ...[
                     const SizedBox(height: AppSpacing.lg),
                     _UpcomingSummaryCard(
@@ -800,6 +804,83 @@ class _PlanError extends StatelessWidget {
           Text('Your data is safe. Try again.', style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: AppSpacing.lg),
           OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+}
+
+/// S21 "This week": the week's targets per goal with progress computed from completed work. Hidden when none are set.
+class _WeeklyTargetsCard extends ConsumerWidget {
+  const _WeeklyTargetsCard({required this.weekStart});
+  final DateTime weekStart;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final targets = ref.watch(weeklyTargetsProvider(weekStart)).value ?? const <WeeklyTarget>[];
+    if (targets.isEmpty) return const SizedBox.shrink();
+    final goals = {for (final g in ref.watch(goalsProvider).value ?? const <GoalItem>[]) g.id: g};
+    final met = targets.where((t) => t.percent >= 100).length;
+
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.lg,
+        border: Border.all(color: AppColors.dividerSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Symbols.flag_check, size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text('Weekly targets', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+              ),
+              Text(
+                '$met of ${targets.length} met',
+                style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+          for (final t in targets) ...[
+            const SizedBox(height: AppSpacing.md),
+            InkWell(
+              onTap: () => context.go(AppRoutes.goalDetailPath(t.goalId)),
+              borderRadius: AppRadii.sm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          goals[t.goalId]?.shortTitle ?? 'Goal',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyMd,
+                        ),
+                      ),
+                      Text(t.summary, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: AppRadii.full,
+                    child: LinearProgressIndicator(
+                      value: t.percent / 100,
+                      minHeight: 4,
+                      color: t.percent >= 100 ? AppColors.success : AppColors.accent,
+                      backgroundColor: AppColors.surfaceElevated,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

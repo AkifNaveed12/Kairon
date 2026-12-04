@@ -9,6 +9,8 @@ import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/async_states.dart';
+import '../../../goals/data/goals_repository.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../widgets/onboarding_scaffold.dart';
@@ -47,14 +49,28 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     if (picked != null) setState(() => _targetDate = picked);
   }
 
-  void _addGoal() {
-    final added = ref
-        .read(onboardingControllerProvider.notifier)
-        .addGoal(GoalDraft(title: _title.text, category: _category, targetDate: _targetDate, priority: _priority));
-    if (!added) {
+  bool _saving = false;
+
+  /// Saves the goal on the server first, so the draft always carries a real id.
+  Future<void> _addGoal() async {
+    final title = _title.text.trim();
+    if (title.isEmpty || _saving) {
       _titleFocus.requestFocus();
       return;
     }
+    setState(() => _saving = true);
+    String? id;
+    final saved = await runGuarded(context, () async {
+      id = await ref
+          .read(goalsProvider.notifier)
+          .addGoal(title: title, priority: _priority, category: _category, targetDate: _targetDate);
+    });
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!saved) return;
+    ref
+        .read(onboardingControllerProvider.notifier)
+        .addGoal(GoalDraft(title: title, category: _category, targetDate: _targetDate, priority: _priority, id: id));
     _title.clear();
     setState(() {
       _category = null;
@@ -124,7 +140,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton.tonalIcon(
-                onPressed: _addGoal,
+                onPressed: _saving ? null : _addGoal,
                 icon: const Icon(Symbols.add, size: 20),
                 label: const Text('Add goal'),
                 style: FilledButton.styleFrom(
@@ -134,7 +150,15 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               ),
               for (final (i, goal) in goals.indexed) ...[
                 const SizedBox(height: AppSpacing.sm),
-                _GoalRow(goal: goal, onRemove: () => ref.read(onboardingControllerProvider.notifier).removeGoalAt(i)),
+                _GoalRow(
+                  goal: goal,
+                  onRemove: () async {
+                    final removed =
+                        goal.id == null ||
+                        await runGuarded(context, () => ref.read(goalsProvider.notifier).deleteGoal(goal.id!));
+                    if (removed) ref.read(onboardingControllerProvider.notifier).removeGoalAt(i);
+                  },
+                ),
               ],
             ],
           ),

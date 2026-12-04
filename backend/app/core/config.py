@@ -1,0 +1,66 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from urllib.parse import quote, unquote
+
+from pydantic import AliasChoices, Field, ValidationError, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
+
+    app_env: Literal["development", "test", "staging", "production"] = "development"
+    supabase_url: str = Field(min_length=1)
+    # Supabase now calls the service-role key the "secret key"; accept either name.
+    supabase_service_role_key: str = Field(
+        min_length=1, repr=False, validation_alias=AliasChoices("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY")
+    )
+    database_url: str = Field(
+        min_length=1, repr=False, validation_alias=AliasChoices("DATABASE_URL", "SUPABASE_DB_URL", "POSTGRES_URL")
+    )
+    token_encryption_key: str = Field(min_length=1, repr=False)
+    oauth_state_signing_key: str = Field(min_length=1, repr=False)
+
+    # Defaults — override through env only when an environment needs it.
+    log_level: str = "INFO"
+    cors_origins: list[str] = []
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    rate_limit_window_seconds: int = 60
+    rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10}
+
+    @field_validator("database_url")
+    @classmethod
+    def _encode_password(cls, url: str) -> str:
+        """Percent-encode the password so dashboard-copied URLs with @ : / # in it still parse."""
+        scheme, sep, rest = url.partition("://")
+        creds, at, host = rest.rpartition("@")
+        if not (sep and at and ":" in creds):
+            return url
+        user, _, password = creds.partition(":")
+        return f"{scheme}://{user}:{quote(unquote(password), safe='')}@{host}"
+
+    @property
+    def supabase_base(self) -> str:
+        return self.supabase_url.rstrip("/")
+
+    @property
+    def async_database_url(self) -> str:
+        url = self.database_url
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+asyncpg://" + url[len(prefix) :]
+        return url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    try:
+        return Settings()
+    except ValidationError as e:
+        # Report variable names only — never values.
+        names = sorted({str(err["loc"][0]).upper() for err in e.errors()})
+        raise RuntimeError(f"Missing or invalid environment variables: {', '.join(names)}") from None

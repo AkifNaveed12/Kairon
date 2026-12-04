@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
+import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
+import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
+import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/schedule/data/calendar_repository.dart';
+
+import 'support/fixture_goals.dart';
+import 'support/fakes.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);
@@ -14,11 +22,18 @@ Future<void> tapText(WidgetTester tester, String text) async {
 void main() {
   testWidgets('full first-run flow: splash → onboarding → plan → today', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 884));
+    final profile = FakeProfileRepository();
+    final calendar = FakeCalendarRepository();
+    final goalsRepo = FixtureGoalsRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          calendarRepositoryProvider.overrideWithValue(calendar),
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
-          authRepositoryProvider.overrideWithValue(FixtureAuthRepository(latency: Duration.zero)),
+          goalsRepositoryProvider.overrideWithValue(goalsRepo),
+          weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          profileRepositoryProvider.overrideWithValue(profile),
         ],
         child: const KaironApp(),
       ),
@@ -53,9 +68,22 @@ void main() {
     await tester.tap(continueButton);
     await tester.pumpAndSettle();
 
-    // S05
+    // S05: the manual entry sheet needs a name and at least one day; saved commitments are listed.
     expect(find.text('Let’s start with your schedule.'), findsOneWidget);
-    await tapText(tester, 'Skip for now');
+    await tapText(tester, 'Add manually');
+    final add = find.widgetWithText(FilledButton, 'Add commitment');
+    await tester.enterText(find.byType(TextField), 'Data Structures');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(add).onPressed, isNull);
+    await tester.tap(find.bySemanticsLabel('Monday'));
+    await tester.tap(find.bySemanticsLabel('Wednesday'));
+    await tester.pump();
+    expect(find.text('1h'), findsOneWidget);
+    await tapText(tester, 'Add commitment');
+    expect(calendar.items.single.weekdays, [1, 3]);
+    expect(find.text('Data Structures'), findsOneWidget);
+    expect(find.textContaining('Mon, Wed · 09:00 – 10:00'), findsOneWidget);
+    await tapText(tester, 'Continue');
 
     // S06: blank titles are rejected; real ones are trimmed and listed.
     await tapText(tester, 'Add goal');
@@ -63,6 +91,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '  Finish backend course  ');
     await tapText(tester, 'Add goal');
     expect(find.text('Finish backend course'), findsOneWidget);
+    expect((await goalsRepo.fetchGoals()).first.title, 'Finish backend course'); // saved server-side
     await tapText(tester, 'Continue');
 
     // S07: Add roadmap needs a description; the goal selector defaults to the goal just added.
@@ -77,11 +106,15 @@ void main() {
     await tester.enterText(find.byType(TextField), 'https://nodejs.org/docs');
     await tapText(tester, 'Add resource');
     expect(find.text('nodejs.org'), findsOneWidget);
+    final saved = goalsRepo.resources.values.single; // saved server-side, linked to the roadmap's goal
+    expect(saved.url, 'https://nodejs.org/docs');
+    expect(saved.goalId, isNotNull);
     await tapText(tester, 'Continue to my plan');
 
     // S09 reflects the draft, and Edit returns here instead of moving on.
     expect(find.text('Ready to build your plan?'), findsOneWidget);
     expect(find.text('1 Active'), findsOneWidget);
+    expect(find.text('1 Fixed'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Edit goals'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Continue');
@@ -94,6 +127,8 @@ void main() {
     // S11 → S12, with no way back into setup.
     await tester.scrollUntilVisible(find.text('Use this plan'), 300);
     await tapText(tester, 'Use this plan');
+    expect(profile.domains, ['learning']);
+    expect(profile.onboardingCompleted, isTrue);
     expect(find.text('Today’s Schedule'), findsOneWidget);
     expect(find.text('Start session'), findsOneWidget);
     expect(find.byTooltip('Back'), findsNothing);
@@ -112,6 +147,31 @@ void main() {
     expect(find.text('Delete your account?'), findsOneWidget);
     await tapText(tester, 'Cancel');
     await tapText(tester, 'Sign out');
+    expect(find.text('Get started'), findsOneWidget);
+  });
+
+  testWidgets('restored session skips sign-in; signed-out deep links land on Welcome', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 884));
+    Widget app(FakeAuthRepository auth) => ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
+        planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+        goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
+        weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
+      ],
+      child: const KaironApp(),
+    );
+
+    await tester.pumpWidget(app(FakeAuthRepository(signedInAs: signedInUser)));
+    await tester.pumpAndSettle();
+    expect(find.text('Today’s Schedule'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(FakeAuthRepository()));
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.go('/settings');
+    await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
   });
 }

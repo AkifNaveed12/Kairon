@@ -8,6 +8,8 @@ import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../profile/data/profile_repository.dart';
+import '../../../schedule/data/calendar_repository.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../widgets/onboarding_scaffold.dart';
@@ -55,7 +57,17 @@ class DomainsScreen extends ConsumerWidget {
       ],
       footer: [
         OnboardingContinueButton(
-          onPressed: selected.isEmpty ? null : () => OnboardingScaffold.advance(context, AppRoutes.onboardingTimetable),
+          onPressed: selected.isEmpty
+              ? null
+              : () {
+                  // Saved in the background; the onboarding draft stays authoritative until submit (Phase 8).
+                  final profiles = ref.read(profileRepositoryProvider);
+                  profiles.update(domains: [for (final d in selected) d.name]).ignore();
+                  deviceTimezone().then((tz) async {
+                    if (tz != null) await profiles.update(timezone: tz);
+                  }).ignore();
+                  OnboardingScaffold.advance(context, AppRoutes.onboardingTimetable);
+                },
         ),
         const SizedBox(height: 10),
         Text(

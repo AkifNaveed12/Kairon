@@ -1,406 +1,427 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/networking/api_client.dart';
+import '../../onboarding/domain/onboarding_models.dart';
 import '../domain/goal_models.dart';
 
+/// Server-side goal statuses (planning.md Phase 3). The UI groups `planned` and `paused` as "Planned".
+enum GoalLifecycle { active, planned, paused, completed, archived }
+
 abstract interface class GoalsRepository {
-  List<GoalItem> initialGoals();
+  Future<List<GoalItem>> fetchGoals();
+  Future<String> createGoal({
+    required String title,
+    GoalPriority priority = GoalPriority.normal,
+    LifeDomain? category,
+    DateTime? targetDate,
+  });
+  Future<void> setStatus(String goalId, GoalLifecycle status);
+  Future<void> deleteGoal(String goalId);
+
+  /// Returns the new roadmap id.
+  Future<String> createRoadmap({required String goalId, required String title, String? description});
+  Future<void> deleteRoadmap(String roadmapId);
+  Future<void> addStep(String roadmapId, StepInput step);
+  Future<void> updateStep(String roadmapId, String stepId, StepInput step);
+  Future<void> setStepProgress(String roadmapId, String stepId, StepProgress progress);
+  Future<void> deleteStep(String roadmapId, String stepId);
+
+  /// Saves a resource linked to a goal and/or one of its steps; returns its id.
+  Future<String> addResource(ResourceInput resource);
+  Future<void> deleteResource(String resourceId);
 }
 
-// shortcut: dev fixture until FastAPI goals/roadmaps endpoints exist (PLANNING.md Phase 4–5).
-final goalsRepositoryProvider = Provider<GoalsRepository>((_) => FixtureGoalsRepository());
+/// What the add-link sheet and S08 collect. The server normalizes the URL and rejects anything but http(s).
+typedef ResourceInput = ({String? title, String? url, ResourceType type, String? goalId, String? stepId});
 
-final goalsProvider = NotifierProvider<GoalsNotifier, List<GoalItem>>(GoalsNotifier.new);
+LearningResource resourceFromApi(Map<String, dynamic> json) {
+  final type = ResourceType.values.asNameMap()[json['type']] ?? ResourceType.website;
+  final provider = json['provider'] as String?;
+  final url = json['url'] as String?;
+  return LearningResource(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    meta: provider == null ? type.label : '${type.label} · $provider',
+    icon: type.icon,
+    url: url == null ? null : Uri.tryParse(url),
+  );
+}
 
-class GoalsNotifier extends Notifier<List<GoalItem>> {
+/// What the add/edit step sheet collects.
+typedef StepInput = ({String title, String? description, int? estimatedMinutes});
+
+/// Server-side roadmap item statuses the app sets.
+enum StepProgress { todo, completed, skipped }
+
+/// Marks the first step that isn't done or skipped as current; the rest stay upcoming (milestones keep their look).
+List<RoadmapStep> normalizeSteps(List<RoadmapStep> steps) {
+  var currentFound = false;
+  return [
+    for (final s in steps)
+      switch (s.status) {
+        StepStatus.completed || StepStatus.skipped => s,
+        StepStatus.milestone when currentFound => s,
+        _ when !currentFound => (() {
+          currentFound = true;
+          return s.copyWith(status: StepStatus.current);
+        })(),
+        _ => s.copyWith(status: StepStatus.upcoming),
+      },
+  ];
+}
+
+/// Recomputes the goal's step summary (progress, next step) from its steps.
+GoalItem withSteps(GoalItem goal, List<RoadmapStep> steps, {String? roadmapId, String? roadmapTitle}) {
+  final normalized = normalizeSteps(steps);
+  final counted = normalized.where((s) => s.status != StepStatus.skipped).length;
+  final current = normalized.where((s) => s.status == StepStatus.current).firstOrNull;
+  return GoalItem(
+    id: goal.id,
+    title: goal.title,
+    shortTitle: goal.shortTitle,
+    description: goal.description,
+    status: goal.status,
+    priorityLabel: goal.priorityLabel,
+    targetLabel: goal.targetLabel,
+    roadmapTitle: roadmapTitle ?? goal.roadmapTitle,
+    completedSteps: normalized.where((s) => s.status == StepStatus.completed).length,
+    totalSteps: counted,
+    nextStepTitle: current?.title ?? '',
+    nextStepStage: current == null ? '' : 'Step ${current.number} of ${normalized.length}',
+    sessionsThisWeek: goal.sessionsThisWeek,
+    plannedThisWeek: goal.plannedThisWeek,
+    adaptiveNote: goal.adaptiveNote,
+    steps: normalized,
+    resources: goal.resources,
+    upcomingWork: goal.upcomingWork,
+    queuedHint: goal.queuedHint,
+    completedDateLabel: goal.completedDateLabel,
+    roadmapId: roadmapId ?? goal.roadmapId,
+  );
+}
+
+final goalsRepositoryProvider = Provider<GoalsRepository>((ref) => ApiGoalsRepository(ref.watch(apiClientProvider)));
+
+final goalsProvider = AsyncNotifierProvider<GoalsNotifier, List<GoalItem>>(GoalsNotifier.new);
+
+class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
+  GoalsRepository get _repo => ref.read(goalsRepositoryProvider);
+
   @override
-  List<GoalItem> build() => ref.watch(goalsRepositoryProvider).initialGoals();
+  Future<List<GoalItem>> build() => ref.watch(goalsRepositoryProvider).fetchGoals();
 
-  GoalItem? goalById(String id) => state.where((g) => g.id == id).firstOrNull;
+  /// Runs a server mutation, then reloads; previous goals stay visible while reloading. Errors reach the caller.
+  Future<T> _mutate<T>(Future<T> Function() call) async {
+    final result = await call();
+    ref.invalidateSelf();
+    await future;
+    return result;
+  }
+
+  GoalItem? goalById(String id) => state.value?.where((g) => g.id == id).firstOrNull;
 
   RoadmapStep? stepById(String goalId, String stepId) =>
       goalById(goalId)?.steps.where((s) => s.id == stepId).firstOrNull;
 
-  void addGoal({required String title, String priorityLabel = 'Normal priority', String targetLabel = 'Target: Dec 30'}) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return;
-    final id = 'goal-${DateTime.now().millisecondsSinceEpoch}';
-    state = [
-      GoalItem(
-        id: id,
-        title: trimmed,
-        shortTitle: trimmed.length > 18 ? '${trimmed.substring(0, 18)}…' : trimmed,
-        description: 'Custom goal added to your active workspace.',
-        status: GoalStatus.active,
-        priorityLabel: priorityLabel,
-        targetLabel: targetLabel,
-        roadmapTitle: trimmed,
-        completedSteps: 0,
-        totalSteps: 4,
-        nextStepTitle: 'Outline milestones & first tasks',
-        nextStepStage: 'Stage 1 · Getting started',
-        sessionsThisWeek: 1,
-        plannedThisWeek: const Duration(minutes: 45),
-      ),
-      ...state,
-    ];
+  Future<String> addGoal({
+    required String title,
+    GoalPriority priority = GoalPriority.normal,
+    LifeDomain? category,
+    DateTime? targetDate,
+  }) => _mutate(
+    () => _repo.createGoal(title: title.trim(), priority: priority, category: category, targetDate: targetDate),
+  );
+
+  Future<void> setStatus(String goalId, GoalLifecycle status) => _mutate(() => _repo.setStatus(goalId, status));
+
+  Future<void> deleteGoal(String goalId) => _mutate(() => _repo.deleteGoal(goalId));
+
+  void _edit(GoalItem Function(GoalItem) change, String goalId) {
+    final goals = state.value;
+    if (goals != null) state = AsyncData([for (final g in goals) g.id == goalId ? change(g) : g]);
   }
 
-  void toggleGoalStatus(String goalId, GoalStatus status) {
-    state = [for (final g in state) g.id == goalId ? g.copyWith(status: status) : g];
+  Future<void> toggleStepComplete(String goalId, String stepId) async {
+    final goal = goalById(goalId);
+    final step = stepById(goalId, stepId);
+    if (goal?.roadmapId == null || step == null) return;
+    final next = step.status == StepStatus.completed ? StepProgress.todo : StepProgress.completed;
+    await _mutate(() => _repo.setStepProgress(goal!.roadmapId!, stepId, next));
   }
 
-  void toggleStepComplete(String goalId, String stepId) {
-    state = [
-      for (final g in state)
-        if (g.id == goalId) _completeStepInGoal(g, stepId) else g,
-    ];
-  }
+  Future<void> skipStep(String goalId, String stepId) =>
+      _mutate(() => _repo.setStepProgress(goalById(goalId)!.roadmapId!, stepId, StepProgress.skipped));
 
-  GoalItem _completeStepInGoal(GoalItem goal, String stepId) {
-    final idx = goal.steps.indexWhere((s) => s.id == stepId);
-    if (idx < 0) return goal;
-    final target = goal.steps[idx];
-    final markingDone = target.status != StepStatus.completed;
-    final updatedSteps = <RoadmapStep>[];
-    var promotedNext = false;
-    for (var i = 0; i < goal.steps.length; i++) {
-      final s = goal.steps[i];
-      if (i == idx) {
-        updatedSteps.add(s.copyWith(status: markingDone ? StepStatus.completed : StepStatus.current));
-      } else if (markingDone && !promotedNext && i > idx && s.status == StepStatus.upcoming) {
-        promotedNext = true;
-        updatedSteps.add(s.copyWith(status: StepStatus.current));
-      } else {
-        updatedSteps.add(s);
-      }
-    }
-    final nextCurrent = updatedSteps.where((s) => s.status == StepStatus.current).firstOrNull;
-    final delta = markingDone ? 1 : -1;
-    return goal.copyWith(
-      completedSteps: (goal.completedSteps + delta).clamp(0, goal.totalSteps),
-      nextStepTitle: nextCurrent?.title ?? goal.nextStepTitle,
-      steps: updatedSteps,
-    );
-  }
+  /// Adds a step, creating the goal's roadmap first when it has none.
+  Future<void> addStep(String goalId, StepInput step) => _mutate(() async {
+    final goal = goalById(goalId)!;
+    final roadmapId = goal.roadmapId ?? await _repo.createRoadmap(goalId: goalId, title: goal.title);
+    await _repo.addStep(roadmapId, step);
+  });
 
-  void toggleTask(String goalId, String stepId, String taskId) {
-    state = [
-      for (final g in state)
-        if (g.id == goalId)
-          g.copyWith(
-            steps: [
-              for (final s in g.steps)
-                if (s.id == stepId)
-                  s.copyWith(
-                    tasks: [
-                      for (final t in s.tasks) t.id == taskId ? t.copyWith(completed: !t.completed) : t,
-                    ],
-                  )
-                else
-                  s,
-            ],
-          )
-        else
-          g,
-    ];
-  }
+  Future<void> updateStep(String goalId, String stepId, StepInput step) =>
+      _mutate(() => _repo.updateStep(goalById(goalId)!.roadmapId!, stepId, step));
 
+  Future<String> addResource(ResourceInput resource) => _mutate(() => _repo.addResource(resource));
+
+  Future<void> deleteResource(String resourceId) => _mutate(() => _repo.deleteResource(resourceId));
+
+  Future<void> deleteStep(String goalId, String stepId) =>
+      _mutate(() => _repo.deleteStep(goalById(goalId)!.roadmapId!, stepId));
+
+  /// S07: saves the roadmap described during onboarding, replacing the one saved earlier in onboarding (no steps yet).
+  Future<String> saveOnboardingRoadmap({
+    required String goalId,
+    required String title,
+    required String description,
+    String? replacing,
+  }) => _mutate(() async {
+    if (replacing != null) await _repo.deleteRoadmap(replacing);
+    return _repo.createRoadmap(goalId: goalId, title: title, description: description);
+  });
+
+  // shortcut: step tasks are local until the tasks API exists (planning.md Phase 7).
+  void toggleTask(String goalId, String stepId, String taskId) => _edit(
+    (g) => g.copyWith(
+      steps: [
+        for (final s in g.steps)
+          s.id == stepId
+              ? s.copyWith(tasks: [for (final t in s.tasks) t.id == taskId ? t.copyWith(completed: !t.completed) : t])
+              : s,
+      ],
+    ),
+    goalId,
+  );
+
+  // shortcut: step tasks are local until the tasks API exists (planning.md Phase 7).
   void addTaskToStep(String goalId, String stepId, String title) {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
-    state = [
-      for (final g in state)
-        if (g.id == goalId)
-          g.copyWith(
-            steps: [
-              for (final s in g.steps)
-                if (s.id == stepId)
-                  s.copyWith(
-                    tasks: [
-                      ...s.tasks,
-                      StepTaskItem(
-                        id: 'task-${DateTime.now().millisecondsSinceEpoch}',
-                        title: trimmed,
-                        subtitle: 'Unscheduled · 45 min estimate',
-                      ),
-                    ],
-                  )
-                else
-                  s,
-            ],
-          )
-        else
-          g,
-    ];
+    final task = StepTaskItem(
+      id: 'task-${DateTime.now().millisecondsSinceEpoch}',
+      title: trimmed,
+      subtitle: 'Unscheduled · 45 min estimate',
+    );
+    _edit(
+      (g) => g.copyWith(
+        steps: [
+          for (final s in g.steps) s.id == stepId ? s.copyWith(tasks: [...s.tasks, task]) : s,
+        ],
+      ),
+      goalId,
+    );
   }
 }
 
-class FixtureGoalsRepository implements GoalsRepository {
+/// Maps an API goal to the UI model. Scheduler-derived fields (sessions, upcoming work) stay empty until Phase 8.
+GoalItem goalFromApi(Map<String, dynamic> json) {
+  final title = json['title'] as String;
+  final target = json['target_date'] as String?;
+  final status = switch (json['status'] as String) {
+    'active' => GoalStatus.active,
+    'completed' => GoalStatus.completed,
+    _ => GoalStatus.planned,
+  };
+  final completedAt = json['completed_at'] as String?;
+  return GoalItem(
+    id: json['id'] as String,
+    title: title,
+    shortTitle: title.length > 18 ? '${title.substring(0, 18)}…' : title,
+    description: json['description'] as String? ?? '',
+    status: status,
+    priorityLabel: GoalPriority.values.byName(json['priority'] as String).label,
+    targetLabel: target == null ? 'No target date' : 'Target: ${DateFormat.MMMd().format(DateTime.parse(target))}',
+    roadmapTitle: title,
+    completedSteps: 0,
+    totalSteps: 0,
+    nextStepTitle: '',
+    nextStepStage: '',
+    sessionsThisWeek: 0,
+    plannedThisWeek: Duration.zero,
+    completedDateLabel: completedAt == null ? null : DateFormat.MMMd().format(DateTime.parse(completedAt).toLocal()),
+  );
+}
+
+/// Roadmap items (flat, ordered per level) → steps in reading order: each item followed by its sub-items.
+List<RoadmapStep> stepsFromApi(List<Map<String, dynamic>> items) {
+  final children = <String?, List<Map<String, dynamic>>>{};
+  for (final i in items) {
+    children.putIfAbsent(i['parent_item_id'] as String?, () => []).add(i);
+  }
+  final ordered = <Map<String, dynamic>>[];
+  void visit(String? parent) {
+    final level = [...?children[parent]]..sort((a, b) => (a['position'] as int).compareTo(b['position'] as int));
+    for (final i in level) {
+      ordered.add(i);
+      visit(i['id'] as String);
+    }
+  }
+
+  visit(null);
+  return [
+    for (final (n, i) in ordered.indexed)
+      RoadmapStep(
+        id: i['id'] as String,
+        number: n + 1,
+        title: i['title'] as String,
+        description: i['description'] as String? ?? '',
+        status: switch (i['status'] as String) {
+          'completed' => StepStatus.completed,
+          'skipped' => StepStatus.skipped,
+          _ => StepStatus.upcoming,
+        },
+        estimated: Duration(minutes: i['estimated_minutes'] as int? ?? 0),
+        logged: Duration.zero,
+      ),
+  ];
+}
+
+class ApiGoalsRepository implements GoalsRepository {
+  ApiGoalsRepository(this._api);
+
+  final Dio _api;
+
   @override
-  List<GoalItem> initialGoals() {
-    const sharedResources = [
-      LearningResource(
-        id: 'res-py-docs',
-        title: 'Python Official Docs: Data Structures',
-        meta: 'Documentation · Active review',
-        icon: Symbols.menu_book,
-      ),
-      LearningResource(
-        id: 'res-leetcode-trees',
-        title: 'LeetCode Trees & Graphs Problem Set',
-        meta: 'Problem set · 4 of 8 solved',
-        icon: Symbols.code,
-      ),
+  Future<List<GoalItem>> fetchGoals() => _guard(() async {
+    // shortcut: first 100 goals/roadmaps and one items request per roadmap; add paging or a bulk endpoint at scale.
+    final page = {'limit': 100};
+    final (goals, roadmaps, resources) = await (
+      _api.get<Map<String, dynamic>>('/goals', queryParameters: page),
+      _api.get<Map<String, dynamic>>('/roadmaps', queryParameters: page),
+      _api.get<Map<String, dynamic>>('/resources', queryParameters: page),
+    ).wait;
+    final links = (resources.data!['items'] as List).cast<Map<String, dynamic>>();
+    List<LearningResource> linkedTo(String key, Set<String> ids) => [
+      for (final r in links)
+        if ((r[key] as List).any(ids.contains)) resourceFromApi(r),
     ];
-
-    const mlGoalSteps = [
-      RoadmapStep(
-        id: 'step-01',
-        number: 1,
-        title: 'Python Syntax & Foundations',
-        description: 'Variables, generators, memory lifecycle, and object orientation primitives.',
-        status: StepStatus.completed,
-        estimated: Duration(hours: 3, minutes: 30),
-        logged: Duration(hours: 3, minutes: 30),
-      ),
-      RoadmapStep(
-        id: 'step-02',
-        number: 2,
-        title: 'Binary Search Trees Implementation',
-        description:
-            'Implement recursive binary search, tree traversals (in-order, pre-order, post-order), and node balance factor calculations.',
-        status: StepStatus.current,
-        estimated: Duration(hours: 4, minutes: 30),
-        logged: Duration(hours: 1, minutes: 45),
-        plannedSummary: '2 sessions (2h 45m)',
-        sessionsPlannedCount: 2,
-        adaptiveNote:
-            'Tree Traversal Practice was moved to Friday to preserve your evening study window after lecture overtime.',
-        dependsOnLabel: 'Step 01',
-        nextStepLabel: 'Step 03',
-        tasks: [
-          StepTaskItem(
-            id: 'task-bst-classes',
-            title: 'Define Node and BinarySearchTree classes',
-            subtitle: 'Completed · 45 min',
-            completed: true,
-          ),
-          StepTaskItem(
-            id: 'task-bst-insert',
-            title: 'Recursive insertion & search algorithms',
-            subtitle: 'Completed · 60 min',
-            completed: true,
-          ),
-          StepTaskItem(
-            id: 'task-bst-traversals',
-            title: 'In-order, pre-order & post-order traversals',
-            subtitle: 'Completed · 30 min',
-            completed: true,
-          ),
-          StepTaskItem(
-            id: 'task-bst-delete',
-            title: 'Delete node operation & edge cases',
-            subtitle: 'Scheduled Today · 45 min',
-            isCurrent: true,
-            badge: 'Today 17:00',
-          ),
-          StepTaskItem(
-            id: 'task-bst-balance',
-            title: 'Tree height and balance factor check',
-            subtitle: 'Scheduled Tomorrow · 14:30 · 60 min',
-          ),
-          StepTaskItem(
-            id: 'task-bst-leetcode',
-            title: 'LeetCode: 5 practice tree traversal problems',
-            subtitle: 'Scheduled Friday · 16:00 · 45 min',
-          ),
-        ],
-        scheduledSessions: [
-          ScheduledStepSession(
-            taskId: 'task-bst-delete',
-            title: 'Delete node operation & edge cases',
-            timeLabel: 'Today · 17:00 – 17:45 (45 min)',
-          ),
-          ScheduledStepSession(
-            taskId: 'task-bst-balance',
-            title: 'Tree height and balance factor check',
-            timeLabel: 'Tomorrow · 14:30 – 15:30 (1h)',
-          ),
-          ScheduledStepSession(
-            taskId: 'task-bst-leetcode',
-            title: 'LeetCode: 5 practice problems',
-            timeLabel: 'Friday · 16:00 – 16:45 (45 min)',
-          ),
-        ],
-        resources: sharedResources,
-      ),
-      RoadmapStep(
-        id: 'step-03',
-        number: 3,
-        title: 'Linear Algebra & Vector Operations',
-        description: 'Matrix transformations, dot products, and vectorized operations.',
-        status: StepStatus.upcoming,
-        estimated: Duration(hours: 3),
-        logged: Duration.zero,
-        sessionsPlannedCount: 2,
-        dependsOnLabel: 'Step 02',
-        nextStepLabel: 'Step 04',
-      ),
-      RoadmapStep(
-        id: 'step-04',
-        number: 4,
-        title: 'NumPy & Pandas Data Pipeline',
-        description: 'Cleaning structured datasets and computing correlation matrices.',
-        status: StepStatus.upcoming,
-        estimated: Duration(hours: 5),
-        logged: Duration.zero,
-        sessionsPlannedCount: 4,
-      ),
-      RoadmapStep(
-        id: 'step-05',
-        number: 5,
-        title: 'Neural Network Architectures',
-        description: 'Forward passes, backpropagation, and loss functions from scratch.',
-        status: StepStatus.milestone,
-        estimated: Duration(hours: 6),
-        logged: Duration.zero,
-      ),
-    ];
-
+    final roadmapByGoal = <String, Map<String, dynamic>>{};
+    for (final r in (roadmaps.data!['items'] as List).cast<Map<String, dynamic>>()) {
+      roadmapByGoal.putIfAbsent(r['goal_id'] as String, () => r); // oldest roadmap per goal
+    }
+    final items = await Future.wait([
+      for (final r in roadmapByGoal.values) _api.get<List<dynamic>>('/roadmaps/${r['id']}/items'),
+    ]);
+    final itemsByRoadmap = {
+      for (final (i, r) in roadmapByGoal.values.indexed) r['id'] as String: items[i].data!.cast<Map<String, dynamic>>(),
+    };
     return [
-      const GoalItem(
-        id: 'goal-python-ml',
-        title: 'Python & Machine Learning',
-        shortTitle: 'Python & ML',
-        description:
-            'Master core concepts through practical modeling, neural network architectures, and backend implementation.',
-        status: GoalStatus.active,
-        priorityLabel: 'High priority',
-        targetLabel: 'Target: Nov 30',
-        roadmapTitle: 'Python to ML Foundations',
-        completedSteps: 8,
-        totalSteps: 20,
-        nextStepTitle: 'Python: Binary Search Trees Implementation',
-        nextStepStage: 'Stage 2 · Core Data Structures',
-        sessionsThisWeek: 3,
-        plannedThisWeek: Duration(hours: 4, minutes: 15),
-        adaptiveNote:
-            'A missed session was moved to Thursday so your target date of Nov 30 remains realistic and protected.',
-        steps: mlGoalSteps,
-        resources: [
-          LearningResource(
-            id: 'res-py-oop',
-            title: 'Python Official Docs & OOP Spec',
-            meta: 'Documentation · Active · 60% reviewed',
-            icon: Symbols.menu_book,
-          ),
-          LearningResource(
-            id: 'res-lc-trees',
-            title: 'LeetCode Trees & Graphs Problem Set',
-            meta: 'Problem set · Active · 8 of 15 solved',
-            icon: Symbols.code,
-          ),
-          LearningResource(
-            id: 'res-fastapi',
-            title: 'FastAPI Backend Architecture Guide',
-            meta: 'Reference book · Not started',
-            icon: Symbols.auto_stories,
-          ),
-        ],
-        upcomingWork: [
-          UpcomingGoalWork(
-            taskId: 'task-bst-delete',
-            timeLabel: 'Today · 17:00 – 18:15 (1h 15m)',
-            title: 'Python: Data Structures & OOP',
-            stepTag: 'Step 02',
-            isHighlighted: true,
-          ),
-          UpcomingGoalWork(
-            taskId: 'task-bst-balance',
-            timeLabel: 'Tomorrow · 14:30 – 16:00 (1h 30m)',
-            title: 'Binary Search Trees Implementation',
-            stepTag: 'Step 02',
-          ),
-          UpcomingGoalWork(
-            taskId: 'task-bst-leetcode',
-            timeLabel: 'Friday · 16:00 – 17:30 (1h 30m)',
-            title: 'Tree Traversal Practice & Edge Cases',
-          ),
-        ],
-      ),
-      const GoalItem(
-        id: 'goal-semester-exam',
-        title: 'Semester Exam Preparation',
-        shortTitle: 'Semester Exams',
-        description: 'Comprehensive review and retention practice for core university engineering modules.',
-        status: GoalStatus.active,
-        priorityLabel: 'Normal priority',
-        targetLabel: 'Target: Dec 15',
-        roadmapTitle: 'Distributed Systems & Core Prep',
-        completedSteps: 12,
-        totalSteps: 18,
-        nextStepTitle: 'ML Basics: Linear Algebra Refresh',
-        nextStepStage: 'Stage 3 · Vectors & Matrices',
-        sessionsThisWeek: 2,
-        plannedThisWeek: Duration(hours: 2),
-        steps: [
-          RoadmapStep(
-            id: 'step-exam-1',
-            number: 1,
-            title: 'ML Basics: Linear Algebra Refresh',
-            description: 'Eigenvalues, matrix multiplication, and vector spaces.',
-            status: StepStatus.current,
-            estimated: Duration(hours: 2),
-            logged: Duration(minutes: 45),
-            plannedSummary: '2 sessions (2h 00m)',
-            sessionsPlannedCount: 2,
-            tasks: [
-              StepTaskItem(
-                id: 'task-linear-algebra',
-                title: 'Vectors & matrix dot product drills',
-                subtitle: 'Scheduled Today · 20:30 · 45 min',
-                isCurrent: true,
-                badge: 'Today 20:30',
-              ),
-            ],
-          ),
-        ],
-      ),
-      const GoalItem(
-        id: 'goal-portfolio',
-        title: 'Build Personal Portfolio',
-        shortTitle: 'Portfolio',
-        description: 'Design and ship a clean personal site highlighting engineering case studies.',
-        status: GoalStatus.planned,
-        priorityLabel: 'Planned',
-        targetLabel: 'No target date',
-        roadmapTitle: 'Design to Deploy',
-        completedSteps: 1,
-        totalSteps: 8,
-        nextStepTitle: 'Portfolio architecture & wireframes',
-        nextStepStage: 'Stage 1 · Structure',
-        sessionsThisWeek: 0,
-        plannedThisWeek: Duration.zero,
-        queuedHint: '1 session queued for next week · Tap to activate',
-      ),
-      const GoalItem(
-        id: 'goal-python-fundamentals',
-        title: 'Python Fundamentals',
-        shortTitle: 'Python Basics',
-        description: 'Core syntax, data types, and standard library fluency.',
-        status: GoalStatus.completed,
-        priorityLabel: 'Completed',
-        targetLabel: 'Completed Sep 12',
-        roadmapTitle: 'Python Fundamentals',
-        completedSteps: 14,
-        totalSteps: 14,
-        nextStepTitle: 'Completed',
-        nextStepStage: 'All stages finished',
-        sessionsThisWeek: 0,
-        plannedThisWeek: Duration.zero,
-        completedDateLabel: 'Completed Sep 12 · 14 of 14 steps',
-      ),
+      for (final g in (goals.data!['items'] as List).cast<Map<String, dynamic>>())
+        _withResources(_withRoadmap(goalFromApi(g), roadmapByGoal[g['id']], itemsByRoadmap), linkedTo),
     ];
+  });
+
+  /// A step shows its own links; the goal shows its links plus its steps' links.
+  static GoalItem _withResources(GoalItem goal, List<LearningResource> Function(String key, Set<String> ids) linkedTo) {
+    final steps = [
+      for (final s in goal.steps) s.copyWith(resources: linkedTo('roadmap_item_ids', {s.id})),
+    ];
+    final seen = <String>{};
+    return goal.copyWith(
+      steps: steps,
+      resources: [
+        ...linkedTo('goal_ids', {goal.id}),
+        ...linkedTo('roadmap_item_ids', {for (final s in steps) s.id}),
+      ].where((r) => seen.add(r.id)).toList(),
+    );
+  }
+
+  @override
+  Future<String> addResource(ResourceInput r) => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>(
+      '/resources',
+      data: {
+        'title': ?r.title,
+        'url': ?r.url,
+        'type': r.type.name,
+        'goal_ids': [?r.goalId],
+        'roadmap_item_ids': [?r.stepId],
+      },
+    );
+    return res.data!['id'] as String;
+  });
+
+  @override
+  Future<void> deleteResource(String resourceId) => _guard(() => _api.delete<void>('/resources/$resourceId'));
+
+  static GoalItem _withRoadmap(
+    GoalItem goal,
+    Map<String, dynamic>? roadmap,
+    Map<String, List<Map<String, dynamic>>> itemsByRoadmap,
+  ) {
+    if (roadmap == null) return goal;
+    final id = roadmap['id'] as String;
+    return withSteps(goal, stepsFromApi(itemsByRoadmap[id]!), roadmapId: id, roadmapTitle: roadmap['title'] as String);
+  }
+
+  @override
+  Future<String> createRoadmap({required String goalId, required String title, String? description}) =>
+      _guard(() async {
+        final r = await _api.post<Map<String, dynamic>>(
+          '/roadmaps',
+          data: {'goal_id': goalId, 'title': title, 'description': ?description},
+        );
+        return r.data!['id'] as String;
+      });
+
+  @override
+  Future<void> deleteRoadmap(String roadmapId) => _guard(() => _api.delete<void>('/roadmaps/$roadmapId'));
+
+  @override
+  Future<void> addStep(String roadmapId, StepInput step) =>
+      _guard(() => _api.post<void>('/roadmaps/$roadmapId/items', data: _stepBody(step)));
+
+  @override
+  Future<void> updateStep(String roadmapId, String stepId, StepInput step) =>
+      _guard(() => _api.patch<void>('/roadmaps/$roadmapId/items/$stepId', data: _stepBody(step)));
+
+  @override
+  Future<void> setStepProgress(String roadmapId, String stepId, StepProgress progress) =>
+      _guard(() => _api.patch<void>('/roadmaps/$roadmapId/items/$stepId', data: {'status': progress.name}));
+
+  @override
+  Future<void> deleteStep(String roadmapId, String stepId) =>
+      _guard(() => _api.delete<void>('/roadmaps/$roadmapId/items/$stepId'));
+
+  static Map<String, dynamic> _stepBody(StepInput step) => {
+    'title': step.title,
+    'description': step.description,
+    'estimated_minutes': step.estimatedMinutes,
+  };
+
+  @override
+  Future<String> createGoal({
+    required String title,
+    GoalPriority priority = GoalPriority.normal,
+    LifeDomain? category,
+    DateTime? targetDate,
+  }) => _guard(() async {
+    final r = await _api.post<Map<String, dynamic>>(
+      '/goals',
+      data: {
+        'title': title,
+        'priority': priority.name,
+        'category': ?category?.name,
+        'target_date': ?(targetDate == null ? null : DateFormat('yyyy-MM-dd').format(targetDate)),
+      },
+    );
+    return r.data!['id'] as String;
+  });
+
+  @override
+  Future<void> setStatus(String goalId, GoalLifecycle status) =>
+      _guard(() => _api.patch<void>('/goals/$goalId', data: {'status': status.name}));
+
+  @override
+  Future<void> deleteGoal(String goalId) => _guard(() => _api.delete<void>('/goals/$goalId'));
+
+  Future<T> _guard<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
   }
 }

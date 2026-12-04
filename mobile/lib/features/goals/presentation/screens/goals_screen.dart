@@ -10,7 +10,9 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../onboarding/domain/onboarding_models.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
 
@@ -27,7 +29,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 
   void _openNewGoalSheet() {
     final controller = TextEditingController();
-    var priority = 'Normal priority';
+    var priority = GoalPriority.normal;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -65,9 +67,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               Wrap(
                 spacing: AppSpacing.sm,
                 children: [
-                  for (final p in ['High priority', 'Normal priority', 'Low priority'])
+                  for (final p in GoalPriority.values.reversed)
                     ChoiceChip(
-                      label: Text(p),
+                      label: Text(p.label),
                       selected: priority == p,
                       selectedColor: AppColors.accentSubtle,
                       onSelected: (_) => setSheetState(() => priority = p),
@@ -76,10 +78,13 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
                   if (controller.text.trim().isEmpty) return;
-                  ref.read(goalsProvider.notifier).addGoal(title: controller.text, priorityLabel: priority);
-                  Navigator.pop(sheetCtx);
+                  final saved = await runGuarded(
+                    ctx,
+                    () => ref.read(goalsProvider.notifier).addGoal(title: controller.text, priority: priority),
+                  );
+                  if (saved && sheetCtx.mounted) Navigator.pop(sheetCtx);
                 },
                 child: const Text('Add goal'),
               ),
@@ -92,7 +97,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final goals = ref.watch(goalsProvider);
+    final async = ref.watch(goalsProvider);
+    final ready = async.hasValue;
+    final goals = async.value ?? const <GoalItem>[];
     final active = goals.where((g) => g.status == GoalStatus.active).toList();
     final planned = goals.where((g) => g.status == GoalStatus.planned).toList();
     final completed = goals.where((g) => g.status == GoalStatus.completed).toList();
@@ -193,7 +200,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                         ),
                         TextSpan(
-                          text: ' across ${active.length} active ${active.length == 1 ? 'goal' : 'goals'}. '
+                          text:
+                              ' across ${active.length} active ${active.length == 1 ? 'goal' : 'goals'}. '
                               'Kairon adapts roadmap pacing to your timetable.',
                         ),
                       ],
@@ -205,7 +213,11 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          if (_filter == GoalStatus.active) ...[
+          if (!ready)
+            async.hasError
+                ? LoadError(what: 'your goals', onRetry: () => ref.invalidate(goalsProvider))
+                : const LoadingSkeleton(),
+          if (ready && _filter == GoalStatus.active) ...[
             if (active.isEmpty)
               _EmptyGoals(onAction: _openNewGoalSheet)
             else
@@ -213,12 +225,13 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 _ActiveGoalCard(
                   goal: g,
                   onTap: () => context.push(AppRoutes.goalDetailPath(g.id)),
-                  onPause: () => ref.read(goalsProvider.notifier).toggleGoalStatus(g.id, GoalStatus.planned),
+                  onPause: () =>
+                      runGuarded(context, () => ref.read(goalsProvider.notifier).setStatus(g.id, GoalLifecycle.paused)),
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
           ],
-          if (_filter == GoalStatus.active || _filter == GoalStatus.planned) ...[
+          if (ready && (_filter == GoalStatus.active || _filter == GoalStatus.planned)) ...[
             Row(
               children: [
                 Expanded(child: Text('Planned', style: AppTypography.headlineSm)),
@@ -232,13 +245,14 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
             for (final g in planned) ...[
               _PlannedGoalCard(
                 goal: g,
-                onActivate: () => ref.read(goalsProvider.notifier).toggleGoalStatus(g.id, GoalStatus.active),
+                onActivate: () =>
+                    runGuarded(context, () => ref.read(goalsProvider.notifier).setStatus(g.id, GoalLifecycle.active)),
                 onTap: () => context.push(AppRoutes.goalDetailPath(g.id)),
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
           ],
-          if (_filter == GoalStatus.active || _filter == GoalStatus.completed) ...[
+          if (ready && (_filter == GoalStatus.active || _filter == GoalStatus.completed)) ...[
             Row(
               children: [
                 Expanded(child: Text('Completed', style: AppTypography.headlineSm)),
@@ -269,12 +283,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 }
 
 class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-  });
+  const _FilterPill({required this.label, required this.count, required this.selected, required this.onTap});
 
   final String label;
   final int count;

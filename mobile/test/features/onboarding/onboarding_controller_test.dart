@@ -19,11 +19,12 @@ void main() {
     expect(ResourceDraft.fromInput('Hands-On Machine Learning', ResourceType.book).title, 'Hands-On Machine Learning');
   });
 
-  test('addResource rejects blank and oversized input', () {
-    expect(controller.addResource('   ', ResourceType.course), isFalse);
-    expect(controller.addResource('x' * 301, ResourceType.course), isFalse);
-    expect(controller.addResource(' CS50 ', ResourceType.course), isTrue);
-    expect(container.read(onboardingControllerProvider).resources.single.title, 'CS50');
+  test('addResource keeps the saved id; removeResourceAt drops it', () {
+    controller.addResource(ResourceDraft.fromInput(' CS50 ', ResourceType.course).withId('r1'));
+    final saved = container.read(onboardingControllerProvider).resources.single;
+    expect((saved.title, saved.id), ('CS50', 'r1'));
+    controller.removeResourceAt(0);
+    expect(container.read(onboardingControllerProvider).resources, isEmpty);
   });
 
   test('setRoadmap trims and caps the description', () {

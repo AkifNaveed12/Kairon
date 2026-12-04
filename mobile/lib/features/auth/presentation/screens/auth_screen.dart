@@ -13,6 +13,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/kairon_wordmark.dart';
 import '../../../../shared/widgets/or_divider.dart';
 import '../../data/auth_repository.dart';
+import '../../domain/auth_models.dart';
 
 /// S03 — choose a sign-in method.
 class AuthScreen extends ConsumerWidget {
@@ -20,13 +21,12 @@ class AuthScreen extends ConsumerWidget {
 
   Future<void> _google(BuildContext context, WidgetRef ref) async {
     try {
+      // On success the router's auth redirect moves on to Splash → onboarding or Today.
       await ref.read(authControllerProvider.notifier).signInWithGoogle();
-      if (context.mounted) context.push(AppRoutes.onboardingDomains);
-    } catch (_) {
+    } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Google sign-in didn’t complete. Try again or use email.')));
+      final message = e is AuthFailure ? e.message : 'Google sign-in didn’t complete. Try again or use email.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

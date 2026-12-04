@@ -29,10 +29,12 @@ enum GoalPriority {
 
 @immutable
 class GoalDraft {
-  const GoalDraft({required this.title, this.category, this.targetDate, this.priority = GoalPriority.normal});
+  const GoalDraft({required this.title, this.category, this.targetDate, this.priority = GoalPriority.normal, this.id});
 
   static const maxTitleLength = 120;
 
+  /// Server id once saved (planning.md Phase 3); null for a draft that isn't persisted.
+  final String? id;
   final String title;
   final LifeDomain? category;
   final DateTime? targetDate;
@@ -43,10 +45,12 @@ class GoalDraft {
 /// (AI + validation + user confirmation) turns it into stages later.
 @immutable
 class RoadmapDraft {
-  const RoadmapDraft({required this.description, this.goalTitle});
+  const RoadmapDraft({required this.description, this.goalTitle, this.id});
 
   static const maxDescriptionLength = 400;
 
+  /// Server id once saved (planning.md Phase 4).
+  final String? id;
   final String description;
   final String? goalTitle;
 }
@@ -66,7 +70,7 @@ enum ResourceType {
 
 @immutable
 class ResourceDraft {
-  const ResourceDraft({required this.title, required this.type, this.url});
+  const ResourceDraft({required this.title, required this.type, this.url, this.id});
 
   static const maxInputLength = 300;
 
@@ -79,9 +83,13 @@ class ResourceDraft {
     return ResourceDraft(title: isLink ? uri.host : text, type: type, url: isLink ? uri : null);
   }
 
+  /// Server id once saved (planning.md Phase 5).
+  final String? id;
   final String title;
   final ResourceType type;
   final Uri? url;
+
+  ResourceDraft withId(String id) => ResourceDraft(title: title, type: type, url: url, id: id);
 }
 
 /// Everything collected during onboarding, held client-side until the

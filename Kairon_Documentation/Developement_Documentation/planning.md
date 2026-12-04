@@ -144,7 +144,7 @@ Production.
 
 Only code that has successfully passed the `test` and `dev` gates may reach `main`.
 
-> **Action at the start of Phase 1:** the `test` and `dev` branches do not exist yet (frontend work was merged straight to `main`). Create both from `main`, protect `main` and `dev` on GitHub, and from then on follow this flow strictly.
+> **Phase 1 status:** `test` and `dev` were created locally from `main` on 2026-12-03; push them and add GitHub protection. Original note: the `test` and `dev` branches did not exist yet (frontend work was merged straight to `main`). Create both from `main`, protect `main` and `dev` on GitHub, and from then on follow this flow strictly.
 
 ---
 
@@ -428,9 +428,9 @@ The Flutter app already reads all data through repository interfaces. Each phase
 
 | Flutter provider (fixture today) | Replaced in |
 |---|---|
-| Auth buttons → skip to onboarding (`auth_screen.dart`, `splash_screen.dart`) | Phase 1 |
+| ~~Auth buttons → skip to onboarding~~ — replaced by `SupabaseAuthRepository` + router redirect (`feature/auth-foundation`) | Phase 1 ✅ |
 | `onboardingControllerProvider` (in-memory draft) | Phases 1–5 (persisted per entity), submitted in Phase 8 |
-| `goalsRepositoryProvider` → `FixtureGoalsRepository` | Phases 3–4 |
+| ~~`goalsRepositoryProvider` → `FixtureGoalsRepository`~~ — replaced by `ApiGoalsRepository` (fixture now lives in `mobile/test/support`) | Phase 3 ✅ (steps/resources Phases 4–5) |
 | `taskRepositoryProvider` → `FixtureTaskRepository` | Phase 7 |
 | `planRepositoryProvider` → `FixturePlanRepository` (S10–S13, S20–S21) | Phases 8–9 |
 | Focus timer local state (S18) → session records (S19) | Phase 7 |
@@ -453,7 +453,7 @@ Some backend phases need a screen that was never designed in Stitch. These are f
 ```text
 Email sign-in / sign-up form          → built (/auth/email)
 Settings / Profile (account, sign-out, delete account) → built (Settings tab)
-Manual fixed-commitment entry sheet   → Phase 2
+Manual fixed-commitment entry sheet   → built (S05 "Add manually", Phase 2)
 Resources tab (library)               → built (Resources tab; add/edit sheets in Phase 5)
 Planning preferences editors (Settings rows exist) → Phase 10
 Voice input sheet                     → Phase 12

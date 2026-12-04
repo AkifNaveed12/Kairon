@@ -9,11 +9,19 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
+import '../widgets/goal_unavailable.dart';
+import '../widgets/step_sheet.dart';
+import '../widgets/weekly_target_sheet.dart';
+import '../../data/weekly_targets_repository.dart';
+import '../../../resources/presentation/link_sheet.dart';
+import '../../../../shared/widgets/open_link.dart';
 
 /// S15 — Goal detail & Roadmap progression (DESIGN.md §14 S15).
 class GoalDetailScreen extends ConsumerWidget {
@@ -24,7 +32,9 @@ class GoalDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goals = ref.watch(goalsProvider);
-    final goal = goals.where((g) => g.id == goalId).firstOrNull ?? goals.first;
+    final goal = goals.value?.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return GoalUnavailable(goals: goals);
+    final notifier = ref.read(goalsProvider.notifier);
 
     return Scaffold(
       appBar: WorkspaceDetailAppBar(
@@ -36,15 +46,20 @@ class GoalDetailScreen extends ConsumerWidget {
             child: const Text('Edit goal'),
           ),
           PopupMenuItem(
-            value: () => ref.read(goalsProvider.notifier).toggleGoalStatus(
-                  goal.id,
-                  goal.status == GoalStatus.active ? GoalStatus.planned : GoalStatus.active,
-                ),
+            value: () => runGuarded(
+              context,
+              () => notifier.setStatus(
+                goal.id,
+                goal.status == GoalStatus.active ? GoalLifecycle.paused : GoalLifecycle.active,
+              ),
+            ),
             child: Text(goal.status == GoalStatus.active ? 'Pause goal' : 'Resume goal'),
           ),
           PopupMenuItem(
-            // shortcut: Archive goal needs backend persistence.
-            value: () => showNotYetAvailable(context, 'Archive goal'),
+            value: () async {
+              final router = GoRouter.of(context);
+              if (await runGuarded(context, () => notifier.setStatus(goal.id, GoalLifecycle.archived))) router.pop();
+            },
             child: const Text('Archive goal'),
           ),
         ],
@@ -67,8 +82,7 @@ class GoalDetailScreen extends ConsumerWidget {
                 color: AppColors.surfaceElevated,
                 borderRadius: AppRadii.full,
                 child: InkWell(
-                  // shortcut: Add step dialog is Wave 2.
-                  onTap: () => showNotYetAvailable(context, 'Add roadmap step'),
+                  onTap: () => showStepSheet(context, onSave: (input) => notifier.addStep(goal.id, input)),
                   borderRadius: AppRadii.full,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 7),
@@ -105,17 +119,20 @@ class GoalDetailScreen extends ConsumerWidget {
               _RoadmapStepCard(
                 step: step,
                 onTap: () => context.push(AppRoutes.stepDetailPath(goal.id, step.id)),
-                onToggleComplete: () => ref.read(goalsProvider.notifier).toggleStepComplete(goal.id, step.id),
+                onToggleComplete: () => runGuarded(context, () => notifier.toggleStepComplete(goal.id, step.id)),
               ),
             ],
-          if (goal.resources.isNotEmpty) ...[
+          ...[
             const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(child: Text('Resources (${goal.resources.length})', style: AppTypography.headlineMd)),
                 TextButton(
-                  // shortcut: Add resource link sheet is Wave 2.
-                  onPressed: () => showNotYetAvailable(context, 'Add link'),
+                  onPressed: () => showLinkSheet(
+                    context,
+                    onSave: (url, title, type) =>
+                        notifier.addResource((title: title, url: url, type: type, goalId: goal.id, stepId: null)),
+                  ),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   child: const Text('Add link'),
                 ),
@@ -124,13 +141,7 @@ class GoalDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             for (final (i, r) in goal.resources.indexed) ...[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
-              ResourceItemTile(
-                icon: r.icon,
-                title: r.title,
-                meta: r.meta,
-                // shortcut: External URL launch needs url_launcher / backend resource linking.
-                onTap: () => showNotYetAvailable(context, r.title),
-              ),
+              ResourceItemTile(icon: r.icon, title: r.title, meta: r.meta, onTap: () => openLink(context, r.url)),
             ],
           ],
           if (goal.upcomingWork.isNotEmpty) ...[
@@ -338,18 +349,105 @@ class _ProgressCard extends StatelessWidget {
               backgroundColor: AppColors.surfaceElevated,
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          const Divider(height: 1, color: AppColors.dividerSubtle),
+          _WeeklyPace(goal: goal),
         ],
       ),
     );
   }
 }
 
+/// S15 pacing line: this week's target(s) for the goal with computed progress, or a quiet prompt to set one.
+class _WeeklyPace extends ConsumerWidget {
+  const _WeeklyPace({required this.goal});
+  final GoalItem goal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final week = startOfWeek(DateTime.now());
+    final repo = ref.read(weeklyTargetsRepositoryProvider);
+    void refresh() => ref.invalidate(weeklyTargetsProvider(week));
+    final targets = (ref.watch(weeklyTargetsProvider(week)).value ?? const <WeeklyTarget>[])
+        .where((t) => t.goalId == goal.id)
+        .toList();
+
+    Widget line({required String text, required String action, required VoidCallback onTap, double? progress}) =>
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
+          child: Row(
+            children: [
+              const Icon(Symbols.flag_check, size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(text, style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
+                    if (progress != null) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: AppRadii.full,
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 4,
+                          color: progress >= 1 ? AppColors.success : AppColors.accent,
+                          backgroundColor: AppColors.surfaceElevated,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onTap,
+                style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+                child: Text(action),
+              ),
+            ],
+          ),
+        );
+
+    if (targets.isEmpty) {
+      return line(
+        text: 'No weekly target yet',
+        action: 'Set target',
+        onTap: () => showWeeklyTargetSheet(
+          context,
+          onSave: (metric, value) async {
+            await repo.create(goalId: goal.id, weekStart: week, metric: metric, value: value);
+            refresh();
+          },
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final t in targets)
+          line(
+            text: 'This week: ${t.summary}',
+            action: 'Edit',
+            progress: t.percent / 100,
+            onTap: () => showWeeklyTargetSheet(
+              context,
+              initial: t,
+              onSave: (_, value) async {
+                await repo.update(t, value);
+                refresh();
+              },
+              onRemove: () async {
+                await repo.delete(t.id);
+                refresh();
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _RoadmapStepCard extends StatelessWidget {
-  const _RoadmapStepCard({
-    required this.step,
-    required this.onTap,
-    required this.onToggleComplete,
-  });
+  const _RoadmapStepCard({required this.step, required this.onTap, required this.onToggleComplete});
 
   final RoadmapStep step;
   final VoidCallback onTap;
@@ -360,6 +458,7 @@ class _RoadmapStepCard extends StatelessWidget {
     final done = step.status == StepStatus.completed;
     final current = step.status == StepStatus.current;
     final milestone = step.status == StepStatus.milestone;
+    final skipped = step.status == StepStatus.skipped;
     final numLabel = step.number.toString().padLeft(2, '0');
 
     Widget node = switch (step.status) {
@@ -378,7 +477,10 @@ class _RoadmapStepCard extends StatelessWidget {
           border: Border.all(color: AppColors.accent, width: 1.5),
         ),
         child: Center(
-          child: Text(numLabel, style: AppTypography.labelSm.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
+          child: Text(
+            numLabel,
+            style: AppTypography.labelSm.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+          ),
         ),
       ),
       _ => Container(
@@ -429,6 +531,8 @@ class _RoadmapStepCard extends StatelessWidget {
                       const Icon(Symbols.flag, size: 18, color: AppColors.accent)
                     else if (milestone)
                       Text('Future', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary))
+                    else if (skipped)
+                      Text('Skipped', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary))
                     else if (step.sessionsPlannedCount > 0)
                       Text(
                         '${step.sessionsPlannedCount} sessions planned',
@@ -440,7 +544,7 @@ class _RoadmapStepCard extends StatelessWidget {
                 Text(
                   step.title,
                   style: AppTypography.headlineSm.copyWith(
-                    color: done ? AppColors.textTertiary : AppColors.textPrimary,
+                    color: done || skipped ? AppColors.textTertiary : AppColors.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: AppColors.textTertiary,
                   ),
@@ -501,7 +605,10 @@ class _RoadmapStepCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Mark step complete', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                                Text(
+                                  'Mark step complete',
+                                  style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600),
+                                ),
                                 Text(
                                   'Completing this step will automatically advance the roadmap and adjust your sessions.',
                                   style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),

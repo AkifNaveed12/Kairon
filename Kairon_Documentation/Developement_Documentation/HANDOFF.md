@@ -219,6 +219,10 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ## 6. Next step — Backend Phase 1 (planning.md §16, design in §12)
 
+> **Status 2026-12-04:** Phases 1–6 are merged into `test` and live on the dev Supabase project (migrations `…0000`–`…0005` applied; 78 backend tests pass against it, 17 Flutter tests). Next is **Phase 7 — tasks, focus sessions, progress** (`feature/tasks-focus`); minutes/sessions weekly targets start counting then. Still open: fix `DATABASE_URL` in `backend/.env` (use the IPv4 session/transaction pooler, `postgres.<ref>` user, URL-encoded password), fill `mobile/env/dev.json`, emulator pass, Google console setup (§12.1), protect `main`/`dev` on GitHub.
+>
+> **Status 2026-12-03:** Phase 1 code is on `feature/auth-foundation` (backend + Flutter wiring, unit tests green, `flutter test` 14/14). `test`/`dev` exist locally only. Still open: `backend/.env` must be `KEY=value` lines (see `.env.example`), `npx supabase link` + `db push`, `KAIRON_TEST_ENV=real uv run pytest tests/integration`, emulator run, Google console setup (§12.1), then merge → `test`. Details: `context.md` (latest entry).
+
 1. **Branches**: create `test` and `dev` from `main`; protect `main` and `dev` on GitHub. Work on `feature/auth-foundation`.
 2. **Supabase**: development project created by the user; `supabase init` + `supabase link`; private bucket `user-uploads`.
 3. **FastAPI foundation**:
