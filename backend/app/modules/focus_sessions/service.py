@@ -175,6 +175,21 @@ async def finish_session(db: AsyncSession, user_id: UUID, session_id: UUID, body
         goal_id = None
 
     prog_status = "completed" if (body.mark_task_completed or worked >= session.planned_minutes) else "partial"
+    if session.schedule_block_id is not None:
+        from app.modules.scheduling.models import ScheduleBlock
+
+        blk = (
+            await db.execute(
+                select(ScheduleBlock).where(
+                    ScheduleBlock.id == session.schedule_block_id,
+                    ScheduleBlock.user_id == user_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if blk is not None and blk.status in {"planned", "partially_completed"}:
+            blk.status = "completed" if prog_status == "completed" else "partially_completed"
+            blk.version += 1
+
     await db.flush()
     progress = await progress_service.record_progress(
         db,
@@ -196,6 +211,15 @@ async def finish_session(db: AsyncSession, user_id: UUID, session_id: UUID, body
         task_id=session.task_id,
         goal_id=goal_id,
         metadata={"focus_session_id": str(session.id), "actual_minutes": worked},
+    )
+    from app.modules.rescheduling import service as rescheduling_service
+
+    await rescheduling_service.trigger_for_mutation(
+        db,
+        user_id,
+        reason="progress_changed",
+        trigger_label=f"logged {worked}m on '{task.title}'" if task else f"logged {worked}m focus session",
+        pivot_at=now,
     )
     return FocusFinishOut(
         session=FocusSessionOut.model_validate(session),

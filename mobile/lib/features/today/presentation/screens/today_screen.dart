@@ -58,8 +58,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               data: (p) => [
                 if (showAdaptive) ...[
                   _AdaptiveUpdateCard(
-                    headline: p.adaptiveHeadline ?? 'Plan updated after your last session',
-                    body: p.adaptiveBody ?? (p.change ?? ''),
+                    headline: p.adaptiveHeadline ?? 'Plan adapted to your schedule',
+                    body: p.adaptiveBody ??
+                        (p.change ??
+                            'No recent schedule changes yet. Any missed, partial, or moved sessions will explain their adjustments here.'),
                     adjustments: p.adjustments,
                     expanded: _adjustmentsExpanded,
                     onToggle: () => setState(() => _adjustmentsExpanded = !_adjustmentsExpanded),

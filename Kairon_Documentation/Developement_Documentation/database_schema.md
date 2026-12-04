@@ -1101,6 +1101,12 @@ schedule_changes id, user_id, schedule_run_id → schedule_runs (cascade), block
 
 `focus_sessions.schedule_block_id` and `progress_records.schedule_block_id` also reference `schedule_blocks(id)` (`on delete set null`).
 
+## 27.2 Dynamic rescheduling additions (planning.md Phase 9, `20261204000008_dynamic_rescheduling.sql`)
+
+- `profiles.planning_version`: `integer not null default 1 check (planning_version >= 1)` — locked with `SELECT ... FOR UPDATE` on schedule generation/rescheduling/block mutations to prevent concurrent races and detect stale client edits (`409 VERSION_CONFLICT`).
+- `schedule_changes_action_v2_check`: adds `'completed'`, `'missed'`, `'partially_completed'` to `'created'`, `'moved'`, `'resized'`, `'removed'`, `'kept_locked'`; indexed on `(user_id, schedule_run_id)`.
+- `activity_records_activity_type_v2_check`: adds `'session_partial'` and `'manual_reschedule'`.
+
 ---
 
 # 28. Weekly Targets

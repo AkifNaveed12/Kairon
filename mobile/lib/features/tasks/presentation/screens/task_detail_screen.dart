@@ -13,9 +13,11 @@ import '../../../../shared/widgets/open_link.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/checklist_item_card.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../../focus_session/data/focus_repository.dart';
+import '../../../plan/data/plan_repository.dart';
+import '../../../plan/domain/plan_models.dart';
+import '../../../plan/presentation/widgets/reschedule_sheet.dart';
 import '../../data/task_repository.dart';
 import '../../domain/task_models.dart';
 import '../widgets/task_unavailable.dart';
@@ -145,6 +147,32 @@ class TaskDetailScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _openReschedule(BuildContext context, WidgetRef ref, TaskDetail task) async {
+    final todayPlan = ref.read(todayPlanProvider).value;
+    ScheduleBlock? matchingBlock;
+    if (todayPlan != null) {
+      for (final b in [...todayPlan.today.blocks, ...todayPlan.tomorrow.blocks]) {
+        if (b.kind == BlockKind.session && b.taskId == task.id && b.status != BlockStatus.completed && b.id != null) {
+          matchingBlock = b;
+          break;
+        }
+      }
+    }
+    if (!context.mounted) return;
+    if (matchingBlock != null) {
+      await showBlockRescheduleSheet(context, ref, matchingBlock, planningVersion: todayPlan?.planningVersion);
+    } else {
+      await showHorizonRescheduleSheet(
+        context,
+        ref,
+        taskId: task.id,
+        planningVersion: todayPlan?.planningVersion,
+        title: 'Reschedule window',
+        intro: 'Find open time for "${task.title}" while protecting locked blocks and fixed events.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final taskAsync = ref.watch(taskDetailProvider(taskId));
@@ -160,8 +188,7 @@ class TaskDetailScreen extends ConsumerWidget {
             child: const Text('Start focus mode'),
           ),
           PopupMenuItem(
-            // shortcut: Reschedule window needs scheduler API (PLANNING.md Phase 10).
-            value: () => showNotYetAvailable(context, 'Rescheduling'),
+            onTap: () => _openReschedule(context, ref, task),
             child: const Text('Reschedule window'),
           ),
         ],
@@ -209,8 +236,7 @@ class TaskDetailScreen extends ConsumerWidget {
             reason: task.syncReason,
             actionLabel: 'Reschedule window',
             actionBelow: true,
-            // shortcut: Reschedule window sheet needs scheduler API (PLANNING.md Phase 10).
-            onAction: () => showNotYetAvailable(context, 'Rescheduling'),
+            onAction: () => _openReschedule(context, ref, task),
           ),
           const SizedBox(height: AppSpacing.xl),
           Text('SCOPE & ACCEPTANCE', style: AppTypography.labelSm.copyWith(color: AppColors.textSecondary)),

@@ -16,9 +16,14 @@ class FixturePlanRepository implements PlanRepository {
   final Duration stageDelay;
   final VoidCallback? onGenerateComplete;
   final Set<String> lockedBlockIds = {};
+  final Set<String> missedBlockIds = {};
+  final Set<String> completedBlockIds = {};
+  final Map<String, int> partialMinutesByBlock = {};
+  final List<String> movedBlockIds = [];
+  int rescheduleCalls = 0;
 
   @override
-  Future<void> setBlockLocked(String blockId, {required bool locked}) async {
+  Future<void> setBlockLocked(String blockId, {required bool locked, int? version, int? planningVersion}) async {
     if (locked) {
       lockedBlockIds.add(blockId);
     } else {
@@ -27,7 +32,70 @@ class FixturePlanRepository implements PlanRepository {
   }
 
   @override
+  Future<void> moveBlock(
+    String blockId, {
+    required DateTime start,
+    required DateTime end,
+    int? version,
+    int? planningVersion,
+  }) async {
+    movedBlockIds.add(blockId);
+  }
+
+  @override
+  Future<void> completeBlock(String blockId, {int? actualMinutes, int? version, int? planningVersion}) async {
+    completedBlockIds.add(blockId);
+  }
+
+  @override
+  Future<void> partialBlock(
+    String blockId, {
+    required int actualMinutes,
+    int? version,
+    int? planningVersion,
+  }) async {
+    partialMinutesByBlock[blockId] = actualMinutes;
+  }
+
+  @override
+  Future<void> missBlock(String blockId, {String? reason, int? version, int? planningVersion}) async {
+    missedBlockIds.add(blockId);
+  }
+
+  @override
+  Future<List<ScheduleChangeItem>> changes({DateTime? since, int limit = 20}) async {
+    final now = _now();
+    return [
+      ScheduleChangeItem(
+        id: 'chg-1',
+        scheduleRunId: 'run-1',
+        blockId: 'task-bst-delete',
+        taskId: 'task-bst-delete',
+        taskTitle: 'Tree height & balance check',
+        action: 'moved',
+        beforeStart: DateTime(now.year, now.month, now.day, 16),
+        beforeEnd: DateTime(now.year, now.month, now.day, 16, 45),
+        afterStart: DateTime(now.year, now.month, now.day, 20, 45),
+        afterEnd: DateTime(now.year, now.month, now.day, 21, 30),
+        reason: 'Moved from 16:00 → 20:45 after your last session.',
+        createdAt: now,
+      ),
+    ];
+  }
+
+  @override
   Future<void> generateWeek(DateTime weekStart) async {}
+
+  @override
+  Future<void> reschedule({
+    DateTime? start,
+    DateTime? end,
+    String reason = 'manual',
+    String? taskId,
+    int? planningVersion,
+  }) async {
+    rescheduleCalls += 1;
+  }
 
   @override
   Stream<GenerationProgress> generate(OnboardingDraft draft) async* {

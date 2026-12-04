@@ -21,6 +21,7 @@ import '../../../../shared/widgets/not_yet_available.dart';
 import '../../data/plan_repository.dart';
 import '../../domain/plan_models.dart';
 import '../widgets/day_strip.dart';
+import '../widgets/reschedule_sheet.dart';
 import '../widgets/schedule_block_card.dart';
 
 enum PlanHorizon {
@@ -77,7 +78,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     });
   }
 
-  void _openBlockActions(ScheduleBlock block) {
+  void _openBlockActions(ScheduleBlock block, int? planningVersion) {
     final taskId = block.taskId ?? block.id ?? 'task-bst-delete';
     showModalBottomSheet<void>(
       context: context,
@@ -123,7 +124,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     Navigator.pop(sheetContext);
                     final ok = await runGuarded(
                       context,
-                      () => ref.read(planRepositoryProvider).setBlockLocked(block.id!, locked: !block.isLocked),
+                      () => ref.read(planRepositoryProvider).setBlockLocked(
+                        block.id!,
+                        locked: !block.isLocked,
+                        version: block.version,
+                        planningVersion: planningVersion,
+                      ),
                     );
                     if (ok) {
                       ref
@@ -132,15 +138,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     }
                   },
                 ),
-              ListTile(
-                leading: const Icon(Symbols.edit_calendar),
-                title: const Text('Reschedule window'),
-                // shortcut: Reschedule sheet needs dynamic rescheduling API (PLANNING.md Phase 9).
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showNotYetAvailable(context, 'Rescheduling');
-                },
-              ),
+              if (block.kind == BlockKind.session && block.id != null && block.status != BlockStatus.completed)
+                ListTile(
+                  leading: const Icon(Symbols.edit_calendar),
+                  title: const Text('Reschedule window'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showBlockRescheduleSheet(context, ref, block, planningVersion: planningVersion);
+                  },
+                ),
             ],
           ),
         ),
@@ -245,7 +251,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     _UpcomingSummaryCard(
                       plan: plan,
-                      onOpenRoadmap: () => context.go(AppRoutes.goalDetailPath('goal-python-ml')),
+                      onOpenRoadmap: () => context.go(
+                        plan.primaryGoalId != null ? AppRoutes.goalDetailPath(plan.primaryGoalId!) : AppRoutes.goals,
+                      ),
                     ),
                   ] else if (plan.change != null && !_bannerDismissed) ...[
                     const SizedBox(height: AppSpacing.lg),
@@ -272,9 +280,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                           AppRoutes.taskDetailPath(b.taskId ?? b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.plan),
                         );
                       },
-                      onBlockMore: _openBlockActions,
-                      // shortcut: Move/Adjust session actions need scheduler API (PLANNING.md Phase 10).
-                      onQuickReschedule: (b) => showNotYetAvailable(context, 'Rescheduling ${b.title}'),
+                      onBlockMore: (b) => _openBlockActions(b, plan.planningVersion),
+                      onQuickReschedule: (b) => showBlockRescheduleSheet(
+                        context,
+                        ref,
+                        b,
+                        planningVersion: plan.planningVersion,
+                      ),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.xl),

@@ -8,6 +8,7 @@ from app.modules.jobs.router import router as jobs_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.profile.router import router as profile_router
 from app.modules.progress.router import router as progress_router
+from app.modules.rescheduling.router import router as rescheduling_router
 from app.modules.resources.router import router as resources_router
 from app.modules.roadmaps.router import router as roadmaps_router
 from app.modules.scheduling.router import router as scheduling_router
@@ -28,6 +29,7 @@ for module_router in (
     progress_router,
     jobs_router,
     scheduling_router,
+    rescheduling_router,
     onboarding_router,
 ):
     api_router.include_router(module_router)

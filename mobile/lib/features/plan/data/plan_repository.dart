@@ -17,8 +17,26 @@ abstract interface class PlanRepository {
   Stream<GenerationProgress> generate(OnboardingDraft draft);
   Future<TodayPlan> today();
   Future<WeekPlan> week(DateTime weekStart);
-  Future<void> setBlockLocked(String blockId, {required bool locked});
+  Future<List<ScheduleChangeItem>> changes({DateTime? since, int limit = 20});
+  Future<void> setBlockLocked(String blockId, {required bool locked, int? version, int? planningVersion});
+  Future<void> moveBlock(
+    String blockId, {
+    required DateTime start,
+    required DateTime end,
+    int? version,
+    int? planningVersion,
+  });
+  Future<void> completeBlock(String blockId, {int? actualMinutes, int? version, int? planningVersion});
+  Future<void> partialBlock(String blockId, {required int actualMinutes, int? version, int? planningVersion});
+  Future<void> missBlock(String blockId, {String? reason, int? version, int? planningVersion});
   Future<void> generateWeek(DateTime weekStart);
+  Future<void> reschedule({
+    DateTime? start,
+    DateTime? end,
+    String reason = 'manual',
+    String? taskId,
+    int? planningVersion,
+  });
 }
 
 final planRepositoryProvider = Provider<PlanRepository>((ref) => ApiPlanRepository(ref.watch(apiClientProvider)));
@@ -26,6 +44,9 @@ final planRepositoryProvider = Provider<PlanRepository>((ref) => ApiPlanReposito
 final todayPlanProvider = FutureProvider.autoDispose<TodayPlan>((ref) => ref.watch(planRepositoryProvider).today());
 final weekPlanProvider = FutureProvider.family.autoDispose<WeekPlan, DateTime>(
   (ref, weekStart) => ref.watch(planRepositoryProvider).week(weekStart),
+);
+final scheduleChangesProvider = FutureProvider.autoDispose<List<ScheduleChangeItem>>(
+  (ref) => ref.watch(planRepositoryProvider).changes(),
 );
 
 class ApiPlanRepository implements PlanRepository {
@@ -81,23 +102,50 @@ class ApiPlanRepository implements PlanRepository {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final tomorrowEnd = todayStart.add(const Duration(days: 2));
-    final (schedRes, goalsRes) = await (
+    final (schedRes, changesRes) = await (
       _api.get<Map<String, dynamic>>(
         '/schedule',
         queryParameters: {'start': todayStart.toUtc().toIso8601String(), 'end': tomorrowEnd.toUtc().toIso8601String()},
       ),
-      _api.get<Map<String, dynamic>>('/goals', queryParameters: {'limit': 100}),
+      _api.get<Map<String, dynamic>>('/schedule/changes', queryParameters: {'limit': 15}),
     ).wait;
+
+    final parsedChanges = _parseChanges(changesRes.data!);
+    final adaptiveChanges = parsedChanges.where((c) => c.action != 'created').toList();
+    final highlightChanges = adaptiveChanges.isNotEmpty ? adaptiveChanges : parsedChanges;
+    final movedBlockIds = {
+      for (final c in parsedChanges)
+        if ((c.action == 'moved' || c.action == 'resized') && c.blockId != null) c.blockId!,
+    };
+    final latestRun = schedRes.data!['latest_run'] as Map<String, dynamic>?;
+    final warnings = (latestRun?['warnings'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
 
     final days = _buildDays(
       todayStart,
       2,
       schedRes.data!,
       markCurrentNow: now,
+      movedBlockIds: movedBlockIds,
     );
+    final leadReason = highlightChanges.isNotEmpty
+        ? highlightChanges.first.reason
+        : (warnings.isNotEmpty ? warnings.first['message'] as String? : null);
+
     return TodayPlan(
       today: days[0],
       tomorrow: days[1],
+      change: leadReason,
+      adaptiveHeadline: highlightChanges.isNotEmpty ? 'Plan adapted to keep your week realistic' : null,
+      adaptiveBody: highlightChanges.isNotEmpty ? highlightChanges.first.reason : null,
+      adjustments: [
+        for (final c in highlightChanges.take(5))
+          AdaptiveAdjustment(
+            title: c.taskTitle ?? 'Scheduled session',
+            detail: c.reason,
+            durationLabel: c.duration != null ? formatDuration(c.duration!) : 'Updated',
+          ),
+      ],
+      planningVersion: schedRes.data!['planning_version'] as int?,
     );
   });
 
@@ -105,34 +153,122 @@ class ApiPlanRepository implements PlanRepository {
   Future<WeekPlan> week(DateTime weekStart) => _guard(() async {
     final mon = startOfWeek(weekStart);
     final end = mon.add(const Duration(days: 7));
-    final (schedRes, goalsRes) = await (
+    final (schedRes, goalsRes, changesRes) = await (
       _api.get<Map<String, dynamic>>(
         '/schedule',
         queryParameters: {'start': mon.toUtc().toIso8601String(), 'end': end.toUtc().toIso8601String()},
       ),
       _api.get<Map<String, dynamic>>('/goals', queryParameters: {'limit': 100}),
+      _api.get<Map<String, dynamic>>('/schedule/changes', queryParameters: {'limit': 10}),
     ).wait;
 
     final goals = [for (final g in (goalsRes.data!['items'] as List).cast<Map<String, dynamic>>()) goalFromApi(g)];
     final activeGoals = goals.where((g) => g.status == GoalStatus.active).length;
-    final days = _buildDays(mon, 7, schedRes.data!, markCurrentNow: DateTime.now());
+    final parsedChanges = _parseChanges(changesRes.data!);
+    final movedBlockIds = {
+      for (final c in parsedChanges)
+        if ((c.action == 'moved' || c.action == 'resized') && c.blockId != null) c.blockId!,
+    };
+    final days = _buildDays(mon, 7, schedRes.data!, markCurrentNow: DateTime.now(), movedBlockIds: movedBlockIds);
     final primaryGoal = goals.firstOrNull;
     final latestRun = schedRes.data!['latest_run'] as Map<String, dynamic>?;
     final warnings = (latestRun?['warnings'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+    final nonCreate = parsedChanges.where((c) => c.action != 'created').firstOrNull;
 
     return WeekPlan(
       days: days,
       activeGoals: activeGoals,
-      change: warnings.isNotEmpty ? warnings.first['message'] as String? : null,
+      change: nonCreate?.reason ?? (warnings.isNotEmpty ? warnings.first['message'] as String? : null),
       roadmapTitle: primaryGoal?.title,
       roadmapMeta: primaryGoal?.targetLabel,
-      updatedJustNow: latestRun != null,
+      primaryGoalId: primaryGoal?.id,
+      updatedJustNow: latestRun != null || parsedChanges.isNotEmpty,
+      planningVersion: schedRes.data!['planning_version'] as int?,
     );
   });
 
   @override
-  Future<void> setBlockLocked(String blockId, {required bool locked}) =>
-      _guard(() => _api.post<void>('/schedule/blocks/$blockId/${locked ? 'lock' : 'unlock'}'));
+  Future<List<ScheduleChangeItem>> changes({DateTime? since, int limit = 20}) => _guard(() async {
+    final res = await _api.get<Map<String, dynamic>>(
+      '/schedule/changes',
+      queryParameters: {
+        'since': ?since?.toUtc().toIso8601String(),
+        'limit': limit,
+      },
+    );
+    return _parseChanges(res.data!);
+  });
+
+  @override
+  Future<void> setBlockLocked(String blockId, {required bool locked, int? version, int? planningVersion}) => _guard(
+    () => _api.post<void>(
+      '/schedule/blocks/$blockId/${locked ? 'lock' : 'unlock'}',
+      data: {
+        'version': ?version,
+        'expected_planning_version': ?planningVersion,
+      },
+    ),
+  );
+
+  @override
+  Future<void> moveBlock(
+    String blockId, {
+    required DateTime start,
+    required DateTime end,
+    int? version,
+    int? planningVersion,
+  }) => _guard(
+    () => _api.patch<void>(
+      '/schedule/blocks/$blockId',
+      data: {
+        'start_at': start.toUtc().toIso8601String(),
+        'end_at': end.toUtc().toIso8601String(),
+        'version': ?version,
+        'expected_planning_version': ?planningVersion,
+      },
+    ),
+  );
+
+  @override
+  Future<void> completeBlock(String blockId, {int? actualMinutes, int? version, int? planningVersion}) => _guard(
+    () => _api.post<void>(
+      '/schedule/blocks/$blockId/complete',
+      data: {
+        'actual_minutes': ?actualMinutes,
+        'version': ?version,
+        'expected_planning_version': ?planningVersion,
+      },
+    ),
+  );
+
+  @override
+  Future<void> partialBlock(
+    String blockId, {
+    required int actualMinutes,
+    int? version,
+    int? planningVersion,
+  }) => _guard(
+    () => _api.post<void>(
+      '/schedule/blocks/$blockId/partial',
+      data: {
+        'actual_minutes': actualMinutes,
+        'version': ?version,
+        'expected_planning_version': ?planningVersion,
+      },
+    ),
+  );
+
+  @override
+  Future<void> missBlock(String blockId, {String? reason, int? version, int? planningVersion}) => _guard(
+    () => _api.post<void>(
+      '/schedule/blocks/$blockId/miss',
+      data: {
+        'reason': ?reason,
+        'version': ?version,
+        'expected_planning_version': ?planningVersion,
+      },
+    ),
+  );
 
   @override
   Future<void> generateWeek(DateTime weekStart) => _guard(() async {
@@ -145,17 +281,61 @@ class ApiPlanRepository implements PlanRepository {
     );
   });
 
+  @override
+  Future<void> reschedule({
+    DateTime? start,
+    DateTime? end,
+    String reason = 'manual',
+    String? taskId,
+    int? planningVersion,
+  }) => _guard(() async {
+    await _api.post<void>(
+      '/schedule/reschedule',
+      options: Options(headers: {'Idempotency-Key': _idempotencyKey()}),
+      data: {
+        'start': ?start?.toUtc().toIso8601String(),
+        'end': ?end?.toUtc().toIso8601String(),
+        'reason': reason,
+        'task_id': ?taskId,
+        'expected_planning_version': ?planningVersion,
+      },
+    );
+  });
+
+  static List<ScheduleChangeItem> _parseChanges(Map<String, dynamic> body) {
+    final raw = (body['items'] as List? ?? const []).cast<Map<String, dynamic>>();
+    return [
+      for (final c in raw)
+        ScheduleChangeItem(
+          id: c['id'] as String,
+          scheduleRunId: c['schedule_run_id'] as String,
+          blockId: c['block_id'] as String?,
+          taskId: c['task_id'] as String?,
+          taskTitle: c['task_title'] as String?,
+          action: c['action'] as String,
+          beforeStart: c['before_start_at'] != null ? DateTime.parse(c['before_start_at'] as String).toLocal() : null,
+          beforeEnd: c['before_end_at'] != null ? DateTime.parse(c['before_end_at'] as String).toLocal() : null,
+          afterStart: c['after_start_at'] != null ? DateTime.parse(c['after_start_at'] as String).toLocal() : null,
+          afterEnd: c['after_end_at'] != null ? DateTime.parse(c['after_end_at'] as String).toLocal() : null,
+          reason: c['reason'] as String,
+          createdAt: DateTime.parse(c['created_at'] as String).toLocal(),
+        ),
+    ];
+  }
+
   static List<DayPlan> _buildDays(
     DateTime firstDay,
     int count,
     Map<String, dynamic> sched, {
     required DateTime markCurrentNow,
+    Set<String> movedBlockIds = const {},
   }) {
     final items = (sched['items'] as List).cast<Map<String, dynamic>>();
     final fixed = (sched['fixed_occurrences'] as List? ?? const []).cast<Map<String, dynamic>>();
     final blocksByDay = <DateTime, List<ScheduleBlock>>{};
 
     for (final raw in items) {
+      final blockId = raw['id'] as String;
       final start = DateTime.parse(raw['start_at'] as String).toLocal();
       final end = DateTime.parse(raw['end_at'] as String).toLocal();
       final dayKey = DateTime(start.year, start.month, start.day);
@@ -172,19 +352,29 @@ class ApiPlanRepository implements PlanRepository {
         'buffer' => BlockKind.buffer,
         _ => BlockKind.session,
       };
+      final tag = switch (rawStatus) {
+        'missed' => 'Missed',
+        'partially_completed' => 'Partial',
+        _ => null,
+      };
+      final isRescheduled = movedBlockIds.contains(blockId);
       blocksByDay
           .putIfAbsent(dayKey, () => [])
           .add(
             ScheduleBlock(
-              id: raw['id'] as String,
+              id: blockId,
               taskId: raw['task_id'] as String?,
               title: raw['title'] as String,
               kind: kind,
               start: start,
               end: end,
               context: raw['explain_reason'] as String?,
+              tag: tag,
               status: status,
               isLocked: raw['is_locked'] as bool? ?? false,
+              isRescheduled: isRescheduled,
+              rescheduleNote: isRescheduled ? raw['explain_reason'] as String? : null,
+              version: raw['version'] as int? ?? 1,
             ),
           );
     }
