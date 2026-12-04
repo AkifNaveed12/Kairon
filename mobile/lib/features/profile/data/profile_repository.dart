@@ -28,7 +28,7 @@ class Profile {
 
 abstract interface class ProfileRepository {
   Future<Profile> fetch();
-  Future<Profile> update({List<String>? domains, bool? onboardingCompleted});
+  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted});
 }
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
@@ -44,10 +44,10 @@ class ApiProfileRepository implements ProfileRepository {
   Future<Profile> fetch() => _call(() => _api.get<Map<String, dynamic>>('/profile'));
 
   @override
-  Future<Profile> update({List<String>? domains, bool? onboardingCompleted}) => _call(
+  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted}) => _call(
     () => _api.patch<Map<String, dynamic>>(
       '/profile',
-      data: {'domains': ?domains, 'onboarding_completed': ?onboardingCompleted},
+      data: {'domains': ?domains, 'timezone': ?timezone, 'onboarding_completed': ?onboardingCompleted},
     ),
   );
 
