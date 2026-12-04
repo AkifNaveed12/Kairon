@@ -1085,6 +1085,22 @@ Do not create the table until the product needs persisted run-level metadata.
 
 The current architecture therefore allows schedule-run grouping without prematurely expanding the schema.
 
+## 27.1 Scheduler V1 as implemented (planning.md Phase 8, `20261204000007_scheduler_v1.sql`)
+
+```text
+schedule_runs    id, user_id, status (queued|running|completed|failed), reason, window_start, window_end,
+                 input_hash, blocks_created, blocks_updated, blocks_removed, unscheduled_minutes, warnings jsonb,
+                 idempotency_key, version, timestamps · unique (user_id, idempotency_key) · RLS owner all
+schedule_blocks  id, user_id, schedule_run_id → schedule_runs (set null), task_id → tasks (set null),
+                 calendar_event_id → calendar_events (cascade), title, kind (fixed|buffer|session),
+                 status (planned|completed|missed|cancelled|partially_completed), source (scheduler|manual|fixed),
+                 start_at, end_at, is_locked, explain_reason, version, timestamps · index (user_id, start_at) · RLS owner all
+schedule_changes id, user_id, schedule_run_id → schedule_runs (cascade), block_id → schedule_blocks (set null),
+                 task_id → tasks (set null), action, before/after timestamps, reason, created_at · RLS owner all
+```
+
+`focus_sessions.schedule_block_id` and `progress_records.schedule_block_id` also reference `schedule_blocks(id)` (`on delete set null`).
+
 ---
 
 # 28. Weekly Targets

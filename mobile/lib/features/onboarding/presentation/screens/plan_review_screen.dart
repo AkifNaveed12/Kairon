@@ -11,8 +11,10 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
+import '../../../goals/data/goals_repository.dart';
+import '../../../plan/data/plan_repository.dart';
 import '../../../plan/domain/plan_models.dart';
-import '../../../profile/data/profile_repository.dart';
+import '../../../tasks/data/task_repository.dart';
 import '../../../plan/presentation/widgets/day_strip.dart';
 import '../../../plan/presentation/widgets/schedule_block_card.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -116,10 +118,13 @@ class _PlanReviewScreenState extends ConsumerState<PlanReviewScreen> {
           DayTimeline(day: day),
           const SizedBox(height: AppSpacing.xxl),
           FilledButton(
-            // Onboarding is done: replace the whole stack so Back can't return into setup.
+            // Onboarding is done server-side in POST /onboarding/complete; refresh workspace providers and enter Today.
             onPressed: () {
-              // shortcut: client marks onboarding done; POST /onboarding/complete owns this in Phase 8.
-              ref.read(profileRepositoryProvider).update(onboardingCompleted: true).ignore();
+              ref
+                ..invalidate(goalsProvider)
+                ..invalidate(tasksProvider)
+                ..invalidate(todayPlanProvider)
+                ..invalidate(weekPlanProvider);
               context.go(AppRoutes.today);
             },
             child: const Row(

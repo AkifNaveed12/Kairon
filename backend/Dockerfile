@@ -1,4 +1,4 @@
-# One image, two processes (B12): API now; worker command added in Phase 8.
+# One image, two processes (B12): API (`uvicorn app.main:app ...`) and worker (`python -m app.workers.runner`).
 FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv

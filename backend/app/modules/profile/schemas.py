@@ -29,7 +29,6 @@ class ProfileUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
     timezone: IanaTimezone | None = None
     domains: list[LifeDomain] | None = Field(default=None, max_length=6)
-    # shortcut: client-set until POST /onboarding/complete owns this flag (planning.md Phase 8).
     onboarding_completed: bool | None = None
 
     @field_validator("display_name")

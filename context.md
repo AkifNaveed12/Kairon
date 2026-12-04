@@ -196,3 +196,18 @@ Set `prepared_statement_cache_size: 0` alongside `statement_cache_size: 0` and `
 
 Affected:
 supabase/migrations/20261204000006_tasks_focus.sql, backend/app/{api/v1/router.py,core/{auth,database}.py,modules/{tasks,focus_sessions,progress,profile/service.py,weekly_targets/service.py}}, backend/tests/{unit/{test_tasks,test_focus_sessions}.py,integration/test_tasks_focus_api.py}, mobile/{lib/{app/session.dart,core/routing/app_router.dart,features/{focus_session,goals,tasks}},test/{features/{tasks,workspace}/,support/fixture_{goals,tasks}.dart,widget_test.dart}}, API_SPECIFICATION.md §63.1/§90.1, database_schema.md §28.1, planning.md §8.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.7.0-tasks-focus.md.
+
+## 2026-12-04 — Backend Phase 8: Scheduler V1, onboarding submit & jobs (`feature/scheduler-v1`)
+
+Changed:
+Migration `schedule_runs`, `schedule_blocks` (indexed on `(user_id, start_at)`), and `schedule_changes` with RLS (`"owner all"`), triggers, and foreign keys from `focus_sessions.schedule_block_id` / `progress_records.schedule_block_id`. Implemented `scheduling/engine/` (`types`, deterministic `scoring`, split/dependency `allocator`, hard-constraint `validator`), `/api/v1/schedule` (`GET`, `POST /generate` with `Idempotency-Key`, `GET /runs/{id}`, `POST /blocks/{id}/lock|unlock`), `/api/v1/onboarding/complete`, `/api/v1/jobs/{id}`, and `app/workers/runner.py` (`FOR UPDATE SKIP LOCKED` worker + retry backoff/dead-letter). Added `schedule_runs`, `schedule_blocks`, `schedule_changes`, `jobs` to `/account/export`. Flutter: moved `FixturePlanRepository` to `mobile/test/support/fixture_plan.dart`, implemented `ApiPlanRepository`, wired S10 job stage polling (`goals` → `schedule` → `roadmap` → `time` → `plan`), S11 review handoff, S12 Today & NOW, and S13/S21 block lock/unlock.
+
+Issue / Root Cause:
+1. Launching `BackgroundTasks` while `Depends(get_session)` still held an open transaction on `profiles` caused an uncommitted-row wait lock timeout when the worker read `profiles`.
+2. Pre-enqueuing an idempotency job with `{}` before creating onboarding goals/tasks caused the queued job to keep the empty window payload instead of the request's `start`/`end`.
+
+Resolution:
+Committed `onboarding/complete` explicitly via `get_sessionmaker().begin()` before scheduling `BackgroundTasks` and checked idempotency by querying `jobs` first without inserting `{}`. Verified with `ruff`, `mypy --strict` (97 files), `KAIRON_TEST_ENV=real pytest -q tests` (92 passed incl. RLS), `flutter analyze`, `flutter test` (19 passed), `flutter build web`, and Chrome debug launch at `http://localhost:5000`.
+
+Affected:
+supabase/migrations/20261204000007_scheduler_v1.sql, backend/Dockerfile, backend/app/{api/v1/router.py,workers/runner.py,modules/{jobs,onboarding,profile/{schemas,service}.py,scheduling}}, backend/tests/{unit/test_scheduler_engine.py,integration/test_scheduler_api.py}, mobile/{lib/features/{onboarding,plan,today},test/{features/**,support/fixture_plan.dart,widget_test.dart}}, API_SPECIFICATION.md §80.1, database_schema.md §27.1, planning.md §8.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.8.0-scheduler-v1.md.
