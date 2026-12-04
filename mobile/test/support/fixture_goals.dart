@@ -8,7 +8,10 @@ class FixtureGoalsRepository implements GoalsRepository {
   late final List<GoalItem> _goals = _seed();
 
   @override
-  Future<List<GoalItem>> fetchGoals() async => List.of(_goals);
+  Future<List<GoalItem>> fetchGoals() async => [
+    for (final g in _goals)
+      g.roadmapId == null && g.steps.isNotEmpty ? withSteps(g, g.steps, roadmapId: 'rm-${g.id}') : g,
+  ];
 
   @override
   Future<String> createGoal({
@@ -57,6 +60,78 @@ class FixtureGoalsRepository implements GoalsRepository {
 
   @override
   Future<void> deleteGoal(String goalId) async => _goals.removeWhere((g) => g.id == goalId);
+
+  int _seq = 0;
+  int _goalIndexFor(String roadmapId) => _goals.indexWhere((g) => (g.roadmapId ?? 'rm-${g.id}') == roadmapId);
+
+  void _setSteps(String roadmapId, List<RoadmapStep> Function(List<RoadmapStep>) change) {
+    final i = _goalIndexFor(roadmapId);
+    final steps = change(_goals[i].steps);
+    _goals[i] = withSteps(_goals[i], [
+      for (final (n, s) in steps.indexed)
+        RoadmapStep(
+          id: s.id,
+          number: n + 1,
+          title: s.title,
+          description: s.description,
+          status: s.status,
+          estimated: s.estimated,
+          logged: s.logged,
+          tasks: s.tasks,
+          resources: s.resources,
+          scheduledSessions: s.scheduledSessions,
+          plannedSummary: s.plannedSummary,
+          nextStepLabel: s.nextStepLabel,
+        ),
+    ], roadmapId: roadmapId);
+  }
+
+  @override
+  Future<String> createRoadmap({required String goalId, required String title, String? description}) async {
+    final i = _goals.indexWhere((g) => g.id == goalId);
+    _goals[i] = withSteps(_goals[i], _goals[i].steps, roadmapId: 'rm-$goalId', roadmapTitle: title);
+    return 'rm-$goalId';
+  }
+
+  @override
+  Future<void> deleteRoadmap(String roadmapId) async {}
+
+  RoadmapStep _fromInput(String id, StepInput input, StepStatus status) => RoadmapStep(
+    id: id,
+    number: 0,
+    title: input.title,
+    description: input.description ?? '',
+    status: status,
+    estimated: Duration(minutes: input.estimatedMinutes ?? 0),
+    logged: Duration.zero,
+  );
+
+  @override
+  Future<void> addStep(String roadmapId, StepInput step) async =>
+      _setSteps(roadmapId, (steps) => [...steps, _fromInput('step-new-${_seq++}', step, StepStatus.upcoming)]);
+
+  @override
+  Future<void> updateStep(String roadmapId, String stepId, StepInput step) async =>
+      _setSteps(roadmapId, (steps) => [for (final s in steps) s.id == stepId ? _fromInput(s.id, step, s.status) : s]);
+
+  @override
+  Future<void> setStepProgress(String roadmapId, String stepId, StepProgress progress) async {
+    final status = switch (progress) {
+      StepProgress.completed => StepStatus.completed,
+      StepProgress.skipped => StepStatus.skipped,
+      StepProgress.todo => StepStatus.upcoming,
+    };
+    _setSteps(roadmapId, (steps) => [for (final s in steps) s.id == stepId ? s.copyWith(status: status) : s]);
+  }
+
+  @override
+  Future<void> deleteStep(String roadmapId, String stepId) async => _setSteps(
+    roadmapId,
+    (steps) => [
+      for (final s in steps)
+        if (s.id != stepId) s,
+    ],
+  );
 
   List<GoalItem> _seed() {
     const sharedResources = [

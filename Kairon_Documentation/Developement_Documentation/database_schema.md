@@ -723,6 +723,22 @@ Application-level cycle detection is also required before creating parent relati
 
 ---
 
+## 14.1 As implemented (planning.md Phase 4, `20261204000003_roadmaps.sql`)
+
+```text
+roadmaps                    id, user_id, goal_id → goals (cascade), title 1–200, description ≤ 400,
+                            status active|completed|archived, target_date, timestamps · RLS owner all
+roadmap_items               id, user_id, roadmap_id → roadmaps (cascade), parent_item_id → roadmap_items (cascade,
+                            ≠ id), title 1–200, description ≤ 2000, position ≥ 0, status todo|in_progress|completed|
+                            skipped, estimated_minutes 1–100000, target_date, completed_at, version, timestamps
+                            · unique nulls not distinct (roadmap_id, parent_item_id, position) deferrable initially deferred
+roadmap_item_prerequisites  (item_id, prerequisite_id) pk, both → roadmap_items (cascade), item ≠ prerequisite, user_id
+```
+
+Cycle checks (parents and prerequisites) and the depth limit live in `roadmaps/domain.py`.
+
+---
+
 # 15. Resources
 
 Resources are materials associated with planning.

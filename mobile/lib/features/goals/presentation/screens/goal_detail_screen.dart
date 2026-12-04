@@ -16,6 +16,7 @@ import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
 import '../widgets/goal_unavailable.dart';
+import '../widgets/step_sheet.dart';
 
 /// S15 — Goal detail & Roadmap progression (DESIGN.md §14 S15).
 class GoalDetailScreen extends ConsumerWidget {
@@ -76,8 +77,7 @@ class GoalDetailScreen extends ConsumerWidget {
                 color: AppColors.surfaceElevated,
                 borderRadius: AppRadii.full,
                 child: InkWell(
-                  // shortcut: Add step dialog is Wave 2.
-                  onTap: () => showNotYetAvailable(context, 'Add roadmap step'),
+                  onTap: () => showStepSheet(context, onSave: (input) => notifier.addStep(goal.id, input)),
                   borderRadius: AppRadii.full,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 7),
@@ -114,7 +114,7 @@ class GoalDetailScreen extends ConsumerWidget {
               _RoadmapStepCard(
                 step: step,
                 onTap: () => context.push(AppRoutes.stepDetailPath(goal.id, step.id)),
-                onToggleComplete: () => ref.read(goalsProvider.notifier).toggleStepComplete(goal.id, step.id),
+                onToggleComplete: () => runGuarded(context, () => notifier.toggleStepComplete(goal.id, step.id)),
               ),
             ],
           if (goal.resources.isNotEmpty) ...[
@@ -365,6 +365,7 @@ class _RoadmapStepCard extends StatelessWidget {
     final done = step.status == StepStatus.completed;
     final current = step.status == StepStatus.current;
     final milestone = step.status == StepStatus.milestone;
+    final skipped = step.status == StepStatus.skipped;
     final numLabel = step.number.toString().padLeft(2, '0');
 
     Widget node = switch (step.status) {
@@ -437,6 +438,8 @@ class _RoadmapStepCard extends StatelessWidget {
                       const Icon(Symbols.flag, size: 18, color: AppColors.accent)
                     else if (milestone)
                       Text('Future', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary))
+                    else if (skipped)
+                      Text('Skipped', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary))
                     else if (step.sessionsPlannedCount > 0)
                       Text(
                         '${step.sessionsPlannedCount} sessions planned',
@@ -448,7 +451,7 @@ class _RoadmapStepCard extends StatelessWidget {
                 Text(
                   step.title,
                   style: AppTypography.headlineSm.copyWith(
-                    color: done ? AppColors.textTertiary : AppColors.textPrimary,
+                    color: done || skipped ? AppColors.textTertiary : AppColors.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: AppColors.textTertiary,
                   ),

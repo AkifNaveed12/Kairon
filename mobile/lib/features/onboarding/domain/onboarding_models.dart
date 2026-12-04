@@ -45,10 +45,12 @@ class GoalDraft {
 /// (AI + validation + user confirmation) turns it into stages later.
 @immutable
 class RoadmapDraft {
-  const RoadmapDraft({required this.description, this.goalTitle});
+  const RoadmapDraft({required this.description, this.goalTitle, this.id});
 
   static const maxDescriptionLength = 400;
 
+  /// Server id once saved (planning.md Phase 4).
+  final String? id;
   final String description;
   final String? goalTitle;
 }
