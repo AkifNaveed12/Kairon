@@ -125,3 +125,17 @@ Resolution:
 
 Affected:
 supabase/migrations/20261204000001_fixed_schedule.sql, backend/app/{core/{config,database,errors}.py,shared,modules/{calendar,availability}}, backend/tests, mobile/lib/{features/schedule,shared/widgets/kairon_sheet.dart,features/onboarding/.../{timetable,review,domains}_screen.dart,features/profile}, API_SPECIFICATION.md §72.1, database_schema.md §24.1.
+
+## 2026-12-04 — Backend Phase 3: goals (`feature/goals`)
+
+Changed:
+Migration `goals` (category, target date, priority low|normal|high, status incl. planned/paused/archived, completed_at, version) + RLS; `/goals` CRUD with status filter (archived hidden by default), lifecycle rules in `goals/domain.py` (`409 INVALID_STATUS_TRANSITION`), optimistic version. Flutter: `goalsProvider` is now an `AsyncNotifier` over `ApiGoalsRepository` (mutate → reload, errors surface as snackbars via `runGuarded`); Goals tab has skeleton/error states; S15 Pause/Resume/Archive persist; S06 creates/deletes goals on the server and keeps their ids on the draft.
+
+Issue / Root Cause:
+Detail screens fell back to `goals.first`, which crashes on an empty list once data is real.
+
+Resolution:
+`GoalUnavailable` covers loading, error and "no longer available". The UI keeps three tabs: API `planned` + `paused` both show under "Planned"; Pause sends `paused`. Scheduler-derived goal fields (sessions this week, upcoming work) stay empty until Phases 7–8. `FixtureGoalsRepository` moved to `mobile/test/support`.
+
+Affected:
+supabase/migrations/20261204000002_goals.sql, backend/app/modules/goals, backend/tests/{unit/test_goals.py,integration/test_goals_api.py}, mobile/lib/{features/goals,features/onboarding/{domain,presentation},features/resources,shared/widgets/async_states.dart}, mobile/test, API_SPECIFICATION.md §36.1, database_schema.md §12.1.

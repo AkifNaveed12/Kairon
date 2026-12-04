@@ -430,7 +430,7 @@ The Flutter app already reads all data through repository interfaces. Each phase
 |---|---|
 | ~~Auth buttons → skip to onboarding~~ — replaced by `SupabaseAuthRepository` + router redirect (`feature/auth-foundation`) | Phase 1 ✅ |
 | `onboardingControllerProvider` (in-memory draft) | Phases 1–5 (persisted per entity), submitted in Phase 8 |
-| `goalsRepositoryProvider` → `FixtureGoalsRepository` | Phases 3–4 |
+| ~~`goalsRepositoryProvider` → `FixtureGoalsRepository`~~ — replaced by `ApiGoalsRepository` (fixture now lives in `mobile/test/support`) | Phase 3 ✅ (steps/resources Phases 4–5) |
 | `taskRepositoryProvider` → `FixtureTaskRepository` | Phase 7 |
 | `planRepositoryProvider` → `FixturePlanRepository` (S10–S13, S20–S21) | Phases 8–9 |
 | Focus timer local state (S18) → session records (S19) | Phase 7 |
