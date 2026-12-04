@@ -1,9 +1,10 @@
 """Deterministic scoring and slot-suitability heuristics (no LLM, no randomness)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from app.modules.profile.preferences import PlanningPreferences, block_ends_before_cutoff
 from app.modules.scheduling.engine.types import TaskCandidate
 
 _PRIORITY_SCORE = {"high": 300.0, "normal": 150.0, "low": 50.0}
@@ -43,3 +44,35 @@ def slot_suitability(task: TaskCandidate, slot_start: datetime, tz: ZoneInfo) ->
     if pref == "evening" and 17 <= hour < 23:
         return 50.0
     return 0.0
+
+
+def window_preference_bonus(
+    start_at: datetime,
+    alloc_mins: int,
+    tz: ZoneInfo,
+    prefs: PlanningPreferences,
+    daily_minutes_so_far: int,
+    *,
+    has_break_room: bool = True,
+    deadline: datetime | None = None,
+) -> float:
+    """Soft scoring adjustments for daily pacing cap, cutoff time, breaks, and deadline safety."""
+    bonus = 0.0
+    budget = prefs.active_day_budget_minutes
+    projected = daily_minutes_so_far + alloc_mins
+    if projected <= budget:
+        bonus += 60.0
+    else:
+        bonus -= 200.0 + float(projected - budget)
+
+    alloc_end = start_at + timedelta(minutes=alloc_mins)
+    if block_ends_before_cutoff(start_at, alloc_end, prefs.latest_work_time_obj, tz):
+        bonus += 40.0
+    else:
+        bonus -= 150.0
+
+    bonus += 15.0 if has_break_room else -10.0
+
+    if deadline is not None and alloc_end > deadline:
+        bonus -= 500.0
+    return bonus

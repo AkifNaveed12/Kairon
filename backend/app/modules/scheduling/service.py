@@ -13,6 +13,7 @@ from app.modules.calendar import service as calendar_service
 from app.modules.goals.models import Goal
 from app.modules.profile import service as profile_service
 from app.modules.profile.models import Profile
+from app.modules.profile.preferences import PlanningPreferences, sleep_rules_for_preferences
 from app.modules.scheduling.engine import allocator, validator
 from app.modules.scheduling.engine.types import LockedBlock, PlanningContext, TaskCandidate, context_hash
 from app.modules.scheduling.models import ScheduleBlock, ScheduleChange, ScheduleRun
@@ -69,7 +70,9 @@ async def build_context(
     tz: ZoneInfo | None = None,
     now: datetime | None = None,
 ) -> PlanningContext:
-    zone = tz or await _user_tz(db, user_id)
+    profile = await profile_service.get_profile(db, user_id)
+    zone = tz or ZoneInfo(profile.timezone)
+    prefs = PlanningPreferences.from_raw(profile.preferences)
     current = now or datetime.now(UTC)
     first_day = local_date(window_start, zone)
     last_day = local_date(window_end - timedelta(seconds=1), zone)
@@ -78,6 +81,8 @@ async def build_context(
     rules = [
         Rule(r.weekday, r.start_time, r.end_time, r.kind, r.valid_from, r.valid_until, r.is_active) for r in rule_rows
     ]
+    if not any(r.kind == "sleep" and r.is_active for r in rules):
+        rules.extend(sleep_rules_for_preferences(prefs))
     fixed = await calendar_service.occurrences(
         db,
         user_id,
@@ -147,6 +152,7 @@ async def build_context(
         tasks=candidates,
         dependencies={k: frozenset(v) for k, v in deps_map.items()},
         completed_task_ids=completed_ids,
+        preferences=prefs,
     )
 
 

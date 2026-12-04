@@ -219,7 +219,9 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ## 6. Next step — Backend Phase 1 (planning.md §16, design in §12)
 
-> **Status 2026-12-04 (Phase 9):** Phases 1–9 are merged into `test` and live on the dev Supabase project (migrations `…0000`–`…0008` applied). Phase 9 shipped `rescheduling/` (`domain`, `schemas`, `service`, `router`), selective future replanning (`POST /schedule/reschedule`, `GET /schedule/changes`, `PATCH /schedule/blocks/{id}`, `complete`/`miss`/`partial`), stale `planning_version` fence, automatic mutation triggers (`tasks`, `calendar`, `availability`, `focus_sessions`), worker `schedule.reschedule`, and Flutter S11–S13/S16–S17/S19–S21 wiring with Wave 2 reschedule sheets. Next is **Phase 10 — Minimum viable day & planning preferences** (`feature/planning-preferences`). Still open: Android emulator verification (needs NDK `28.2.13676358` + AVD), Google console setup (§12.1), protect `main`/`dev` on GitHub.
+> **Status 2026-12-04 (Phase 10):** Phases 1–10 are merged into `test` and live on the dev Supabase project (migrations `…0000`–`…0009` applied; 100 backend tests and 21 Flutter tests pass; web build verified). Phase 10 shipped `profile/preferences.py`, `GET/PATCH /profile` hydrated & validated `PlanningPreferences`, soft scoring (`day_mode` budgets, session length, break spacing, cutoff, sleep window protection, `DAY_OVERLOAD` reporting), and Settings → Planning preferences Wave 2 editor. Next is **Phase 11 — Offline cache + sync queue** (`feature/offline-sync`). Still open: Android emulator verification (needs NDK `28.2.13676358` + AVD), Google console setup (§12.1), protect `main`/`dev` on GitHub.
+>
+> **Status 2026-12-04 (Phase 9):** Phases 1–9 merged into `test` (96 backend tests, 20 Flutter tests).
 >
 > **Status 2026-12-04 (Phase 8):** Phases 1–8 merged into `test` (92 backend tests, 19 Flutter tests).
 >

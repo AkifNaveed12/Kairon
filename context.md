@@ -226,3 +226,17 @@ Honored `pivot_at` on `progress_changed` and scoped auto-horizon anchor queries 
 
 Affected:
 supabase/migrations/20261204000008_dynamic_rescheduling.sql, backend/app/{api/v1/router.py,workers/runner.py,modules/{rescheduling,scheduling,profile,tasks,calendar,availability,focus_sessions}}, backend/tests/{unit/test_rescheduling_domain.py,integration/test_rescheduling_api.py}, mobile/{lib/features/{plan,today,focus_session,tasks,goals,onboarding},test/{support/fixture_plan.dart,features/plan/rescheduling_flow_test.dart}}, API_SPECIFICATION.md §83.1, database_schema.md §27.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.9.0-dynamic-rescheduling.md.
+
+## 2026-12-04 — Backend Phase 10: Minimum viable day & planning preferences (`feature/planning-preferences`)
+
+Changed:
+Migration `20261204000009_planning_preferences.sql` adding `profiles_preferences_object_check` (`jsonb_typeof(preferences) = 'object'`). Implemented `profile/preferences.py` (`PlanningPreferences` defaults: `day_mode`, `minimum_day_minutes` 60, `normal_day_minutes` 180, `deep_work_day_minutes` 300, `preferred_session_minutes` 60, `break_minutes` 10, `latest_work_time` `22:00`, `sleep_start` `23:00`, `sleep_end` `07:00`, plus `validate_preferences` rejecting inverted day budgets, <4h/>14h sleep windows, or cutoff inside sleep), strict `PlanningPreferencesPatch` (`extra="forbid"`) on `PATCH /api/v1/profile`, hydrated `ProfileOut.preferences`, and automatic rescheduling when preferences change. Integrated soft preference scoring (`window_preference_bonus`, configurable chunk size up to 120m, break spacing that avoids stranding tight fits, default sleep protection when no explicit sleep rules exist, `DAY_OVERLOAD` warnings, and `context_hash` inclusion) into `scheduling/engine/` and `scheduling/service.py`. Flutter: added `PlanningPreferences`, `DayMode`, and `profileProvider` in `profile_repository.dart`, updated `FakeProfileRepository` & `endSession`, built Wave 2 `PlanningPreferencesSheet`, and wired Settings → Planning preferences row.
+
+Issue / Root Cause:
+Disposing `TextEditingController`s inside a `finally` block right after `await showKaironSheet(...)` ran immediately upon `Navigator.pop` while the bottom-sheet exit transition frames were still painting the `TextField`s.
+
+Resolution:
+Moved the controllers and form state into a dedicated `_PlanningPreferencesForm` `StatefulWidget` so Flutter disposes them only after the route transition unmounts cleanly. Verified with `ruff check` & `format --check` (130 files), `mypy` (103 source files), `KAIRON_TEST_ENV=real pytest -q tests` (100 passed incl. conflicts, overload reporting, determinism & RLS), `flutter analyze`, `flutter test` (21 passed), and `flutter build web`.
+
+Affected:
+supabase/migrations/20261204000009_planning_preferences.sql, backend/app/modules/{profile/{preferences,schemas,service}.py,scheduling/{service.py,engine/{allocator,scoring,types}.py}}, backend/tests/{unit/test_planning_preferences.py,integration/test_planning_preferences_api.py}, mobile/{lib/{app/session.dart,features/{profile/data/profile_repository.dart,settings/presentation/{screens/settings_screen.dart,widgets/planning_preferences_sheet.dart}}},test/{support/fakes.dart,features/settings/planning_preferences_test.dart}}, API_SPECIFICATION.md §31.2, database_schema.md §11.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.10.0-planning-preferences.md.
