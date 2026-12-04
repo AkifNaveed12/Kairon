@@ -2289,6 +2289,24 @@ status
 
 ---
 
+## 86.1 Weekly targets as implemented (planning.md Phase 6)
+
+```text
+GET    /api/v1/weekly-targets?week_start=&goal_id=&page=&limit=   week_start: any day → that week's Monday
+POST   /api/v1/weekly-targets         201 {goal_id (caller's), week_start? (default: this week in the profile timezone),
+                                      metric minutes|sessions|items (default minutes), target_value 1–100000}
+GET    /api/v1/weekly-targets/{id}
+PATCH  /api/v1/weekly-targets/{id}    {target_value, version?} → 409 VERSION_CONFLICT on a stale version
+DELETE /api/v1/weekly-targets/{id}    204
+```
+
+Response adds `completed_value` and `progress_percent` (capped at 100), computed on read, never stored:
+`items` = roadmap steps of the goal completed in [Monday 00:00, next Monday 00:00) in the user's timezone;
+`minutes`/`sessions` = 0 until progress records exist (Phase 7). One target per goal, week and metric → `409 CONFLICT`.
+Supersedes `target_minutes` / `completed_minutes` / `status` above.
+
+---
+
 # 87. PROGRESS APIs
 
 ## 87.1 Record Progress
