@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/data/auth_repository.dart';
 import '../features/goals/data/goals_repository.dart';
+import '../features/goals/data/weekly_targets_repository.dart';
 import '../features/onboarding/presentation/controllers/onboarding_controller.dart';
 import '../features/plan/data/plan_repository.dart';
 import '../features/tasks/data/task_repository.dart';
@@ -14,6 +15,7 @@ Future<void> endSession(WidgetRef ref, {bool deleteAccount = false}) async {
   ref
     ..invalidate(onboardingControllerProvider)
     ..invalidate(goalsProvider)
+    ..invalidate(weeklyTargetsProvider)
     ..invalidate(tasksProvider)
     ..invalidate(todayPlanProvider)
     ..invalidate(weekPlanProvider);

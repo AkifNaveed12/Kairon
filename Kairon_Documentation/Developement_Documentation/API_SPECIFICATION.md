@@ -1767,6 +1767,26 @@ DELETE /api/v1/tasks/{task_id}/dependencies/{dependency_id}
 
 ---
 
+# 63.1 As implemented (planning.md Phase 7, `feature/tasks-focus`)
+
+Implemented task, dependency, and checklist endpoints under `/api/v1/tasks`:
+
+- `GET /api/v1/tasks` (filters: `goal_id`, `roadmap_item_id`, `status[]`; hides `archived` by default; paginated).
+- `POST /api/v1/tasks` (`201`, cross-checks owned goal/step/target consistency; derives `goal_id` from `roadmap_item_id`/`weekly_target_id` if omitted; sets `remaining_minutes = original_estimate_minutes`).
+- `GET / PATCH / DELETE /api/v1/tasks/{task_id}` (optimistic `version` conflict → `409 VERSION_CONFLICT`; keeps `original_estimate_minutes` immutable; `DELETE` retains historical `progress_records`/`focus_sessions`/`activity_records` with `task_id = null`).
+- `POST /api/v1/tasks/{task_id}/complete` (`actual_minutes` default 0, records `progress_records` + `activity_records`), `/pause`, `/resume`, `/archive`.
+- `GET / POST / DELETE /api/v1/tasks/{task_id}/dependencies[/{dependency_id}]` (self-dependency → `422`, duplicate → `409`, cycle → `409 DEPENDENCY_CYCLE`).
+- `GET / POST / PATCH / DELETE /api/v1/tasks/{task_id}/checklist[/{item_id}]` (max 200 items, position-ordered).
+
+Focus sessions (`/api/v1/focus-sessions`, planning.md §13):
+
+- `GET /api/v1/focus-sessions` (`task_id` filter, paginated) and `POST /api/v1/focus-sessions` (`201`, moves task to `in_progress`).
+- `GET / PATCH /api/v1/focus-sessions/{session_id}` (note saved and synced to task note).
+- `POST /api/v1/focus-sessions/{session_id}/pause`, `/resume` (idempotent when already paused/active; accumulates `paused_total_seconds`).
+- `POST /api/v1/focus-sessions/{session_id}/finish` (idempotent repeat finish; updates task remaining/actual effort and appends `progress_records` + `activity_records` in one transaction).
+
+---
+
 # 64. AVAILABILITY APIs
 
 ## 64.1 List Availability
@@ -2417,6 +2437,15 @@ limit
 ```
 
 Users should not be allowed to fabricate arbitrary activity records.
+
+---
+
+## 90.1 Progress & Activity as implemented (planning.md Phase 7)
+
+- `GET /api/v1/tasks/{task_id}/progress` — paginated `ProgressRecord` history for an owned task (`404` otherwise).
+- `GET /api/v1/progress/summary` (`start`, `end`, `goal_id`) — aggregates `planned_minutes`, `actual_minutes`, `completion_rate`, `tasks_completed`, `tasks_missed`.
+- `GET /api/v1/activity` (`start`, `end`, `task_id`, `activity_type`, paginated) — read-only chronological event stream.
+- `GET /api/v1/weekly-targets` now computes `minutes` (`sum(actual_minutes)`) and `sessions` (`count`) from `progress_records` (`completed` / `partial`) inside `[week_start, week_start + 7d)` in the profile's timezone.
 
 ---
 

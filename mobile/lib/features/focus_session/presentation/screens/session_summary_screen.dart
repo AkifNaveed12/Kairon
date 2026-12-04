@@ -8,20 +8,24 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../../tasks/domain/task_models.dart';
+import '../../data/focus_repository.dart';
+import '../../domain/focus_models.dart';
+import '../controllers/focus_controller.dart';
 
 /// S19 — Session Summary & Plan Update (DESIGN.md §14 S19).
 /// Visual proof of the product loop: execute -> observe -> reschedule -> explain.
 class SessionSummaryScreen extends ConsumerWidget {
-  const SessionSummaryScreen({super.key, required this.sessionId, this.elapsed});
+  const SessionSummaryScreen({super.key, required this.sessionId, this.finishResult});
 
   final String sessionId;
-  final Duration? elapsed;
+  final FocusFinishResult? finishResult;
 
-  void _openEditNoteSheet(BuildContext context, WidgetRef ref, TaskDetail task) {
-    final controller = TextEditingController(text: task.note ?? '');
+  void _openEditNoteSheet(BuildContext context, WidgetRef ref, FocusSessionRecord session, String? currentNote) {
+    final controller = TextEditingController(text: currentNote ?? '');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -56,9 +60,17 @@ class SessionSummaryScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: () {
-                ref.read(tasksProvider.notifier).saveNote(task.id, controller.text);
-                Navigator.pop(sheetCtx);
+              onPressed: () async {
+                final trimmed = controller.text.trim();
+                final ok = await runGuarded(sheetCtx, () async {
+                  await ref.read(focusRepositoryProvider).updateNote(session.id, trimmed);
+                  ref.invalidate(focusSessionProvider(session.id));
+                  if (session.taskId != null) {
+                    ref.invalidate(taskDetailProvider(session.taskId!));
+                    ref.invalidate(tasksProvider);
+                  }
+                });
+                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
               },
               child: const Text('Save note'),
             ),
@@ -70,13 +82,60 @@ class SessionSummaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(tasksProvider);
-    final task = tasks[sessionId] ?? tasks.values.first;
-    final actualDuration = elapsed ?? const Duration(minutes: 42);
-    final actualMinutes = actualDuration.inMinutes > 0 ? actualDuration.inMinutes : 1;
-    final plannedMinutes = task.plannedDuration.inMinutes;
+    final sessionAsync = ref.watch(focusSessionProvider(sessionId));
+    final session = sessionAsync.value?.session ?? finishResult?.session;
+    if (session == null) {
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: AppColors.canvas,
+          leading: IconButton(
+            onPressed: () => context.go(AppRoutes.today),
+            icon: const Icon(Symbols.close),
+          ),
+          title: Text('Session Complete', style: AppTypography.headlineSm),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(AppSpacing.gutter),
+          child: switch (sessionAsync) {
+            AsyncValue(hasValue: true) => Center(
+              child: Text(
+                'Session summary is unavailable.',
+                style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary),
+              ),
+            ),
+            AsyncError() => LoadError(
+              what: 'this session',
+              onRetry: () => ref.invalidate(focusSessionProvider(sessionId)),
+            ),
+            _ => const LoadingSkeleton(),
+          },
+        ),
+      );
+    }
+
+    final taskAsync = session.taskId == null ? null : ref.watch(taskDetailProvider(session.taskId!));
+    final task =
+        taskAsync?.value ??
+        const TaskDetail(
+          id: '',
+          eyebrow: 'SESSION COMPLETE',
+          breadcrumb: 'Today',
+          statusLabel: 'Finished',
+          title: 'Focus session',
+          sessionTimeLabel: '',
+          plannedDuration: Duration(minutes: 45),
+          sessionSubtitle: '',
+          syncReason: '',
+          scope: '',
+          checklist: [],
+          resources: [],
+        );
+    final rawActual = session.actualMinutes ?? finishResult?.actualMinutes ?? 0;
+    final actualMinutes = rawActual > 0 ? rawActual : 1;
+    final plannedMinutes = finishResult?.plannedMinutes ?? session.plannedMinutes;
     final completedItems = task.checklist.where((c) => c.completed).toList();
     final remainingItems = task.checklist.where((c) => !c.completed).toList();
+    final currentNote = session.note ?? taskAsync?.value?.note;
 
     return Scaffold(
       appBar: AppBar(
@@ -145,7 +204,7 @@ class SessionSummaryScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           const _PlanUpdatedCard(),
           const SizedBox(height: AppSpacing.md),
-          _SessionNoteCard(note: task.note, onEdit: () => _openEditNoteSheet(context, ref, task)),
+          _SessionNoteCard(note: currentNote, onEdit: () => _openEditNoteSheet(context, ref, session, currentNote)),
           const SizedBox(height: AppSpacing.md),
           _GitHubActivityChip(
             // shortcut: GitHub activity integration lands in PLANNING.md Phase 17.

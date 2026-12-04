@@ -181,3 +181,18 @@ Followed planning: `metric` + `target_value`, no counter column. Week bounds go 
 
 Affected:
 supabase/migrations/20261204000005_weekly_targets.sql, backend/app/modules/weekly_targets, backend/app/modules/profile/service.py, backend/tests/{unit/test_weekly_targets.py,integration/test_weekly_targets_api.py}, mobile/lib/features/goals/{data/weekly_targets_repository.dart,presentation}, mobile/lib/features/plan/presentation/screens/plan_screen.dart, mobile/test, API_SPECIFICATION.md §86.1, database_schema.md §28.1.
+
+## 2026-12-04 — Backend Phase 7: tasks, checklists, focus sessions & progress (`feature/tasks-focus`)
+
+Changed:
+Migration `tasks`, `task_dependencies` (unique pair, self-check), `task_checklist_items` (deferrable unique positions), `focus_sessions`, `progress_records` (unique `focus_session_id`), and `activity_records` with RLS (`"owner all"`) and triggers. Implemented `/api/v1/tasks` CRUD + `complete`/`pause`/`resume`/`archive`, dependency cycle check (`409 DEPENDENCY_CYCLE`), checklist CRUD, `/api/v1/focus-sessions` (`start`/`pause`/`resume`/`finish`/`PATCH note`), `/api/v1/tasks/{id}/progress`, `/api/v1/progress/summary`, and `/api/v1/activity`. Replaced the `weekly_targets` `minutes`/`sessions` `0` placeholder with real queries over `progress_records`; added all 6 tables to `GET /account/export`. Flutter: replaced `FixtureTaskRepository` (moved to `mobile/test/support/fixture_tasks.dart`) with `ApiTaskRepository` + `ApiFocusRepository`, wired S16 step tasks, S17 task/checklist/note, S18 focus timer & API lifecycle, and S19 summary + note persistence.
+
+Issue / Root Cause:
+1. Under Supabase's PgBouncer transaction pooler (`port 6543`), SQLAlchemy's default `prepared_statement_cache` + named `__asyncpg_<uuid>__` statements raised `InvalidSQLStatementNameError` on multi-query transactions.
+2. Freshly minted Supabase JWTs checked within milliseconds hit `401 AUTH_INVALID` when the Auth server clock led local time by ~1s.
+
+Resolution:
+Set `prepared_statement_cache_size: 0` alongside `statement_cache_size: 0` and `prepared_statement_name_func: lambda: ""` in `core/database.py`, and added `leeway=5` to `jwt.decode` in `core/auth.py`. Kept `schedule_block_id` as a nullable UUID without FK until Phase 8 introduces `schedule_blocks`. Verified with `ruff`, `mypy --strict`, `KAIRON_TEST_ENV=real pytest -q tests` (85 passed incl. RLS), `flutter analyze`, and `flutter test` (18 passed).
+
+Affected:
+supabase/migrations/20261204000006_tasks_focus.sql, backend/app/{api/v1/router.py,core/{auth,database}.py,modules/{tasks,focus_sessions,progress,profile/service.py,weekly_targets/service.py}}, backend/tests/{unit/{test_tasks,test_focus_sessions}.py,integration/test_tasks_focus_api.py}, mobile/{lib/{app/session.dart,core/routing/app_router.dart,features/{focus_session,goals,tasks}},test/{features/{tasks,workspace}/,support/fixture_{goals,tasks}.dart,widget_test.dart}}, API_SPECIFICATION.md §63.1/§90.1, database_schema.md §28.1, planning.md §8.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.7.0-tasks-focus.md.
