@@ -1332,6 +1332,28 @@ Never silently orphan tasks.
 
 ---
 
+## 45.1 Roadmaps as implemented (planning.md Phase 4)
+
+```text
+GET    /api/v1/roadmaps?goal_id=&page=&limit=          page of {…, items_count, completed_count, progress_percent}
+POST   /api/v1/roadmaps                                201 {goal_id (must be the caller's), title, description? ≤ 400, target_date?}
+GET    /api/v1/roadmaps/{id}                           summary with derived progress
+PATCH  /api/v1/roadmaps/{id}                           title, description, status active|completed|archived, target_date
+DELETE /api/v1/roadmaps/{id}                           204, items cascade
+GET    /api/v1/roadmaps/{id}/items                     every item (≤ 500), flat, with prerequisite_ids
+POST   /api/v1/roadmaps/{id}/items                     201 {title, description? ≤ 2000, parent_item_id?, position? (default: last),
+                                                        estimated_minutes? 1–100000, target_date?}
+PATCH  /api/v1/roadmaps/{id}/items/{item_id}           any field + status todo|in_progress|completed|skipped + version
+DELETE /api/v1/roadmaps/{id}/items/{item_id}           204, sub-items cascade, siblings renumbered
+POST   /api/v1/roadmaps/{id}/items/reorder             {parent_item_id?, item_ids: every sibling exactly once} → items
+PUT    /api/v1/roadmaps/{id}/items/{item_id}/prerequisites   {prerequisite_ids ≤ 50, same roadmap} → item
+```
+
+Positions are gap-free per level. Nesting is limited to 5 levels and a parent can't move under its own descendant
+(`422`). Prerequisite cycles → `409 DEPENDENCY_CYCLE`. Progress = completed ÷ (items − skipped), never stored.
+
+---
+
 # 46. RESOURCE APIs
 
 ## 46.1 List Resources

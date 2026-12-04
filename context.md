@@ -139,3 +139,17 @@ Resolution:
 
 Affected:
 supabase/migrations/20261204000002_goals.sql, backend/app/modules/goals, backend/tests/{unit/test_goals.py,integration/test_goals_api.py}, mobile/lib/{features/goals,features/onboarding/{domain,presentation},features/resources,shared/widgets/async_states.dart}, mobile/test, API_SPECIFICATION.md §36.1, database_schema.md §12.1.
+
+## 2026-12-04 — Backend Phase 4: roadmaps + items (`feature/roadmaps`)
+
+Changed:
+Migration `roadmaps`, `roadmap_items` (nestable, gap-free positions per level), `roadmap_item_prerequisites`, all with RLS. `/roadmaps` CRUD with derived progress, items CRUD, `reorder`, `prerequisites` (cycle → `409 DEPENDENCY_CYCLE`), nesting ≤ 5 levels, ≤ 500 items. Flutter: goals load their roadmap + items (flattened depth-first into steps); step complete/reopen, Wave 2 add/edit step sheet, skip, delete behind a confirm dialog; S07 saves the onboarding roadmap for the chosen goal.
+
+Issue / Root Cause:
+Reordering swaps positions, which a plain unique constraint rejects mid-transaction.
+
+Resolution:
+`unique nulls not distinct (roadmap_id, parent_item_id, position) deferrable initially deferred`; the service renumbers whole sibling groups. Progress is computed (completed ÷ non-skipped), never stored. Client derives "current step" with `normalizeSteps`; the step's tasks stay local until Phase 7.
+
+Affected:
+supabase/migrations/20261204000003_roadmaps.sql, backend/app/modules/roadmaps, backend/tests/{unit/test_roadmaps_domain.py,integration/test_roadmaps_api.py}, mobile/lib/features/{goals,onboarding}, mobile/test/{support/fixture_goals.dart,features/goals}, API_SPECIFICATION.md §45.1, database_schema.md §14.1.
