@@ -12,6 +12,7 @@ from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar import service as calendar_service
 from app.modules.goals.models import Goal
 from app.modules.profile import service as profile_service
+from app.modules.profile.models import Profile
 from app.modules.scheduling.engine import allocator, validator
 from app.modules.scheduling.engine.types import LockedBlock, PlanningContext, TaskCandidate, context_hash
 from app.modules.scheduling.models import ScheduleBlock, ScheduleChange, ScheduleRun
@@ -41,6 +42,12 @@ def _validate_window(start: datetime, end: datetime) -> None:
 
 async def _user_tz(db: AsyncSession, user_id: UUID) -> ZoneInfo:
     return ZoneInfo((await profile_service.get_profile(db, user_id)).timezone)
+
+
+async def lock_profile(db: AsyncSession, user_id: UUID) -> Profile:
+    """Lock the user's profile row to serialize concurrent schedule mutations safely."""
+    await profile_service.get_profile(db, user_id)
+    return (await db.execute(select(Profile).where(Profile.id == user_id).with_for_update())).scalar_one()
 
 
 def default_window(tz: ZoneInfo, now: datetime | None = None) -> tuple[datetime, datetime]:
@@ -161,9 +168,11 @@ async def generate_schedule(
             )
         ).scalar_one_or_none()
         if existing is not None:
-            return _run_to_generate_out(existing)
+            prof = await profile_service.get_profile(db, user_id)
+            return run_to_generate_out(existing, prof.planning_version)
 
-    tz = await _user_tz(db, user_id)
+    profile = await lock_profile(db, user_id)
+    tz = ZoneInfo(profile.timezone)
     now = datetime.now(UTC)
     if start is None and end is None:
         window_start, window_end = default_window(tz, now)
@@ -243,10 +252,12 @@ async def generate_schedule(
         db.add_all(changes)
         await db.flush()
 
-    return _run_to_generate_out(run)
+    profile.planning_version += 1
+    await db.flush()
+    return run_to_generate_out(run, profile.planning_version)
 
 
-def _run_to_generate_out(run: ScheduleRun) -> ScheduleGenerateOut:
+def run_to_generate_out(run: ScheduleRun, planning_version: int = 1) -> ScheduleGenerateOut:
     warnings = [ScheduleWarningOut(code=str(w["code"]), message=str(w["message"])) for w in run.warnings]
     return ScheduleGenerateOut(
         schedule_run_id=run.id,
@@ -254,6 +265,7 @@ def _run_to_generate_out(run: ScheduleRun) -> ScheduleGenerateOut:
         blocks_created=run.blocks_created,
         blocks_updated=run.blocks_updated,
         blocks_removed=run.blocks_removed,
+        planning_version=planning_version,
         summary=ScheduleSummaryOut(
             blocks_created=run.blocks_created,
             blocks_updated=run.blocks_updated,
@@ -280,6 +292,7 @@ async def get_schedule(db: AsyncSession, user_id: UUID, start: datetime, end: da
         )
     ).scalars()
     fixed = await calendar_service.occurrences(db, user_id, start, end, fixed_only=True)
+    profile = await profile_service.get_profile(db, user_id)
     latest = (
         await db.execute(
             select(ScheduleRun).where(ScheduleRun.user_id == user_id).order_by(ScheduleRun.created_at.desc()).limit(1)
@@ -300,6 +313,7 @@ async def get_schedule(db: AsyncSession, user_id: UUID, start: datetime, end: da
         ],
         planning_window=ScheduleWindowOut(start=start, end=end),
         latest_run=ScheduleRunOut.model_validate(latest) if latest else None,
+        planning_version=profile.planning_version,
     )
 
 
@@ -307,9 +321,23 @@ async def get_run(db: AsyncSession, user_id: UUID, run_id: UUID) -> ScheduleRun:
     return await get_owned(db, ScheduleRun, run_id, user_id, RUN_NOT_FOUND)
 
 
-async def set_block_locked(db: AsyncSession, user_id: UUID, block_id: UUID, *, locked: bool) -> ScheduleBlock:
+async def set_block_locked(
+    db: AsyncSession,
+    user_id: UUID,
+    block_id: UUID,
+    *,
+    locked: bool,
+    version: int | None = None,
+    expected_planning_version: int | None = None,
+) -> ScheduleBlock:
+    profile = await lock_profile(db, user_id)
     block = await get_owned(db, ScheduleBlock, block_id, user_id, BLOCK_NOT_FOUND)
+    if version is not None and version != block.version:
+        raise AppError(409, "VERSION_CONFLICT", "This schedule block changed elsewhere. Refresh and try again.")
+    if expected_planning_version is not None and expected_planning_version != profile.planning_version:
+        raise AppError(409, "VERSION_CONFLICT", "Your schedule changed elsewhere. Refresh and try again.")
     block.is_locked = locked
     block.version += 1
+    profile.planning_version += 1
     await db.flush()
     return block

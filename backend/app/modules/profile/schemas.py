@@ -19,6 +19,7 @@ class ProfileOut(BaseModel):
     domains: list[LifeDomain]
     onboarding_completed: bool
     preferences: dict[str, Any]
+    planning_version: int = 1
     created_at: datetime
     updated_at: datetime
 

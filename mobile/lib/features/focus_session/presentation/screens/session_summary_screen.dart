@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/routing/app_router.dart';
@@ -8,8 +9,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../plan/data/plan_repository.dart';
+import '../../../plan/domain/plan_models.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../../tasks/domain/task_models.dart';
 import '../../data/focus_repository.dart';
@@ -202,7 +206,7 @@ class SessionSummaryScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           _WorkRecapCard(actualMinutes: actualMinutes, completedItems: completedItems, remainingItems: remainingItems),
           const SizedBox(height: AppSpacing.md),
-          const _PlanUpdatedCard(),
+          _PlanUpdatedCard(changesAsync: ref.watch(scheduleChangesProvider)),
           const SizedBox(height: AppSpacing.md),
           _SessionNoteCard(note: currentNote, onEdit: () => _openEditNoteSheet(context, ref, session, currentNote)),
           const SizedBox(height: AppSpacing.md),
@@ -474,11 +478,26 @@ class _WorkRecapCard extends StatelessWidget {
 }
 
 class _PlanUpdatedCard extends StatelessWidget {
-  const _PlanUpdatedCard();
+  const _PlanUpdatedCard({required this.changesAsync});
+
+  final AsyncValue<List<ScheduleChangeItem>> changesAsync;
 
   @override
   Widget build(BuildContext context) {
-    Widget slotRow(String time, String title, String duration) {
+    final allChanges = changesAsync.value ?? const <ScheduleChangeItem>[];
+    final relevant = allChanges.where((c) => c.action != 'created').take(3).toList();
+    final rows = relevant.isNotEmpty ? relevant : allChanges.take(3).toList();
+    final summaryText = rows.isNotEmpty
+        ? rows.first.reason
+        : 'Your remaining work stays balanced across open study slots while protecting fixed events and locked blocks.';
+
+    Widget slotRow(ScheduleChangeItem item) {
+      final start = item.afterStart ?? item.beforeStart;
+      final end = item.afterEnd ?? item.beforeEnd;
+      final timeLabel = start != null && end != null
+          ? '${DateFormat('EEE').format(start)} · ${formatTimeRange(start, end)}'
+          : item.action.toUpperCase();
+      final durationLabel = item.duration != null ? formatDuration(item.duration!) : 'Updated';
       return Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: AppRadii.md),
@@ -498,12 +517,17 @@ class _PlanUpdatedCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(time, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                        child: Text(timeLabel, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
                       ),
-                      Text(duration, style: AppTypography.labelMd.copyWith(color: AppColors.accent)),
+                      Text(durationLabel, style: AppTypography.labelMd.copyWith(color: AppColors.accent)),
                     ],
                   ),
-                  Text(title, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                  Text(
+                    item.taskTitle ?? item.reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                  ),
                 ],
               ),
             ),
@@ -540,20 +564,25 @@ class _PlanUpdatedCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text('Nov 30 deadline held', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+              Text(
+                rows.isNotEmpty ? '${rows.length} recent ${rows.length == 1 ? 'change' : 'changes'}' : 'Schedule synced',
+                style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Text('Plan updated', style: AppTypography.headlineMd),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Your remaining 60m of work has been automatically redistributed across your upcoming available slots without extending your Nov 30 target.',
+            summaryText,
             style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary, height: 1.45),
           ),
-          const SizedBox(height: AppSpacing.md),
-          slotRow('Tomorrow · 14:30 – 15:15', 'Two-child node in-order successor swap', '45 min'),
-          const SizedBox(height: AppSpacing.sm),
-          slotRow('Friday · 16:00 – 16:30', 'BST edge case testing & balance factor review', '30 min'),
+          if (rows.isNotEmpty) ...[
+            for (final item in rows) ...[
+              const SizedBox(height: AppSpacing.sm),
+              slotRow(item),
+            ],
+          ],
           const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -565,7 +594,9 @@ class _PlanUpdatedCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Tree height and balance checks shifted smoothly by 30 mins to preserve buffer.',
+                    rows.isNotEmpty
+                        ? rows.first.reason
+                        : 'Fixed commitments and locked sessions remain untouched.',
                     style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary, height: 1.4),
                   ),
                 ),

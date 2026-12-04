@@ -219,7 +219,9 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ## 6. Next step — Backend Phase 1 (planning.md §16, design in §12)
 
-> **Status 2026-12-04 (Phase 8):** Phases 1–8 are merged into `test` and live on the dev Supabase project (migrations `…0000`–`…0007` applied; 92 backend tests and 19 Flutter tests pass; Flutter web release build & Chrome run verified). Phase 8 shipped deterministic Scheduler V1 (`scheduling/engine`), `schedule_runs`/`schedule_blocks`/`schedule_changes`, `POST /onboarding/complete`, `GET /jobs/{id}`, `app/workers/runner.py`, and S10–S13/S21 API wiring. Next is **Phase 9 — Dynamic rescheduling & change explanations** (`feature/dynamic-rescheduling`). Still open: Android emulator verification (needs NDK `28.2.13676358` + AVD), Google console setup (§12.1), protect `main`/`dev` on GitHub.
+> **Status 2026-12-04 (Phase 9):** Phases 1–9 are merged into `test` and live on the dev Supabase project (migrations `…0000`–`…0008` applied). Phase 9 shipped `rescheduling/` (`domain`, `schemas`, `service`, `router`), selective future replanning (`POST /schedule/reschedule`, `GET /schedule/changes`, `PATCH /schedule/blocks/{id}`, `complete`/`miss`/`partial`), stale `planning_version` fence, automatic mutation triggers (`tasks`, `calendar`, `availability`, `focus_sessions`), worker `schedule.reschedule`, and Flutter S11–S13/S16–S17/S19–S21 wiring with Wave 2 reschedule sheets. Next is **Phase 10 — Minimum viable day & planning preferences** (`feature/planning-preferences`). Still open: Android emulator verification (needs NDK `28.2.13676358` + AVD), Google console setup (§12.1), protect `main`/`dev` on GitHub.
+>
+> **Status 2026-12-04 (Phase 8):** Phases 1–8 merged into `test` (92 backend tests, 19 Flutter tests).
 >
 > **Status 2026-12-04 (Phase 7):** Phases 1–7 merged into `test` (85 backend tests, 18 Flutter tests).
 >

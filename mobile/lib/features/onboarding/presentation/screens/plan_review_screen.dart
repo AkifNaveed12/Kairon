@@ -16,8 +16,8 @@ import '../../../plan/data/plan_repository.dart';
 import '../../../plan/domain/plan_models.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../../plan/presentation/widgets/day_strip.dart';
+import '../../../plan/presentation/widgets/reschedule_sheet.dart';
 import '../../../plan/presentation/widgets/schedule_block_card.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S11 — the freshly generated week, before the user accepts it.
@@ -134,8 +134,21 @@ class _PlanReviewScreenState extends ConsumerState<PlanReviewScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton(
-            // shortcut: plan adjustment needs the reschedule API (PLANNING.md Phase 10).
-            onPressed: () => showNotYetAvailable(context, 'Adjusting the plan'),
+            onPressed: () async {
+              final router = GoRouter.of(context);
+              final changed = await showHorizonRescheduleSheet(
+                context,
+                ref,
+                weekStart: startOfWeek(DateTime.now()),
+                planningVersion: widget.plan.planningVersion,
+                title: 'Adjust initial plan',
+              );
+              if (changed && mounted) {
+                ref.invalidate(todayPlanProvider);
+                ref.invalidate(weekPlanProvider);
+                router.go(AppRoutes.today);
+              }
+            },
             style: OutlinedButton.styleFrom(side: BorderSide.none, elevation: 1),
             child: const Text('Adjust plan'),
           ),

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 GenerateReason = Literal[
     "manual",
@@ -96,6 +96,7 @@ class ScheduleGenerateOut(BaseModel):
     blocks_created: int
     blocks_updated: int
     blocks_removed: int
+    planning_version: int = 1
     summary: ScheduleSummaryOut
     warnings: list[ScheduleWarningOut]
     planning_window: ScheduleWindowOut
@@ -106,3 +107,11 @@ class ScheduleOut(BaseModel):
     fixed_occurrences: list[FixedOccurrenceOut]
     planning_window: ScheduleWindowOut
     latest_run: ScheduleRunOut | None
+    planning_version: int = 1
+
+
+class BlockVersionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int | None = Field(default=None, ge=1)
+    expected_planning_version: int | None = Field(default=None, ge=1)

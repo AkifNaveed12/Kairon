@@ -211,3 +211,18 @@ Committed `onboarding/complete` explicitly via `get_sessionmaker().begin()` befo
 
 Affected:
 supabase/migrations/20261204000007_scheduler_v1.sql, backend/Dockerfile, backend/app/{api/v1/router.py,workers/runner.py,modules/{jobs,onboarding,profile/{schemas,service}.py,scheduling}}, backend/tests/{unit/test_scheduler_engine.py,integration/test_scheduler_api.py}, mobile/{lib/features/{onboarding,plan,today},test/{features/**,support/fixture_plan.dart,widget_test.dart}}, API_SPECIFICATION.md §80.1, database_schema.md §27.1, planning.md §8.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.8.0-scheduler-v1.md.
+
+## 2026-12-04 — Backend Phase 9: Dynamic rescheduling & change explanations (`feature/dynamic-rescheduling`)
+
+Changed:
+Migration `20261204000008_dynamic_rescheduling.sql` (`profiles.planning_version`, expanded `schedule_changes` actions for execution outcomes, indexed `(user_id, schedule_run_id)`, expanded `activity_records` types for `session_partial` & `manual_reschedule`). Implemented `app/modules/rescheduling/` (`domain.py` selective horizon & diff reconciler + human-readable reason formatting, `schemas.py`, `service.py`, `router.py` exposing `POST /api/v1/schedule/reschedule`, `GET /api/v1/schedule/changes`, `PATCH /api/v1/schedule/blocks/{id}`, `POST .../complete|miss|partial`), stale `planning_version`/`version` conflict checks (`409 VERSION_CONFLICT`), `Profile FOR UPDATE` serialization, worker `schedule.reschedule` job handling, and automatic mutation triggers in `tasks`, `calendar`, `availability`, and `focus_sessions`. Flutter: updated `PlanRepository`/`ApiPlanRepository`/`FixturePlanRepository` with block actions, `changes`, and `reschedule`; built Wave 2 `showBlockRescheduleSheet` & `showHorizonRescheduleSheet`; wired S11–S13, S16–S17, and S19–S21 change banners & adaptive adjustment cards (eliminating all 6 Phase 9 `shortcut:` placeholders).
+
+Issue / Root Cause:
+1. Initial partial/complete triggers used `reason="progress_changed"` without respecting `pivot_at`, pulling future scheduled blocks backward before `block.end_at`, and single-block manual moves (`< 1d` window) risked narrowing subsequent horizon lookups.
+2. Postgres `activity_records_activity_type_check` rejected `session_partial` and `manual_reschedule`, and inside Wave 2 bottom sheets `Row(children: [Expanded(TextField), OutlinedButton])` triggered unbounded-width layout assertions because `AppTheme` defaults button width to infinity.
+
+Resolution:
+Honored `pivot_at` on `progress_changed` and scoped auto-horizon anchor queries to runs `>= 1 day`, expanded `activity_records` and `schedule_changes` check constraints idempotently in `000008`, and constrained inline `OutlinedButton`s (`minimumSize: Size(0, 48)`). Verified with `ruff check` & `format --check` (127 files), `mypy` (102 source files), `KAIRON_TEST_ENV=real pytest -q tests` (96 passed incl. concurrency & RLS), `flutter analyze`, `flutter test` (20 passed), and `flutter build web`.
+
+Affected:
+supabase/migrations/20261204000008_dynamic_rescheduling.sql, backend/app/{api/v1/router.py,workers/runner.py,modules/{rescheduling,scheduling,profile,tasks,calendar,availability,focus_sessions}}, backend/tests/{unit/test_rescheduling_domain.py,integration/test_rescheduling_api.py}, mobile/{lib/features/{plan,today,focus_session,tasks,goals,onboarding},test/{support/fixture_plan.dart,features/plan/rescheduling_flow_test.dart}}, API_SPECIFICATION.md §83.1, database_schema.md §27.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.9.0-dynamic-rescheduling.md.
