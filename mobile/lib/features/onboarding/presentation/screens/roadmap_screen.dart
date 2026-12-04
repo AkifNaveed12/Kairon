@@ -8,7 +8,9 @@ import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/or_divider.dart';
+import '../../../goals/data/goals_repository.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -33,8 +35,31 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
     super.dispose();
   }
 
-  void _addRoadmap() {
-    ref.read(onboardingControllerProvider.notifier).setRoadmap(description: _description.text, goalTitle: _goalTitle);
+  bool _saving = false;
+
+  Future<void> _addRoadmap() async {
+    final description = _description.text.trim();
+    final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
+    String? id;
+    if (goal?.id != null) {
+      setState(() => _saving = true);
+      final saved = await runGuarded(context, () async {
+        id = await ref
+            .read(goalsProvider.notifier)
+            .saveOnboardingRoadmap(
+              goalId: goal!.id!,
+              title: goal.title,
+              description: description.length > RoadmapDraft.maxDescriptionLength
+                  ? description.substring(0, RoadmapDraft.maxDescriptionLength)
+                  : description,
+              replacing: ref.read(onboardingControllerProvider).roadmap?.id,
+            );
+      });
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (!saved) return;
+    }
+    ref.read(onboardingControllerProvider.notifier).setRoadmap(description: description, goalTitle: _goalTitle, id: id);
     OnboardingScaffold.advance(context, AppRoutes.onboardingResources);
   }
 
@@ -151,8 +176,10 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
       footer: [
         ValueListenableBuilder(
           valueListenable: _description,
-          builder: (_, value, _) =>
-              OnboardingContinueButton(label: 'Add roadmap', onPressed: value.text.trim().isEmpty ? null : _addRoadmap),
+          builder: (_, value, _) => OnboardingContinueButton(
+            label: 'Add roadmap',
+            onPressed: value.text.trim().isEmpty || _saving ? null : _addRoadmap,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         TextButton(

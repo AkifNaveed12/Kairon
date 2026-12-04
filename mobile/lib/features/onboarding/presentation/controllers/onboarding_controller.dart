@@ -34,7 +34,7 @@ class OnboardingController extends Notifier<OnboardingDraft> {
   }
 
   /// Returns false when the description is empty after trimming.
-  bool setRoadmap({required String description, String? goalTitle}) {
+  bool setRoadmap({required String description, String? goalTitle, String? id}) {
     final text = description.trim();
     if (text.isEmpty) return false;
     state = state.copyWith(
@@ -43,6 +43,7 @@ class OnboardingController extends Notifier<OnboardingDraft> {
             ? text.substring(0, RoadmapDraft.maxDescriptionLength)
             : text,
         goalTitle: goalTitle,
+        id: id,
       ),
     );
     return true;
