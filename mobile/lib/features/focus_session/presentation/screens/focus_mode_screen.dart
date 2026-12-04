@@ -9,12 +9,15 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/open_link.dart';
 import '../../../../shared/widgets/checklist_item_card.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
+import '../../../goals/domain/goal_models.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../../tasks/domain/task_models.dart';
+import '../../domain/focus_models.dart';
 import '../../domain/focus_timer.dart';
 import '../controllers/focus_controller.dart';
 
@@ -49,8 +52,8 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
     }
   }
 
-  void _openNoteSheet(TaskDetail task) {
-    final controller = TextEditingController(text: task.note ?? '');
+  void _openNoteSheet(FocusSessionRecord session, TaskDetail? task) {
+    final controller = TextEditingController(text: session.note ?? task?.note ?? '');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -91,9 +94,12 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
-                onPressed: () {
-                  ref.read(tasksProvider.notifier).saveNote(task.id, controller.text);
-                  Navigator.pop(sheetCtx);
+                onPressed: () async {
+                  final ok = await runGuarded(
+                    sheetCtx,
+                    () => ref.read(focusSessionProvider(widget.sessionId).notifier).saveNote(controller.text),
+                  );
+                  if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
                 },
                 child: const Text('Save note'),
               ),
@@ -104,7 +110,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
     );
   }
 
-  Future<void> _finishSession(FocusSessionTimer timer, TaskDetail task) async {
+  Future<void> _finishSession(FocusSessionTimer timer, String taskTitle) async {
     final elapsed = timer.elapsed(DateTime.now());
     final confirmed = await showDialog<bool>(
       context: context,
@@ -115,7 +121,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
           shape: const RoundedRectangleBorder(borderRadius: AppRadii.xl),
           title: Text('Finish session?', style: AppTypography.headlineSm.copyWith(color: AppColors.onDarkPrimary)),
           content: Text(
-            'You worked for ${FocusSessionTimer.formatElapsed(elapsed)} on ${task.title}.',
+            'You worked for ${FocusSessionTimer.formatElapsed(elapsed)} on $taskTitle.',
             style: AppTypography.bodyMd.copyWith(color: AppColors.onDarkSecondary),
           ),
           actions: [
@@ -129,16 +135,66 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
         ),
       ),
     );
-    if (confirmed == true && mounted) {
-      context.go(AppRoutes.sessionSummaryPath(task.id), extra: elapsed);
+    if (confirmed != true || !mounted) return;
+    final router = GoRouter.of(context);
+    FocusFinishResult? result;
+    final ok = await runGuarded(context, () async {
+      result = await ref
+          .read(focusSessionProvider(widget.sessionId).notifier)
+          .finish(actualMinutes: elapsed.inMinutes);
+    });
+    if (ok && result != null) {
+      router.go(AppRoutes.sessionSummaryPath(widget.sessionId), extra: result);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final tasks = ref.watch(tasksProvider);
-    final task = tasks[widget.sessionId] ?? tasks.values.first;
-    final timer = ref.watch(focusTimerProvider(task.plannedDuration));
+    final sessionAsync = ref.watch(focusSessionProvider(widget.sessionId));
+    final sessionState = sessionAsync.value;
+    if (sessionState == null) {
+      return Theme(
+        data: AppTheme.focusDark,
+        child: Scaffold(
+          backgroundColor: AppColors.darkCanvas,
+          appBar: AppBar(
+            backgroundColor: AppColors.darkCanvas,
+            leading: IconButton(
+              onPressed: () => context.pop(),
+              icon: const Icon(Symbols.close, color: AppColors.onDarkPrimary),
+            ),
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(AppSpacing.gutter),
+            child: switch (sessionAsync) {
+              AsyncValue(hasValue: true) => Center(
+                child: Text(
+                  'This focus session was not found.',
+                  style: AppTypography.bodyLg.copyWith(color: AppColors.onDarkSecondary),
+                ),
+              ),
+              AsyncError() => LoadError(
+                what: 'this session',
+                onRetry: () => ref.invalidate(focusSessionProvider(widget.sessionId)),
+              ),
+              _ => const LoadingSkeleton(),
+            },
+          ),
+        ),
+      );
+    }
+
+    final session = sessionState.session;
+    final taskAsync = session.taskId == null ? null : ref.watch(taskDetailProvider(session.taskId!));
+    final task = taskAsync?.value;
+    final taskTitle = task?.title ?? 'Focus session';
+    final taskEyebrow = task?.eyebrow ?? 'DEEP WORK SESSION';
+    final plannedDuration = session.plannedDuration;
+    final checklist = task?.checklist ?? const <TaskChecklistItem>[];
+    final resources = task?.resources ?? const <LearningResource>[];
+    final activeNote = session.note ?? task?.note;
+
+    final timer = sessionState.timer;
     final now = DateTime.now();
     final remaining = timer.remaining(now);
     final elapsed = timer.elapsed(now);
@@ -200,7 +256,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               children: [
                 Expanded(
                   child: Text(
-                    task.eyebrow,
+                    taskEyebrow,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.labelSm.copyWith(color: AppColors.onDarkSecondary),
@@ -234,7 +290,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(task.title, style: AppTypography.headlineLgMobile.copyWith(color: AppColors.onDarkPrimary)),
+            Text(taskTitle, style: AppTypography.headlineLgMobile.copyWith(color: AppColors.onDarkPrimary)),
             const SizedBox(height: AppSpacing.lg),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xl),
@@ -251,7 +307,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'remaining of ${task.plannedDuration.inMinutes} min planned session',
+                    'remaining of ${plannedDuration.inMinutes} min planned session',
                     style: AppTypography.bodyMd.copyWith(color: AppColors.onDarkSecondary),
                   ),
                   const SizedBox(height: AppSpacing.xl),
@@ -286,7 +342,10 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: () => ref.read(focusTimerProvider(task.plannedDuration).notifier).togglePause(),
+                    onPressed: () => runGuarded(
+                      context,
+                      () => ref.read(focusSessionProvider(widget.sessionId).notifier).togglePause(),
+                    ),
                     icon: Icon(timer.isRunning ? Symbols.pause : Symbols.play_arrow, size: 20, fill: 1),
                     label: Text(timer.isRunning ? 'Pause session' : 'Resume session'),
                   ),
@@ -294,7 +353,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _finishSession(timer, task),
+                    onPressed: () => _finishSession(timer, taskTitle),
                     icon: const Icon(Symbols.flag, size: 20),
                     label: const Text('Finish session'),
                   ),
@@ -304,10 +363,10 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
             const SizedBox(height: AppSpacing.md),
             Center(
               child: TextButton.icon(
-                onPressed: () => _openNoteSheet(task),
+                onPressed: () => _openNoteSheet(session, task),
                 icon: const Icon(Symbols.edit_note, size: 18, color: AppColors.onDarkSecondary),
                 style: TextButton.styleFrom(foregroundColor: AppColors.onDarkSecondary),
-                label: Text(task.note == null ? '+ Add session note' : 'Edit session note'),
+                label: Text(activeNote == null ? '+ Add session note' : 'Edit session note'),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -326,7 +385,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                       decoration: const BoxDecoration(color: AppColors.darkSurfaceAlt, borderRadius: AppRadii.full),
                       child: Text(
-                        '${task.completedChecklistCount} of ${task.checklist.length} completed',
+                        '${checklist.where((c) => c.completed).length} of ${checklist.length} completed',
                         style: AppTypography.labelSm.copyWith(color: AppColors.onDarkSecondary),
                       ),
                     ),
@@ -336,7 +395,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            for (final (i, item) in task.checklist.indexed) ...[
+            for (final (i, item) in checklist.indexed) ...[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
               ChecklistItemCard(
                 title: item.title,
@@ -344,7 +403,14 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                 subtitleAccent: item.isNext,
                 completed: item.completed,
                 isHighlighted: item.isNext,
-                onToggle: () => ref.read(tasksProvider.notifier).toggleChecklistItem(task.id, item.id),
+                onToggle: task == null
+                    ? () {}
+                    : () => runGuarded(
+                        context,
+                        () => ref
+                            .read(tasksProvider.notifier)
+                            .toggleChecklistItem(task.id, item.id, completed: !item.completed),
+                      ),
               ),
             ],
             const SizedBox(height: AppSpacing.sm),
@@ -353,7 +419,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
               textAlign: TextAlign.center,
               style: AppTypography.bodySm.copyWith(color: AppColors.onDarkSecondary),
             ),
-            if (task.resources.isNotEmpty) ...[
+            if (resources.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xl),
               Row(
                 children: [
@@ -364,13 +430,13 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                     ),
                   ),
                   Text(
-                    '${task.resources.length} referenced',
+                    '${resources.length} referenced',
                     style: AppTypography.bodySm.copyWith(color: AppColors.onDarkSecondary),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              for (final (i, r) in task.resources.indexed) ...[
+              for (final (i, r) in resources.indexed) ...[
                 if (i > 0) const SizedBox(height: AppSpacing.sm),
                 ResourceItemTile(
                   icon: r.icon,
@@ -406,7 +472,7 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen> with WidgetsB
                           ),
                           TextSpan(
                             text:
-                                'Finishing or pausing will automatically record your ${task.plannedDuration.inMinutes}m block and adapt tomorrow’s checks without breaking flow.',
+                                'Finishing or pausing will automatically record your ${plannedDuration.inMinutes}m block and adapt tomorrow’s checks without breaking flow.',
                             style: const TextStyle(color: AppColors.onDarkSecondary),
                           ),
                         ],

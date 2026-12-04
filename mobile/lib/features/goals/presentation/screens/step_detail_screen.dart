@@ -65,10 +65,13 @@ class StepDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 if (controller.text.trim().isEmpty) return;
-                ref.read(goalsProvider.notifier).addTaskToStep(goal.id, step.id, controller.text);
-                Navigator.pop(sheetCtx);
+                final ok = await runGuarded(
+                  sheetCtx,
+                  () => ref.read(goalsProvider.notifier).addTaskToStep(goal.id, step.id, controller.text),
+                );
+                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
               },
               child: const Text('Add task'),
             ),
@@ -282,7 +285,10 @@ class StepDetailScreen extends ConsumerWidget {
                 completed: task.completed,
                 isHighlighted: task.isCurrent,
                 badge: task.badge,
-                onToggle: () => ref.read(goalsProvider.notifier).toggleTask(goal.id, step.id, task.id),
+                onToggle: () => runGuarded(
+                  context,
+                  () => ref.read(goalsProvider.notifier).toggleTask(goal.id, step.id, task.id),
+                ),
                 onTap: () => context.push(AppRoutes.taskDetailPath(task.id)),
               ),
             ],

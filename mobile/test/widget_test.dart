@@ -4,13 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
+import 'package:kairon/features/focus_session/data/focus_repository.dart';
 import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
+import 'package:kairon/features/tasks/data/task_repository.dart';
 
 import 'support/fixture_goals.dart';
+import 'support/fixture_tasks.dart';
 import 'support/fakes.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
@@ -32,6 +35,8 @@ void main() {
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           goalsRepositoryProvider.overrideWithValue(goalsRepo),
           weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
+          taskRepositoryProvider.overrideWithValue(FixtureTaskRepository()),
+          focusRepositoryProvider.overrideWithValue(FixtureFocusRepository()),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           profileRepositoryProvider.overrideWithValue(profile),
         ],
@@ -159,6 +164,8 @@ void main() {
         planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
         goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
         weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
+        taskRepositoryProvider.overrideWithValue(FixtureTaskRepository()),
+        focusRepositoryProvider.overrideWithValue(FixtureFocusRepository()),
       ],
       child: const KaironApp(),
     );

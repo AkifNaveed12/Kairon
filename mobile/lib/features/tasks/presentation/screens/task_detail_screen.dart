@@ -11,11 +11,14 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/open_link.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/checklist_item_card.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
+import '../../../focus_session/data/focus_repository.dart';
 import '../../data/task_repository.dart';
 import '../../domain/task_models.dart';
+import '../widgets/task_unavailable.dart';
 
 /// S17 — Task detail & execution prep (DESIGN.md §14 S17).
 class TaskDetailScreen extends ConsumerWidget {
@@ -59,10 +62,13 @@ class TaskDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 if (controller.text.trim().isEmpty) return;
-                ref.read(tasksProvider.notifier).addChecklistItem(task.id, controller.text);
-                Navigator.pop(sheetCtx);
+                final ok = await runGuarded(
+                  sheetCtx,
+                  () => ref.read(tasksProvider.notifier).addChecklistItem(task.id, controller.text),
+                );
+                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
               },
               child: const Text('Add item'),
             ),
@@ -108,9 +114,12 @@ class TaskDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: () {
-                ref.read(tasksProvider.notifier).saveNote(task.id, controller.text);
-                Navigator.pop(sheetCtx);
+              onPressed: () async {
+                final ok = await runGuarded(
+                  sheetCtx,
+                  () => ref.read(tasksProvider.notifier).saveNote(task.id, controller.text),
+                );
+                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
               },
               child: const Text('Save note'),
             ),
@@ -120,17 +129,34 @@ class TaskDetailScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _startFocus(BuildContext context, WidgetRef ref, TaskDetail task) async {
+    final router = GoRouter.of(context);
+    String? sessionId;
+    final ok = await runGuarded(context, () async {
+      final session = await ref
+          .read(focusRepositoryProvider)
+          .startSession(taskId: task.id, plannedMinutes: task.plannedDuration.inMinutes, note: task.note);
+      sessionId = session.id;
+    });
+    if (ok && sessionId != null) {
+      ref.invalidate(taskDetailProvider(task.id));
+      ref.invalidate(tasksProvider);
+      await router.push(AppRoutes.focusPath(sessionId!));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(tasksProvider);
-    final task = tasks[taskId] ?? tasks.values.first;
+    final taskAsync = ref.watch(taskDetailProvider(taskId));
+    final task = taskAsync.value;
+    if (task == null) return TaskUnavailable(taskId: taskId, task: taskAsync);
 
     return Scaffold(
       appBar: WorkspaceDetailAppBar(
         breadcrumb: task.breadcrumb,
         menuItems: [
           PopupMenuItem(
-            onTap: () => context.push(AppRoutes.focusPath(task.id)),
+            onTap: () => _startFocus(context, ref, task),
             child: const Text('Start focus mode'),
           ),
           PopupMenuItem(
@@ -175,7 +201,7 @@ class TaskDetailScreen extends ConsumerWidget {
             timeLabel: task.sessionTimeLabel,
             durationMinutes: task.plannedDuration.inMinutes,
             subtitle: task.sessionSubtitle,
-            onStart: () => context.push(AppRoutes.focusPath(task.id)),
+            onStart: () => _startFocus(context, ref, task),
           ),
           const SizedBox(height: AppSpacing.md),
           AdaptiveBanner(
@@ -219,7 +245,10 @@ class TaskDetailScreen extends ConsumerWidget {
               completed: item.completed,
               isHighlighted: item.isNext,
               badge: item.isNext ? 'Next up' : null,
-              onToggle: () => ref.read(tasksProvider.notifier).toggleChecklistItem(task.id, item.id),
+              onToggle: () => runGuarded(
+                context,
+                () => ref.read(tasksProvider.notifier).toggleChecklistItem(task.id, item.id, completed: !item.completed),
+              ),
             ),
           ],
           if (task.resources.isNotEmpty) ...[
