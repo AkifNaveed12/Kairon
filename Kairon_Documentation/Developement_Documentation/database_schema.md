@@ -767,6 +767,19 @@ Do not force every resource to belong to a task.
 
 ---
 
+## 15.1 As implemented (planning.md Phase 5, `20261204000004_resources.sql`)
+
+```text
+resources       id, user_id, title 1–200, url (≤ 2048, ~* '^https?://'), type course|book|docs|video|website|article,
+                provider ≤ 100, progress_percent 0–100, metadata jsonb ≤ 2 KB, timestamps · RLS owner all
+resource_links  id, user_id, resource_id → resources (cascade), goal_id → goals (cascade) xor
+                roadmap_item_id → roadmap_items (cascade), created_at · partial unique per target · RLS owner all
+```
+
+Deleting a goal or step drops its links, never the resource.
+
+---
+
 # 16. Tasks
 
 Tasks are the smallest executable planning unit.

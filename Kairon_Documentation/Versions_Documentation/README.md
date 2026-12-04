@@ -8,3 +8,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.2.0](v0.2.0-fixed-schedule.md) | 2 — Fixed schedule + availability | `feature/fixed-schedule` | 2026-12-04 |
 | [v0.3.0](v0.3.0-goals.md) | 3 — Goals | `feature/goals` | 2026-12-04 |
 | [v0.4.0](v0.4.0-roadmaps.md) | 4 — Roadmaps + items | `feature/roadmaps` | 2026-12-04 |
+| [v0.5.0](v0.5.0-resources.md) | 5 — Resources | `feature/resources` | 2026-12-04 |

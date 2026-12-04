@@ -1375,6 +1375,25 @@ limit
 
 ---
 
+## 46.1 Resources as implemented (planning.md Phase 5)
+
+```text
+GET    /api/v1/resources?goal_id=&roadmap_item_id=&type=&page=&limit=   page, newest first
+POST   /api/v1/resources        201 {title? (default: link host), url? http(s) only ≤ 2048, type course|book|docs|video|website|article,
+                                progress_percent 0–100, metadata ≤ 2 KB, goal_ids ≤ 50, roadmap_item_ids ≤ 50}
+GET    /api/v1/resources/{id}
+PATCH  /api/v1/resources/{id}   title, url, type, progress_percent, metadata (provider follows the url)
+PUT    /api/v1/resources/{id}/links   {goal_ids, roadmap_item_ids} replaces every link
+DELETE /api/v1/resources/{id}   204
+```
+
+URLs are trimmed, host lower-cased; `javascript:`, `file:`, `intent:`, `data:`, credentials in the URL, bare hosts
+without a dot and control characters → `422` with a field message. Links only to the caller's own goals/steps (`422`
+otherwise). The server never fetches the URL (metadata fetching with SSRF guards is Phase 19).
+`GET /account/export` now includes every app table owned by the user.
+
+---
+
 # 47. Create Resource
 
 ```http

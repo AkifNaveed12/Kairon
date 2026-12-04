@@ -153,3 +153,17 @@ Resolution:
 
 Affected:
 supabase/migrations/20261204000003_roadmaps.sql, backend/app/modules/roadmaps, backend/tests/{unit/test_roadmaps_domain.py,integration/test_roadmaps_api.py}, mobile/lib/features/{goals,onboarding}, mobile/test/{support/fixture_goals.dart,features/goals}, API_SPECIFICATION.md §45.1, database_schema.md §14.1.
+
+## 2026-12-04 — Backend Phase 5: resources (`feature/resources`)
+
+Changed:
+Migration `resources` + `resource_links` (goal xor roadmap item) with RLS. `/resources` CRUD, `PUT /resources/{id}/links`, filters by goal/step/type. `GET /account/export` now dumps every app table owned by the user (Phases 2–5 had been missing). Flutter: goals and steps load their linked resources; Wave 2 add-link sheet on S15/S16; S08 saves each resource linked to the roadmap's goal; links open through `url_launcher` (http/https only) on S15, S16, task detail, focus mode and the Resources tab; API field errors are shown instead of "Request validation failed."
+
+Issue / Root Cause:
+Resource URLs are user input that the app later opens — `javascript:`/`intent:`/`file:` links would be an attack path.
+
+Resolution:
+Checked three times: Pydantic `normalize_url` (scheme, host, no credentials/control chars), a DB check `url ~* '^https?://'`, and `openLink` on the device (only http(s) ever launches). The server never fetches URLs yet.
+
+Affected:
+supabase/migrations/20261204000004_resources.sql, backend/app/modules/{resources,profile/service.py}, backend/tests/{unit/test_resources.py,integration/test_resources_api.py,integration/test_profile_api.py}, mobile/lib/features/{goals,resources,onboarding}, mobile/lib/shared/widgets/{open_link,kairon_sheet}.dart, AndroidManifest `<queries>`, API_SPECIFICATION.md §46.1, database_schema.md §15.1.
