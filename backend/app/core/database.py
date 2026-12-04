@@ -1,15 +1,30 @@
 from collections.abc import AsyncIterator
+from datetime import datetime
 from functools import lru_cache
-from uuid import uuid4
+from typing import Any
+from uuid import UUID, uuid4
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.core.config import get_settings
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class OwnedMixin:
+    """id, user_id (-> auth.users, cascade) and timestamps: the columns every user-owned table has."""
+
+    # Fetch server-generated values (id, timestamps) via RETURNING so async code never lazy-loads them.
+    __mapper_args__: dict[str, Any] = {"eager_defaults": True}
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
 @lru_cache
