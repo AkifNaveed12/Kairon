@@ -14,12 +14,15 @@ from app.core.errors import AppError
 from app.modules.audit.models import AuditLog
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar.models import CalendarEvent
+from app.modules.focus_sessions.models import FocusSession
 from app.modules.goals.models import Goal
 from app.modules.jobs.models import Job
 from app.modules.profile.models import Profile
 from app.modules.profile.schemas import ProfileOut, ProfileUpdate
+from app.modules.progress.models import ActivityRecord, ProgressRecord
 from app.modules.resources.models import Resource, ResourceLink
 from app.modules.roadmaps.models import Roadmap, RoadmapItem, RoadmapItemPrerequisite
+from app.modules.tasks.models import Task, TaskChecklistItem, TaskDependency
 from app.modules.weekly_targets.models import WeeklyTarget
 
 log = logging.getLogger(__name__)
@@ -50,6 +53,12 @@ _EXPORTED = (
     Resource,
     ResourceLink,
     WeeklyTarget,
+    Task,
+    TaskDependency,
+    TaskChecklistItem,
+    FocusSession,
+    ProgressRecord,
+    ActivityRecord,
 )
 
 

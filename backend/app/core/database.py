@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime
 from functools import lru_cache
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import DateTime, func
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
@@ -36,10 +36,11 @@ def get_engine() -> AsyncEngine:
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,
-        # The Supabase transaction pooler (pgbouncer) can't keep prepared statements across transactions (B3).
+        # Supabase's transaction pooler (pgbouncer) drops named prepared statements across backends (B3).
         connect_args={
             "statement_cache_size": 0,
-            "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__",
+            "prepared_statement_cache_size": 0,
+            "prepared_statement_name_func": lambda: "",
         },
     )
 

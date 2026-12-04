@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.modules.goals import service as goals_service
 from app.modules.profile import service as profile_service
+from app.modules.progress.models import ProgressRecord
 from app.modules.roadmaps.models import Roadmap, RoadmapItem
 from app.modules.weekly_targets.domain import current_week, monday, percent, week_bounds
 from app.modules.weekly_targets.models import WeeklyTarget
@@ -24,23 +25,34 @@ async def _tz(db: AsyncSession, user_id: UUID) -> ZoneInfo:
 
 
 async def _completed(db: AsyncSession, t: WeeklyTarget, tz: ZoneInfo) -> int:
-    """Real completed work in the target's week. `items` = roadmap steps completed that week."""
-    if t.metric != "items":
-        return 0  # shortcut: minutes/sessions come from progress records (Phase 7); 0 until they exist
+    """Real completed work in the target's week across `items`, `minutes`, and `sessions`."""
     start, end = week_bounds(t.week_start, tz)
-    query = (
-        select(func.count())
-        .select_from(RoadmapItem)
-        .join(Roadmap, Roadmap.id == RoadmapItem.roadmap_id)
-        .where(
-            Roadmap.goal_id == t.goal_id,
-            RoadmapItem.user_id == t.user_id,
-            RoadmapItem.status == "completed",
-            RoadmapItem.completed_at >= start,
-            RoadmapItem.completed_at < end,
+    if t.metric == "items":
+        query = (
+            select(func.count())
+            .select_from(RoadmapItem)
+            .join(Roadmap, Roadmap.id == RoadmapItem.roadmap_id)
+            .where(
+                Roadmap.goal_id == t.goal_id,
+                RoadmapItem.user_id == t.user_id,
+                RoadmapItem.status == "completed",
+                RoadmapItem.completed_at >= start,
+                RoadmapItem.completed_at < end,
+            )
         )
+        return (await db.execute(query)).scalar_one()
+    filters = (
+        ProgressRecord.goal_id == t.goal_id,
+        ProgressRecord.user_id == t.user_id,
+        ProgressRecord.status.in_(("completed", "partial")),
+        ProgressRecord.recorded_at >= start,
+        ProgressRecord.recorded_at < end,
     )
-    return (await db.execute(query)).scalar_one()
+    if t.metric == "minutes":
+        return (
+            await db.execute(select(func.coalesce(func.sum(ProgressRecord.actual_minutes), 0)).where(*filters))
+        ).scalar_one()
+    return (await db.execute(select(func.count()).select_from(ProgressRecord).where(*filters))).scalar_one()
 
 
 async def _out(db: AsyncSession, t: WeeklyTarget, tz: ZoneInfo) -> TargetOut:

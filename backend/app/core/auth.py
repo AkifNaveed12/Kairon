@@ -33,6 +33,7 @@ def verify_token(token: str) -> CurrentUser:
             algorithms=["ES256", "RS256"],
             audience="authenticated",
             issuer=f"{base}/auth/v1",
+            leeway=5,
             options={"require": ["exp", "sub", "aud", "iss"]},
         )
         return CurrentUser(id=UUID(claims["sub"]), email=claims.get("email"))
