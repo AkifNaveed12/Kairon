@@ -13,9 +13,13 @@ class ApiException implements Exception {
   factory ApiException.fromDio(DioException e) {
     final data = e.response?.data;
     final error = data is Map && data['error'] is Map ? data['error'] as Map : const {};
+    // A field error ("Only http and https links are allowed.") says more than "Request validation failed."
+    final field = error['fields'] is Map ? (error['fields'] as Map).values.firstOrNull : null;
     return ApiException(
       error['code'] as String? ?? (e.response == null ? 'NETWORK_ERROR' : 'UNKNOWN_ERROR'),
-      error['message'] as String? ?? 'Couldn’t reach Kairon. Check your connection and try again.',
+      (field as String?)?.replaceFirst('Value error, ', '') ??
+          error['message'] as String? ??
+          'Couldn’t reach Kairon. Check your connection and try again.',
       statusCode: e.response?.statusCode,
       requestId: error['request_id'] as String?,
     );
