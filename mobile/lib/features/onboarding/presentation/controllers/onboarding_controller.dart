@@ -49,13 +49,7 @@ class OnboardingController extends Notifier<OnboardingDraft> {
     return true;
   }
 
-  /// Returns false when the input is empty or too long.
-  bool addResource(String input, ResourceType type) {
-    final text = input.trim();
-    if (text.isEmpty || text.length > ResourceDraft.maxInputLength) return false;
-    state = state.copyWith(resources: [...state.resources, ResourceDraft.fromInput(text, type)]);
-    return true;
-  }
+  void addResource(ResourceDraft resource) => state = state.copyWith(resources: [...state.resources, resource]);
 
   void removeResourceAt(int index) {
     state = state.copyWith(resources: [...state.resources]..removeAt(index));

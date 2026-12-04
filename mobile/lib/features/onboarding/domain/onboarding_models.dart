@@ -70,7 +70,7 @@ enum ResourceType {
 
 @immutable
 class ResourceDraft {
-  const ResourceDraft({required this.title, required this.type, this.url});
+  const ResourceDraft({required this.title, required this.type, this.url, this.id});
 
   static const maxInputLength = 300;
 
@@ -83,9 +83,13 @@ class ResourceDraft {
     return ResourceDraft(title: isLink ? uri.host : text, type: type, url: isLink ? uri : null);
   }
 
+  /// Server id once saved (planning.md Phase 5).
+  final String? id;
   final String title;
   final ResourceType type;
   final Uri? url;
+
+  ResourceDraft withId(String id) => ResourceDraft(title: title, type: type, url: url, id: id);
 }
 
 /// Everything collected during onboarding, held client-side until the

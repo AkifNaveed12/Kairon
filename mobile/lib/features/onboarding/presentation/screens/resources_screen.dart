@@ -8,7 +8,9 @@ import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/or_divider.dart';
+import '../../../goals/data/goals_repository.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -34,12 +36,45 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
     super.dispose();
   }
 
-  void _add() {
-    if (!ref.read(onboardingControllerProvider.notifier).addResource(_input.text, _type)) {
+  bool _saving = false;
+
+  /// Saves the resource linked to the roadmap's goal (or the first goal), then lists it.
+  Future<void> _add() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || text.length > ResourceDraft.maxInputLength || _saving) {
       _inputFocus.requestFocus();
       return;
     }
+    var draft = ResourceDraft.fromInput(text, _type);
+    final onboarding = ref.read(onboardingControllerProvider);
+    final goal =
+        onboarding.goals.where((g) => g.title == onboarding.roadmap?.goalTitle).firstOrNull ??
+        onboarding.goals.firstOrNull;
+    if (goal?.id != null) {
+      setState(() => _saving = true);
+      String? id;
+      final ok = await runGuarded(context, () async {
+        id = await ref.read(goalsProvider.notifier).addResource((
+          title: draft.url == null ? draft.title : null,
+          url: draft.url?.toString(),
+          type: _type,
+          goalId: goal!.id,
+          stepId: null,
+        ));
+      });
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (!ok) return;
+      draft = draft.withId(id!);
+    }
+    ref.read(onboardingControllerProvider.notifier).addResource(draft);
     _input.clear();
+  }
+
+  Future<void> _remove(int index) async {
+    final id = ref.read(onboardingControllerProvider).resources[index].id;
+    if (id != null && !await runGuarded(context, () => ref.read(goalsProvider.notifier).deleteResource(id))) return;
+    ref.read(onboardingControllerProvider.notifier).removeResourceAt(index);
   }
 
   @override
@@ -115,7 +150,7 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton.tonalIcon(
-                onPressed: _add,
+                onPressed: _saving ? null : _add,
                 icon: const Icon(Symbols.add, size: 20, color: AppColors.accent),
                 label: const Text('Add resource'),
                 style: FilledButton.styleFrom(
@@ -125,10 +160,7 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
               ),
               for (final (i, r) in draft.resources.indexed) ...[
                 const SizedBox(height: AppSpacing.sm),
-                ResourceRow(
-                  resource: r,
-                  onRemove: () => ref.read(onboardingControllerProvider.notifier).removeResourceAt(i),
-                ),
+                ResourceRow(resource: r, onRemove: () => _remove(i)),
               ],
             ],
           ),
