@@ -77,17 +77,17 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | S08 | Onboarding 5 — Resources | `/onboarding/resources` | ✅ | Add/remove, type chips; only http(s) becomes a link | Bulk link import |
 | S09 | Review & Confirm | `/onboarding/review` | ✅ | Built from the real draft; Edit reopens a step and returns | Fixed schedule always empty (no timetable yet); Save as draft |
 | S10 | Plan Generation | `/onboarding/generating` | ✅ | Submits `POST /onboarding/complete`, polls `GET /jobs/{id}` across the 5 `GenerationStage`s → pushes S11 (`extra: WeekPlan`), back asks confirm | Real job progress & stages |
-| S11 | Initial Plan Review | `/onboarding/plan-review` | ✅ | Real generated week stats, day strip, timeline; "Use this plan" refreshes workspace providers → Today | Adjust plan (`shortcut:`) |
-| S12 | Today | `/today` | ✅ | Live `GET /schedule` + fixed events, summary, NOW card, timeline, tomorrow, pull-to-refresh, loading/error states | Bell, profile, quick add, S20 change details (Phase 9) |
-| S13 | Plan (Week/Day) | `/plan` | ✅ | Live `GET /schedule` Week/Day toggle, Today jump, week pager, DayStrip session dots, block lock/unlock sheet | Quick add, reschedule sheet (Phase 9), S21 Upcoming change explanations |
+| S11 | Initial Plan Review | `/onboarding/plan-review` | ✅ | Real generated week stats, day strip, timeline; "Use this plan" refreshes workspace providers → Today; "Adjust plan" rebalances | — |
+| S12 | Today | `/today` | ✅ | Live `GET /schedule` + `/schedule/changes` banner, summary, NOW card, timeline, tomorrow, pull-to-refresh, loading/error states | Bell, profile, quick add |
+| S13 | Plan (Week/Day) | `/plan` | ✅ | Live `GET /schedule` + `/schedule/changes` banner, Week/Day toggle, Today jump, week pager, block lock/unlock & Wave 2 reschedule/complete/partial/miss sheet | Quick add, Plan settings (`shortcut:`) |
 | S14 | Goals hub | `/goals` | ✅ | Active/Planned/Completed filters, pacing banner, goal cards, tap-to-activate planned goal, local New goal sheet | **Data is the fixture**; goal archive view |
 | S15 | Goal detail / Roadmap | `/goals/:goalId` | ✅ | Header card, adaptive banner, progress bar, step progression (completed/current/upcoming/milestone), toggle step complete, resources, upcoming work | **Data is the fixture**; Edit/Archive goal, Add step, Add link |
-| S16 | Roadmap step detail | `/goals/:goalId/steps/:stepId` | ✅ | Step header & live progress, step tasks loaded & added/completed via API, continuity, Mark Step Complete, edit/skip/delete | Bulk reschedule (`shortcut:`) |
-| S17 | Task detail | `/tasks/:taskId` | ✅ | Live task detail, checklist CRUD + toggle, Start session/focus mode → S18, editable scratchpad note | Reschedule window (`shortcut:`) |
+| S16 | Roadmap step detail | `/goals/:goalId/steps/:stepId` | ✅ | Step header & live progress, step tasks loaded & added/completed via API, continuity, Mark Step Complete, edit/skip/delete, "Reschedule all" rebalance sheet | — |
+| S17 | Task detail | `/tasks/:taskId` | ✅ | Live task detail, checklist CRUD + toggle, Start session/focus mode → S18, editable scratchpad note, live "Reschedule window" action | — |
 | S18 | Focus Mode (dark) | `/focus/:sessionId` | ✅ | Full-screen `AppTheme.focusDark`, server-backed session + wall-clock timer, API Pause/Resume/Finish → S19, session note & checklist sync | Keep-awake / chimes (`shortcut:`) |
-| S19 | Session summary | `/sessions/:sessionId/summary` | ✅ | Reads finished session + task checklist recap, stats, editable session note (`PATCH /focus-sessions/{id}`) | Adaptive "Plan updated" card is fixture until Phase 9; GitHub chip (`shortcut:`) |
-| S20 | Today — "What changed?" state | `/today?changed=1` | ✅ | Adaptive update card with expandable "What changed? (3 adjustments)", Up Next card, vertical timeline rail with Rescheduled block, Adapted Today, Continuing Tomorrow → S21 | **Data is the fixture**; same route as S12 |
-| S21 | Plan — Upcoming | `/plan?horizon=upcoming` | ✅ | Unified `PlanScreen` (`Today \| Week \| Upcoming`), "Updated just now" pill, "This week summary" + roadmap link, Move/Adjust (`shortcut:`) & Open detail actions | **Data is the fixture**; Move/Adjust sheet (`shortcut:`), Plan settings (`shortcut:`) |
+| S19 | Session summary | `/sessions/:sessionId/summary` | ✅ | Reads finished session + task checklist recap, stats, editable session note, live adaptive "Plan updated" card (`GET /schedule/changes`) | GitHub chip (`shortcut:`) |
+| S20 | Today — "What changed?" state | `/today?changed=1` | ✅ | Live `GET /schedule/changes` adaptive update card, expandable adjustment list, rescheduled block badges, Adapted Today, Continuing Tomorrow → S21 | — |
+| S21 | Plan — Upcoming | `/plan?horizon=upcoming` | ✅ | Unified `PlanScreen` (`Today \| Week \| Upcoming`), live changes banner, "This week summary" + real primary goal link, Move/Adjust/miss/partial/complete sheet | Plan settings (`shortcut:`) |
 
 ### 2.4 Tests
 - `test/widget_test.dart` — full first-run flow S01 → S12 (incl. disabled states, validation, Edit-returns-to-review, no back into setup).
@@ -131,7 +131,9 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 6 (new) | Weekly targets: Monday weeks in the user timezone, computed progress; S15 pacing line + target sheet, S21 weekly targets | ✅ `feature/weekly-targets` |
 | 7 (new) | Tasks, dependencies, checklists, focus sessions, progress & activity records, weekly target `minutes`/`sessions` math; S16–S19 wired | ✅ `feature/tasks-focus` — unit, live integration & RLS tests pass |
 | 8 (new) | **Scheduler V1**, onboarding submit (`POST /onboarding/complete`), generation job, `schedule_blocks`, S10–S13/S21 plan wiring | ✅ `feature/scheduler-v1` — 92 backend & 19 Flutter tests pass; Chrome run verified |
-| 10–11 | Dynamic rescheduling, workload preferences | ⬜ |
+| 9 (new) | **Dynamic rescheduling & change explanations**: `POST /schedule/reschedule`, `GET /schedule/changes`, `PATCH /schedule/blocks/{id}`, `complete`/`miss`/`partial`, stale `planning_version`, auto-triggers, S11–S13/S16–S17/S19–S21 wiring | ✅ `feature/dynamic-rescheduling` — 96 backend & 20 Flutter tests pass; web build verified |
+| 10 | Minimum viable day & planning preferences | ⬜ |
+| 11 | Offline cache + sync queue in Flutter | ⬜ |
 | 12 | Offline cache + sync queue in Flutter | ⬜ |
 | 13–15 | Voice, timetable AI, roadmap AI (proposal → validation → user confirmation) | ⬜ |
 | 16–20 | Google Calendar, GitHub, n8n, Notion, YouTube | ⬜ |

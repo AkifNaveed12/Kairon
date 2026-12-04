@@ -2257,6 +2257,16 @@ rather than trusting a client-provided remaining value.
 
 ---
 
+## 83.1 Dynamic Rescheduling & Change Explanations as implemented (planning.md Phase 9, `feature/dynamic-rescheduling`)
+
+- `GET /api/v1/schedule?start&end` and `POST /api/v1/schedule/generate`: include `planning_version` (from `profiles.planning_version`) for optimistic stale-schedule protection.
+- `POST /api/v1/schedule/reschedule` (`Idempotency-Key` supported): runs selective horizon rescheduling via `scheduling/engine`, preserving completed/missed/partially_completed/manual/fixed/locked blocks, writing diffed `schedule_changes` (`created|moved|resized|removed`) with human-readable reasons, and bumping `planning_version` under `profiles FOR UPDATE`. Supports optional `expected_planning_version` (`409 VERSION_CONFLICT` if stale).
+- `GET /api/v1/schedule/changes?since=&run_id=&limit=`: returns `{items, latest_run, planning_version}` with enriched `task_title`, before/after timestamps, action, and explanation text.
+- `PATCH /api/v1/schedule/blocks/{block_id}`: moves/resizes/locks an active session block (`extra="forbid"`, validates `version` + `expected_planning_version` → `409 VERSION_CONFLICT`, rejects fixed/block overlaps → `409 SCHEDULE_CONFLICT` and non-available hours → `409 OUTSIDE_AVAILABILITY`), logs `manual_reschedule` activity and `ScheduleChange`.
+- `POST /api/v1/schedule/blocks/{block_id}/complete`, `.../miss`, `.../partial`: enforce transition rules and stale version checks, update task effort via `progress/domain.apply_work_to_effort`, write `ProgressRecord` + `ActivityRecord`, and selectively replan affected future slots. Also auto-triggered on task create/deadline/effort/status changes, fixed calendar event changes, availability rule updates, focus session finish, and `schedule.reschedule` worker jobs.
+
+---
+
 # 84. WEEKLY TARGET APIs
 
 ## 84.1 List Weekly Targets
