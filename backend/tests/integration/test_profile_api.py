@@ -1,79 +1,17 @@
-"""Runs against the dev Supabase project (backend/.env). Opt in: KAIRON_TEST_ENV=real uv run pytest tests/integration"""
+"""Profile/account API against the dev Supabase project. Opt in: KAIRON_TEST_ENV=real uv run pytest tests/integration"""
 
 import json
-import secrets
-from collections.abc import AsyncIterator
-from dataclasses import dataclass
-from uuid import UUID
 
 import asyncpg
 import httpx
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 
 from app.core.config import get_settings
-from app.main import create_app
 from tests.conftest import REAL_ENV
+from tests.integration.conftest import TestUser, admin_headers, create_user, db_connect
 
 pytestmark = pytest.mark.skipif(not REAL_ENV, reason="needs KAIRON_TEST_ENV=real and backend/.env")
-
-
-@dataclass
-class TestUser:
-    id: UUID
-    token: str
-
-    @property
-    def headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.token}"}
-
-
-def _admin_headers() -> dict[str, str]:
-    key = get_settings().supabase_service_role_key
-    return {"apikey": key, "Authorization": f"Bearer {key}"}
-
-
-async def _create_user(http: httpx.AsyncClient, name: str) -> TestUser:
-    base = get_settings().supabase_base
-    email, password = f"kairon-test-{secrets.token_hex(6)}@example.com", secrets.token_urlsafe(16)
-    r = await http.post(
-        f"{base}/auth/v1/admin/users",
-        headers=_admin_headers(),
-        json={"email": email, "password": password, "email_confirm": True, "user_metadata": {"display_name": name}},
-    )
-    r.raise_for_status()
-    user_id = UUID(r.json()["id"])
-    r = await http.post(
-        f"{base}/auth/v1/token?grant_type=password",
-        headers={"apikey": get_settings().supabase_service_role_key},
-        json={"email": email, "password": password},
-    )
-    r.raise_for_status()
-    return TestUser(user_id, r.json()["access_token"])
-
-
-@pytest.fixture(scope="session")
-async def http() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient(timeout=15) as client:
-        yield client
-
-
-@pytest.fixture(scope="session")
-async def api() -> AsyncIterator[AsyncClient]:
-    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        yield client
-
-
-@pytest.fixture(scope="session")
-async def users(http: httpx.AsyncClient) -> AsyncIterator[tuple[TestUser, TestUser]]:
-    a, b = await _create_user(http, "Test A"), await _create_user(http, "Test B")
-    yield a, b
-    for u in (a, b):
-        await http.delete(f"{get_settings().supabase_base}/auth/v1/admin/users/{u.id}", headers=_admin_headers())
-
-
-async def _db() -> asyncpg.Connection:
-    return await asyncpg.connect(get_settings().database_url, statement_cache_size=0)
 
 
 async def test_ready(api: AsyncClient) -> None:
@@ -110,7 +48,7 @@ async def test_client_cannot_choose_owner(api: AsyncClient, users: tuple[TestUse
 
 async def test_rls_hides_other_users_rows(users: tuple[TestUser, TestUser]) -> None:
     a, b = users
-    conn = await _db()
+    conn = await db_connect()
     try:
         async with conn.transaction():
             await conn.execute("set local role authenticated")
@@ -127,14 +65,14 @@ async def test_rls_hides_other_users_rows(users: tuple[TestUser, TestUser]) -> N
 
 
 async def test_export_and_delete_account(api: AsyncClient, http: httpx.AsyncClient) -> None:
-    user = await _create_user(http, "Doomed")
+    user = await create_user(http, "Doomed")
     export = (await api.get("/api/v1/account/export", headers=user.headers)).json()
     assert export["profile"]["id"] == str(user.id)
 
     assert (await api.delete("/api/v1/account", headers=user.headers)).status_code == 204
-    r = await http.get(f"{get_settings().supabase_base}/auth/v1/admin/users/{user.id}", headers=_admin_headers())
+    r = await http.get(f"{get_settings().supabase_base}/auth/v1/admin/users/{user.id}", headers=admin_headers())
     assert r.status_code == 404
-    conn = await _db()
+    conn = await db_connect()
     try:
         assert await conn.fetchval("select count(*) from public.profiles where id = $1", user.id) == 0
         assert (
