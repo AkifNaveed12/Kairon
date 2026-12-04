@@ -29,10 +29,12 @@ enum GoalPriority {
 
 @immutable
 class GoalDraft {
-  const GoalDraft({required this.title, this.category, this.targetDate, this.priority = GoalPriority.normal});
+  const GoalDraft({required this.title, this.category, this.targetDate, this.priority = GoalPriority.normal, this.id});
 
   static const maxTitleLength = 120;
 
+  /// Server id once saved (planning.md Phase 3); null for a draft that isn't persisted.
+  final String? id;
   final String title;
   final LifeDomain? category;
   final DateTime? targetDate;

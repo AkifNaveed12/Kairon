@@ -1095,6 +1095,24 @@ If dependent historical data exists, the service may instead use an archive stat
 
 ---
 
+## 36.1 Goals as implemented (planning.md Phase 3)
+
+```text
+GET    /api/v1/goals?status=&status=&page=&limit=   newest first; archived only when status=archived is asked for
+POST   /api/v1/goals                                201 {title 1–200, description? ≤ 5000, category? (LifeDomain),
+                                                    target_date?, priority low|normal|high, status active|planned}
+GET    /api/v1/goals/{id}
+PATCH  /api/v1/goals/{id}                           any field + status + optional version (409 VERSION_CONFLICT)
+DELETE /api/v1/goals/{id}                           204; removes the goal and everything under it
+```
+
+`priority` is a label, not the 1–5 integer above. Status moves follow `goals/domain.py`:
+planned → active · active → planned/paused/completed · paused → active · completed → active (reopen) ·
+archived → active (restore) · anything → archived. Anything else → `409 INVALID_STATUS_TRANSITION`.
+`completed_at` is set on completion and cleared when reopened.
+
+---
+
 # 37. ROADMAP APIs
 
 ## 37.1 List Roadmaps

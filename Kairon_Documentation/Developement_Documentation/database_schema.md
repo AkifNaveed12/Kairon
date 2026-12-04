@@ -652,6 +652,18 @@ Do not create unnecessary states.
 
 ---
 
+## 12.1 As implemented (planning.md Phase 3, `20261204000002_goals.sql`)
+
+```text
+goals  id, user_id → auth.users (cascade), title 1–200, description ≤ 5000, category (LifeDomain set),
+       target_date, priority low|normal|high, status active|planned|completed|paused|archived, completed_at,
+       version, timestamps · index (user_id, status, created_at desc) · RLS owner all
+```
+
+Archive is a status (soft delete); `DELETE` hard-deletes and cascades.
+
+---
+
 # 13. Roadmaps Table
 
 A roadmap is a structured path toward a goal.

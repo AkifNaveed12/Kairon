@@ -16,6 +16,7 @@ import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
+import '../widgets/goal_unavailable.dart';
 
 /// S16 — Roadmap step detail & work breakdown (DESIGN.md §14 S16).
 class StepDetailScreen extends ConsumerWidget {
@@ -76,9 +77,10 @@ class StepDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goals = ref.watch(goalsProvider);
-    final goal = goals.where((g) => g.id == goalId).firstOrNull ?? goals.first;
-    final step = goal.steps.where((s) => s.id == stepId).firstOrNull ??
-        (goal.steps.isNotEmpty ? goal.steps.first : null);
+    final goal = goals.value?.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return GoalUnavailable(goals: goals);
+    final step =
+        goal.steps.where((s) => s.id == stepId).firstOrNull ?? (goal.steps.isNotEmpty ? goal.steps.first : null);
 
     if (step == null) {
       return Scaffold(
@@ -173,7 +175,9 @@ class StepDetailScreen extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text('Progress', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: Text('Progress', style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                    ),
                     Text(
                       '$doneTasks of $totalTasks tasks ($pct%)',
                       style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
@@ -299,7 +303,10 @@ class StepDetailScreen extends ConsumerWidget {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.full),
+                          decoration: const BoxDecoration(
+                            color: AppColors.surfaceElevated,
+                            borderRadius: AppRadii.full,
+                          ),
                           child: Text(s.statusLabel, style: AppTypography.labelMd),
                         ),
                       ],
@@ -379,11 +386,7 @@ class StepDetailScreen extends ConsumerWidget {
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      stepDone ? 'Step reopened.' : 'Step $numLabel marked complete.',
-                    ),
-                  ),
+                  SnackBar(content: Text(stepDone ? 'Step reopened.' : 'Step $numLabel marked complete.')),
                 );
             },
             style: stepDone

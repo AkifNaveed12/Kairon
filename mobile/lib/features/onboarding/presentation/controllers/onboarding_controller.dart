@@ -23,6 +23,7 @@ class OnboardingController extends Notifier<OnboardingDraft> {
       category: goal.category,
       targetDate: goal.targetDate,
       priority: goal.priority,
+      id: goal.id,
     );
     state = state.copyWith(goals: [...state.goals, clean]);
     return true;
