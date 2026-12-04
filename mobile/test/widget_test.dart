@@ -6,6 +6,7 @@ import 'package:kairon/app/app.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/schedule/data/calendar_repository.dart';
 
 import 'support/fakes.dart';
 
@@ -19,9 +20,11 @@ void main() {
   testWidgets('full first-run flow: splash → onboarding → plan → today', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 884));
     final profile = FakeProfileRepository();
+    final calendar = FakeCalendarRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          calendarRepositoryProvider.overrideWithValue(calendar),
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           profileRepositoryProvider.overrideWithValue(profile),
@@ -59,9 +62,22 @@ void main() {
     await tester.tap(continueButton);
     await tester.pumpAndSettle();
 
-    // S05
+    // S05: the manual entry sheet needs a name and at least one day; saved commitments are listed.
     expect(find.text('Let’s start with your schedule.'), findsOneWidget);
-    await tapText(tester, 'Skip for now');
+    await tapText(tester, 'Add manually');
+    final add = find.widgetWithText(FilledButton, 'Add commitment');
+    await tester.enterText(find.byType(TextField), 'Data Structures');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(add).onPressed, isNull);
+    await tester.tap(find.bySemanticsLabel('Monday'));
+    await tester.tap(find.bySemanticsLabel('Wednesday'));
+    await tester.pump();
+    expect(find.text('1h'), findsOneWidget);
+    await tapText(tester, 'Add commitment');
+    expect(calendar.items.single.weekdays, [1, 3]);
+    expect(find.text('Data Structures'), findsOneWidget);
+    expect(find.textContaining('Mon, Wed · 09:00 – 10:00'), findsOneWidget);
+    await tapText(tester, 'Continue');
 
     // S06: blank titles are rejected; real ones are trimmed and listed.
     await tapText(tester, 'Add goal');
@@ -88,6 +104,7 @@ void main() {
     // S09 reflects the draft, and Edit returns here instead of moving on.
     expect(find.text('Ready to build your plan?'), findsOneWidget);
     expect(find.text('1 Active'), findsOneWidget);
+    expect(find.text('1 Fixed'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Edit goals'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Continue');

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/auth/domain/auth_models.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
@@ -58,7 +59,7 @@ class FakeProfileRepository implements ProfileRepository {
   Future<Profile> fetch() async => _profile;
 
   @override
-  Future<Profile> update({List<String>? domains, bool? onboardingCompleted}) async {
+  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted}) async {
     this.domains = domains ?? this.domains;
     this.onboardingCompleted = onboardingCompleted ?? this.onboardingCompleted;
     return _profile;
@@ -71,3 +72,25 @@ const signedInUser = AuthUser(
   displayName: 'Ayesha',
   provider: AuthProvider.email,
 );
+
+class FakeCalendarRepository implements CalendarRepository {
+  final List<Commitment> items = [];
+
+  @override
+  Future<List<Commitment>> list() async => List.of(items);
+
+  @override
+  Future<Commitment> create({
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+    List<int>? weekdays,
+  }) async {
+    final c = Commitment(id: 'c${items.length}', title: title, startAt: startAt, endAt: endAt, weekdays: weekdays);
+    items.add(c);
+    return c;
+  }
+
+  @override
+  Future<void> delete(String id) async => items.removeWhere((c) => c.id == id);
+}
