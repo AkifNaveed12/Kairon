@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
 
 from app.core.context import request_id_var
@@ -55,6 +56,12 @@ def install_error_handlers(app: FastAPI) -> None:
         code = _HTTP_CODES.get(e.status_code, "BAD_REQUEST" if e.status_code < 500 else "INTERNAL_ERROR")
         message = "Resource was not found." if e.status_code == 404 else "Request could not be processed."
         return error_response(e.status_code, code, message)
+
+    @app.exception_handler(IntegrityError)
+    async def _integrity(_: Request, e: IntegrityError) -> JSONResponse:
+        # A database constraint caught what validation missed (e.g. a duplicate); never leak the SQL.
+        log.warning("integrity error", extra={"fields": {"constraint": getattr(e.orig, "constraint_name", None)}})
+        return error_response(409, "CONFLICT", "This conflicts with existing data.")
 
     @app.exception_handler(Exception)
     async def _unexpected(_: Request, e: Exception) -> JSONResponse:

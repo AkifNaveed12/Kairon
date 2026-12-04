@@ -123,8 +123,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 
 | Phase | Work | Status |
 |---|---|---|
-| 1 (new; = old 1 rest + 2) | Backend foundation, Supabase Auth (Google + email), JWT verification, profile/account APIs, RLS, Flutter wiring | 🟡 Code + unit tests done; pending: `backend/.env` in KEY=value form, `supabase db push`, integration tests, emulator run, Google console setup |
-| 3 | Fixed schedule, recurrence, availability, conflicts | ⬜ |
+| 1 (new; = old 1 rest + 2) | Backend foundation, Supabase Auth (Google + email), JWT verification, profile/account APIs, RLS, Flutter wiring | ✅ Migrations applied to Supabase; live integration + RLS tests pass. Pending: emulator run (needs a filled `mobile/env/dev.json`), Google console setup |
+| 2 (new) | Fixed schedule, recurrence, availability, conflicts; S05 manual entry sheet, S09 real commitments | ✅ `feature/fixed-schedule` — unit + live integration tests pass |
 | 4–8 | Goals, roadmaps, resources, weekly targets, tasks (+ APIs) | ⬜ |
 | 9 | **Scheduler V1** (deterministic Python) → replaces the fixture | ⬜ |
 | 10–11 | Dynamic rescheduling, workload preferences | ⬜ |

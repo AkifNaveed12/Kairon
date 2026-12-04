@@ -967,6 +967,23 @@ A uniqueness constraint should prevent duplicate imports for the same provider/a
 
 ---
 
+## 24.1 As implemented (planning.md Phase 2, `20261204000001_fixed_schedule.sql`)
+
+```text
+availability_rules  id, user_id → auth.users (cascade), weekday smallint 1–7 (ISO), start_time, end_time
+                    (end ≤ start = overnight; start ≠ end), kind available|blocked|sleep, valid_from, valid_until
+                    (from ≤ until), is_active, timestamps · index (user_id, weekday)
+calendar_events     id, user_id, title 1–200, location ≤ 200, start_at, end_at (end > start, ≤ 24 h), timezone (IANA),
+                    recurrence_weekdays smallint[] ⊆ 1–7, recurrence_until (needs weekdays), is_fixed,
+                    source manual|import|google, external_id ((source = manual) ⇔ external_id is null), version,
+                    timestamps · unique (user_id, source, external_id) · index (user_id, start_at)
+```
+
+Recurrence is a rule, expanded on read for the requested window in the event's own timezone (DST-safe); no
+occurrence rows are stored. Both tables: RLS `owner all` with `(select auth.uid()) = user_id`, `set_updated_at` trigger.
+
+---
+
 # 25. Schedule Blocks
 
 Schedule blocks represent the system's generated plan.

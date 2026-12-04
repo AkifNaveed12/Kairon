@@ -1,0 +1,8 @@
+# Kairon — Version History
+
+One file per backend phase that reaches `test`. Each lists what shipped, the API/DB contract, how it was verified, and known limits.
+
+| Version | Phase (planning.md) | Branch | Date |
+|---|---|---|---|
+| [v0.1.0](v0.1.0-auth-foundation.md) | 1 — Foundation, Supabase auth, profile | `feature/auth-foundation` | 2026-12-03 |
+| [v0.2.0](v0.2.0-fixed-schedule.md) | 2 — Fixed schedule + availability | `feature/fixed-schedule` | 2026-12-04 |

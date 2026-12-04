@@ -72,3 +72,15 @@ def test_profile_update_rejects(payload: dict[str, object]) -> None:
 def test_profile_update_accepts_partial() -> None:
     update = ProfileUpdate.model_validate({"timezone": "Asia/Karachi", "domains": ["studies", "work"]})
     assert update.model_dump(exclude_unset=True) == {"timezone": "Asia/Karachi", "domains": ["studies", "work"]}
+
+
+def test_database_url_password_is_percent_encoded() -> None:
+    from app.core.config import Settings
+
+    raw = "postgresql://postgres:p@ss:w/rd#1@db.example.supabase.co:5432/postgres"
+    assert (
+        Settings._encode_password(raw)
+        == "postgresql://postgres:p%40ss%3Aw%2Frd%231@db.example.supabase.co:5432/postgres"
+    )
+    encoded = "postgresql://postgres:p%40ss@db.example.supabase.co:5432/postgres"
+    assert Settings._encode_password(encoded) == encoded  # already encoded stays the same

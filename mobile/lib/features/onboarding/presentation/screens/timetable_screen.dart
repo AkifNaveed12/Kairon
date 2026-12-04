@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+
+import '../../../../core/networking/api_client.dart';
 
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -8,14 +11,29 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../schedule/data/calendar_repository.dart';
+import '../../../schedule/presentation/commitment_row.dart';
+import '../../../schedule/presentation/commitment_sheet.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S05 — step 2: fixed commitments (import or manual).
-class TimetableScreen extends StatelessWidget {
+class TimetableScreen extends ConsumerWidget {
   const TimetableScreen({super.key});
 
+  Future<void> _remove(BuildContext context, WidgetRef ref, Commitment c) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(calendarRepositoryProvider).delete(c.id);
+      ref.invalidate(commitmentsProvider);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final commitments = ref.watch(commitmentsProvider);
+    final hasAny = commitments.value?.isNotEmpty ?? false;
     return OnboardingScaffold(
       step: 2,
       title: 'Let’s start with your schedule.',
@@ -52,22 +70,48 @@ class TimetableScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         OutlinedButton.icon(
-          onPressed: () => showNotYetAvailable(context, 'Manual timetable entry'),
+          onPressed: () => showCommitmentSheet(context),
           icon: const Icon(Symbols.edit_calendar, size: 20, color: AppColors.textSecondary),
           label: const Text('Add manually'),
           style: OutlinedButton.styleFrom(side: BorderSide.none, elevation: 1),
         ),
         const SizedBox(height: AppSpacing.md),
+        ...switch (commitments) {
+          AsyncData(:final value) => [
+            for (final c in value) CommitmentRow(commitment: c, onRemove: () => _remove(context, ref, c)),
+            if (value.isNotEmpty) const SizedBox(height: AppSpacing.sm),
+          ],
+          AsyncError() => [
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Couldn’t load your commitments. Your data is safe.',
+                      style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ),
+                  TextButton(onPressed: () => ref.invalidate(commitmentsProvider), child: const Text('Retry')),
+                ],
+              ),
+            ),
+          ],
+          _ => const <Widget>[],
+        },
         const OnboardingNote(
           text: 'Classes, work hours, recurring commitments, and anything you can’t move.',
           iconColor: AppColors.accent,
         ),
       ],
       footer: [
-        TextButton(
-          onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingGoals),
-          child: const Text('Skip for now'),
-        ),
+        if (hasAny)
+          OnboardingContinueButton(onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingGoals))
+        else
+          TextButton(
+            onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingGoals),
+            child: const Text('Skip for now'),
+          ),
         const SizedBox(height: AppSpacing.md),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

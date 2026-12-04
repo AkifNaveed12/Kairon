@@ -13,6 +13,8 @@ import '../../../../core/theme/app_typography.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../schedule/data/calendar_repository.dart';
+import '../../../schedule/presentation/commitment_row.dart';
 import '../widgets/onboarding_scaffold.dart';
 import 'resources_screen.dart';
 
@@ -23,6 +25,7 @@ class ReviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(onboardingControllerProvider);
+    final commitments = ref.watch(commitmentsProvider).value ?? const <Commitment>[];
     void edit(String route) => context.push('$route?edit=1');
 
     return OnboardingScaffold(
@@ -78,10 +81,11 @@ class ReviewScreen extends ConsumerWidget {
         ),
         _Section(
           title: 'Fixed Schedule',
+          badge: commitments.isEmpty ? null : '${commitments.length} Fixed',
           onEdit: () => edit(AppRoutes.onboardingTimetable),
           children: [
-            // shortcut: commitments arrive with timetable import/manual entry (PLANNING.md Phase 3/14).
-            const _Empty('No fixed commitments added yet.'),
+            if (commitments.isEmpty) const _Empty('No fixed commitments added yet.'),
+            for (final c in commitments) CommitmentRow(commitment: c),
             const SizedBox(height: AppSpacing.md),
             Text(
               'Kairon plans flexible study sessions around these non-negotiable blocks.',
