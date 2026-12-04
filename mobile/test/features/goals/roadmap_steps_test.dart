@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/core/routing/app_router.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
+import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/goals/domain/goal_models.dart';
 import 'package:kairon/features/onboarding/domain/onboarding_models.dart';
@@ -50,6 +51,7 @@ void main() {
         overrides: [
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           goalsRepositoryProvider.overrideWithValue(goals),
+          weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
         ],

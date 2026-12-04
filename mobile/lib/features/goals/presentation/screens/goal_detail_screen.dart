@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -17,6 +18,8 @@ import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
 import '../widgets/goal_unavailable.dart';
 import '../widgets/step_sheet.dart';
+import '../widgets/weekly_target_sheet.dart';
+import '../../data/weekly_targets_repository.dart';
 import '../../../resources/presentation/link_sheet.dart';
 import '../../../../shared/widgets/open_link.dart';
 
@@ -346,8 +349,99 @@ class _ProgressCard extends StatelessWidget {
               backgroundColor: AppColors.surfaceElevated,
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          const Divider(height: 1, color: AppColors.dividerSubtle),
+          _WeeklyPace(goal: goal),
         ],
       ),
+    );
+  }
+}
+
+/// S15 pacing line: this week's target(s) for the goal with computed progress, or a quiet prompt to set one.
+class _WeeklyPace extends ConsumerWidget {
+  const _WeeklyPace({required this.goal});
+  final GoalItem goal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final week = startOfWeek(DateTime.now());
+    final repo = ref.read(weeklyTargetsRepositoryProvider);
+    void refresh() => ref.invalidate(weeklyTargetsProvider(week));
+    final targets = (ref.watch(weeklyTargetsProvider(week)).value ?? const <WeeklyTarget>[])
+        .where((t) => t.goalId == goal.id)
+        .toList();
+
+    Widget line({required String text, required String action, required VoidCallback onTap, double? progress}) =>
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
+          child: Row(
+            children: [
+              const Icon(Symbols.flag_check, size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(text, style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
+                    if (progress != null) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: AppRadii.full,
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 4,
+                          color: progress >= 1 ? AppColors.success : AppColors.accent,
+                          backgroundColor: AppColors.surfaceElevated,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onTap,
+                style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+                child: Text(action),
+              ),
+            ],
+          ),
+        );
+
+    if (targets.isEmpty) {
+      return line(
+        text: 'No weekly target yet',
+        action: 'Set target',
+        onTap: () => showWeeklyTargetSheet(
+          context,
+          onSave: (metric, value) async {
+            await repo.create(goalId: goal.id, weekStart: week, metric: metric, value: value);
+            refresh();
+          },
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final t in targets)
+          line(
+            text: 'This week: ${t.summary}',
+            action: 'Edit',
+            progress: t.percent / 100,
+            onTap: () => showWeeklyTargetSheet(
+              context,
+              initial: t,
+              onSave: (_, value) async {
+                await repo.update(t, value);
+                refresh();
+              },
+              onRemove: () async {
+                await repo.delete(t.id);
+                refresh();
+              },
+            ),
+          ),
+      ],
     );
   }
 }

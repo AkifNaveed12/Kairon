@@ -167,3 +167,17 @@ Checked three times: Pydantic `normalize_url` (scheme, host, no credentials/cont
 
 Affected:
 supabase/migrations/20261204000004_resources.sql, backend/app/modules/{resources,profile/service.py}, backend/tests/{unit/test_resources.py,integration/test_resources_api.py,integration/test_profile_api.py}, mobile/lib/features/{goals,resources,onboarding}, mobile/lib/shared/widgets/{open_link,kairon_sheet}.dart, AndroidManifest `<queries>`, API_SPECIFICATION.md §46.1, database_schema.md §15.1.
+
+## 2026-12-04 — Backend Phase 6: weekly targets (`feature/weekly-targets`)
+
+Changed:
+Migration `weekly_targets` (Monday `week_start` check, metric minutes|sessions|items, unique per goal/week/metric) with RLS. `/weekly-targets` CRUD; any `week_start` normalizes to its Monday; default week = current week in the profile timezone. Progress computed on read: `items` = roadmap steps completed inside the local week; minutes/sessions return 0 until Phase 7 progress records. Account export includes targets. Flutter: S15 progress card gets a pacing line ("This week: 1 of 3 steps") with a Wave 2 set/edit/remove target sheet; S21 shows a "Weekly targets" card for the viewed week (hidden when none).
+
+Issue / Root Cause:
+Spec §85 has `target_minutes` + stored `completed_minutes`; planning §21 wants metrics and derived progress — a stored counter drifts from real work.
+
+Resolution:
+Followed planning: `metric` + `target_value`, no counter column. Week bounds go through `shared/time.local_datetime` so DST weeks are 167/169 h; tested with a step completed one minute before Monday 00:00 Asia/Karachi.
+
+Affected:
+supabase/migrations/20261204000005_weekly_targets.sql, backend/app/modules/weekly_targets, backend/app/modules/profile/service.py, backend/tests/{unit/test_weekly_targets.py,integration/test_weekly_targets_api.py}, mobile/lib/features/goals/{data/weekly_targets_repository.dart,presentation}, mobile/lib/features/plan/presentation/screens/plan_screen.dart, mobile/test, API_SPECIFICATION.md §86.1, database_schema.md §28.1.

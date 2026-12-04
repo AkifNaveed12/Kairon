@@ -9,3 +9,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.3.0](v0.3.0-goals.md) | 3 — Goals | `feature/goals` | 2026-12-04 |
 | [v0.4.0](v0.4.0-roadmaps.md) | 4 — Roadmaps + items | `feature/roadmaps` | 2026-12-04 |
 | [v0.5.0](v0.5.0-resources.md) | 5 — Resources | `feature/resources` | 2026-12-04 |
+| [v0.6.0](v0.6.0-weekly-targets.md) | 6 — Weekly targets | `feature/weekly-targets` | 2026-12-04 |

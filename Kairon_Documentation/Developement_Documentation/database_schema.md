@@ -1117,6 +1117,18 @@ status
 
 ---
 
+## 28.1 As implemented (planning.md Phase 6, `20261204000005_weekly_targets.sql`)
+
+```text
+weekly_targets  id, user_id, goal_id → goals (cascade), week_start date (ISO Monday, check), metric minutes|sessions|items,
+                target_value 1–100000, version, timestamps · unique (user_id, goal_id, week_start, metric)
+                · index (user_id, week_start) · RLS owner all
+```
+
+No `completed_minutes` column: progress is derived from completed work (planning.md §21).
+
+---
+
 # 29. Progress Records
 
 Progress records capture execution history.
