@@ -10,6 +10,7 @@ from app.core.rate_limit import limited
 from app.modules.scheduling import service
 from app.modules.scheduling.models import ScheduleBlock, ScheduleRun
 from app.modules.scheduling.schemas import (
+    BlockVersionIn,
     ScheduleBlockOut,
     ScheduleGenerateIn,
     ScheduleGenerateOut,
@@ -46,10 +47,34 @@ async def get_schedule_run(run_id: UUID, user: CurrentUser = Reads, db: AsyncSes
 
 
 @router.post("/blocks/{block_id}/lock", response_model=ScheduleBlockOut)
-async def lock_block(block_id: UUID, user: CurrentUser = Writes, db: AsyncSession = Db) -> ScheduleBlock:
-    return await service.set_block_locked(db, user.id, block_id, locked=True)
+async def lock_block(
+    block_id: UUID,
+    body: BlockVersionIn | None = Body(default=None),
+    user: CurrentUser = Writes,
+    db: AsyncSession = Db,
+) -> ScheduleBlock:
+    return await service.set_block_locked(
+        db,
+        user.id,
+        block_id,
+        locked=True,
+        version=body.version if body else None,
+        expected_planning_version=body.expected_planning_version if body else None,
+    )
 
 
 @router.post("/blocks/{block_id}/unlock", response_model=ScheduleBlockOut)
-async def unlock_block(block_id: UUID, user: CurrentUser = Writes, db: AsyncSession = Db) -> ScheduleBlock:
-    return await service.set_block_locked(db, user.id, block_id, locked=False)
+async def unlock_block(
+    block_id: UUID,
+    body: BlockVersionIn | None = Body(default=None),
+    user: CurrentUser = Writes,
+    db: AsyncSession = Db,
+) -> ScheduleBlock:
+    return await service.set_block_locked(
+        db,
+        user.id,
+        block_id,
+        locked=False,
+        version=body.version if body else None,
+        expected_planning_version=body.expected_planning_version if body else None,
+    )

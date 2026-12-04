@@ -110,6 +110,15 @@ async def create_task(db: AsyncSession, user_id: UUID, body: TaskCreate) -> Task
         goal_id=task.goal_id,
         metadata={"original_estimate_minutes": task.original_estimate_minutes},
     )
+    if task.status in {"todo", "in_progress"} and task.remaining_minutes > 0:
+        from app.modules.rescheduling import service as rescheduling_service
+
+        await rescheduling_service.trigger_for_mutation(
+            db,
+            user_id,
+            reason="task_created",
+            trigger_label=f"added task '{task.title}'",
+        )
     return task
 
 
@@ -134,6 +143,9 @@ async def update_task(db: AsyncSession, user_id: UUID, task_id: UUID, body: Task
         changes["goal_id"] = resolved_goal
 
     old_remaining = task.remaining_minutes
+    old_deadline = task.deadline
+    old_priority = task.priority
+    old_status = task.status
     if "status" in changes:
         new_status = changes["status"]
         if not domain.can_transition(task.status, new_status):
@@ -168,6 +180,21 @@ async def update_task(db: AsyncSession, user_id: UUID, task_id: UUID, body: Task
             f"task_{changes['status']}",
             task_id=task.id,
             goal_id=task.goal_id,
+        )
+    if (
+        task.deadline != old_deadline
+        or task.remaining_minutes != old_remaining
+        or task.priority != old_priority
+        or task.status != old_status
+    ):
+        from app.modules.rescheduling import service as rescheduling_service
+
+        reason = "deadline_changed" if task.deadline != old_deadline else "progress_changed"
+        await rescheduling_service.trigger_for_mutation(
+            db,
+            user_id,
+            reason=reason,
+            trigger_label=f"updated '{task.title}'",
         )
     return task
 
@@ -214,10 +241,18 @@ async def complete_task(db: AsyncSession, user_id: UUID, task_id: UUID, body: Ta
         goal_id=task.goal_id,
         metadata={"actual_minutes": body.actual_minutes},
     )
+    from app.modules.rescheduling import service as rescheduling_service
+
+    run = await rescheduling_service.trigger_for_mutation(
+        db,
+        user_id,
+        reason="progress_changed",
+        trigger_label=f"completed '{task.title}'",
+    )
     return TaskCompleteOut(
         task=TaskOut.model_validate(task),
         progress=ProgressRecordOut.model_validate(progress),
-        schedule_updated=False,
+        schedule_updated=run is not None,
     )
 
 
@@ -235,6 +270,14 @@ async def _transition_task(db: AsyncSession, user_id: UUID, task_id: UUID, targe
     task.version += 1
     await db.flush()
     await progress_service.record_activity(db, user_id, activity, task_id=task.id, goal_id=task.goal_id)
+    from app.modules.rescheduling import service as rescheduling_service
+
+    await rescheduling_service.trigger_for_mutation(
+        db,
+        user_id,
+        reason="progress_changed",
+        trigger_label=f"updated '{task.title}' status",
+    )
     return TaskActionOut(task=TaskOut.model_validate(task))
 
 

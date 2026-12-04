@@ -15,30 +15,44 @@ from app.core.logging import configure_logging
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.domain import SCHEDULE_STAGES
 from app.modules.jobs.models import Job
+from app.modules.rescheduling import service as rescheduling_service
 from app.modules.scheduling import service as scheduling_service
 
 log = logging.getLogger(__name__)
 
 
 async def _execute_job(db: AsyncSession, job: Job) -> dict[str, object]:
-    if job.type != "schedule.generate":
-        raise ValueError(f"Unsupported job type: {job.type}")
     payload = job.payload or {}
     start_raw = payload.get("start")
     end_raw = payload.get("end")
     start = datetime.fromisoformat(start_raw) if isinstance(start_raw, str) else None
     end = datetime.fromisoformat(end_raw) if isinstance(end_raw, str) else None
-    reason = str(payload.get("reason", "onboarding"))
-    out = await scheduling_service.generate_schedule(
-        db,
-        job.user_id,
-        start=start,
-        end=end,
-        reason=reason,
-    )
+    if job.type == "schedule.generate":
+        reason = str(payload.get("reason", "onboarding"))
+        out = await scheduling_service.generate_schedule(
+            db,
+            job.user_id,
+            start=start,
+            end=end,
+            reason=reason,
+        )
+    elif job.type == "schedule.reschedule":
+        reason = str(payload.get("reason", "system"))
+        out = await rescheduling_service.reschedule(
+            db,
+            job.user_id,
+            start=start,
+            end=end,
+            reason=reason,
+        )
+    else:
+        raise ValueError(f"Unsupported job type: {job.type}")
     return {
         "schedule_run_id": str(out.schedule_run_id),
         "blocks_created": out.blocks_created,
+        "blocks_updated": out.blocks_updated,
+        "blocks_removed": out.blocks_removed,
+        "planning_version": out.planning_version,
         "unscheduled_minutes": out.summary.unscheduled_minutes,
     }
 
