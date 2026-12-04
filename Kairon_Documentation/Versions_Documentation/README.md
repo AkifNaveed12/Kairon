@@ -13,3 +13,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.7.0](v0.7.0-tasks-focus.md) | 7 — Tasks, checklists, focus & progress | `feature/tasks-focus` | 2026-12-04 |
 | [v0.8.0](v0.8.0-scheduler-v1.md) | 8 — Scheduler V1, onboarding submit & jobs | `feature/scheduler-v1` | 2026-12-04 |
 | [v0.9.0](v0.9.0-dynamic-rescheduling.md) | 9 — Dynamic rescheduling & change explanations | `feature/dynamic-rescheduling` | 2026-12-04 |
+| [v0.10.0](v0.10.0-planning-preferences.md) | 10 — Minimum viable day & planning preferences | `feature/planning-preferences` | 2026-12-04 |

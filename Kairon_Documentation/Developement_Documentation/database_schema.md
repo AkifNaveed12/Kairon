@@ -608,6 +608,10 @@ Created by the `on_auth_user_created` trigger (`handle_new_user`, security defin
 
 Do not store authentication passwords here.
 
+## 11.1 Planning Preferences constraint (planning.md Phase 10, `20261204000009_planning_preferences.sql`)
+
+- `profiles_preferences_object_check`: `check (jsonb_typeof(preferences) = 'object')`. Empty `{}` is hydrated with normalized defaults on read (`PlanningPreferences`) and validated strictly on `PATCH /api/v1/profile`.
+
 ---
 
 # 12. Goals Table

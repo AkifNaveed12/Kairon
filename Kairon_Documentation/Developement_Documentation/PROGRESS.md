@@ -132,9 +132,9 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 7 (new) | Tasks, dependencies, checklists, focus sessions, progress & activity records, weekly target `minutes`/`sessions` math; S16–S19 wired | ✅ `feature/tasks-focus` — unit, live integration & RLS tests pass |
 | 8 (new) | **Scheduler V1**, onboarding submit (`POST /onboarding/complete`), generation job, `schedule_blocks`, S10–S13/S21 plan wiring | ✅ `feature/scheduler-v1` — 92 backend & 19 Flutter tests pass; Chrome run verified |
 | 9 (new) | **Dynamic rescheduling & change explanations**: `POST /schedule/reschedule`, `GET /schedule/changes`, `PATCH /schedule/blocks/{id}`, `complete`/`miss`/`partial`, stale `planning_version`, auto-triggers, S11–S13/S16–S17/S19–S21 wiring | ✅ `feature/dynamic-rescheduling` — 96 backend & 20 Flutter tests pass; web build verified |
-| 10 | Minimum viable day & planning preferences | ⬜ |
+| 10 (new) | **Minimum viable day & planning preferences**: `PlanningPreferences` (`minimum`/`normal`/`deep_work`, preferred session length, breaks, cutoff, sleep), conflict validation, soft scoring + `DAY_OVERLOAD`, Settings editor | ✅ `feature/planning-preferences` — 100 backend & 21 Flutter tests pass; web build verified |
 | 11 | Offline cache + sync queue in Flutter | ⬜ |
-| 12 | Offline cache + sync queue in Flutter | ⬜ |
+| 12 | Voice input (Groq Whisper, proposal → confirmation) | ⬜ |
 | 13–15 | Voice, timetable AI, roadmap AI (proposal → validation → user confirmation) | ⬜ |
 | 16–20 | Google Calendar, GitHub, n8n, Notion, YouTube | ⬜ |
 | 21–28 | Notifications, personalization, analytics, performance, security hardening, observability, jobs | ⬜ |
