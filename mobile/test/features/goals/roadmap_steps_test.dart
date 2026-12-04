@@ -13,6 +13,7 @@ import 'package:kairon/features/profile/data/profile_repository.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixture_goals.dart';
+import '../../support/fixture_plan.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);

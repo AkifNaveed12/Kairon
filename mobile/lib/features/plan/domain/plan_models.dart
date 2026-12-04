@@ -9,6 +9,7 @@ enum BlockStatus { upcoming, current, completed }
 class ScheduleBlock {
   const ScheduleBlock({
     this.id,
+    this.taskId,
     required this.title,
     required this.kind,
     required this.start,
@@ -17,12 +18,14 @@ class ScheduleBlock {
     this.resource,
     this.tag,
     this.status = BlockStatus.upcoming,
+    this.isLocked = false,
     this.isRescheduled = false,
     this.rescheduleNote,
     this.completedNote,
   });
 
   final String? id;
+  final String? taskId;
   final String title;
   final BlockKind kind;
   final DateTime start;
@@ -31,6 +34,7 @@ class ScheduleBlock {
   final String? resource;
   final String? tag;
   final BlockStatus status;
+  final bool isLocked;
   final bool isRescheduled;
   final String? rescheduleNote;
   final String? completedNote;

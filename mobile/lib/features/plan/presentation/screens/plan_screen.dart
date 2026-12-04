@@ -16,6 +16,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../data/plan_repository.dart';
 import '../../domain/plan_models.dart';
@@ -77,7 +78,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 
   void _openBlockActions(ScheduleBlock block) {
-    final taskId = block.id ?? 'task-bst-delete';
+    final taskId = block.taskId ?? block.id ?? 'task-bst-delete';
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -114,18 +115,27 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   context.push(AppRoutes.taskDetailPath(taskId, branchPrefix: AppRoutes.plan));
                 },
               ),
-              ListTile(
-                leading: const Icon(Symbols.play_arrow, color: AppColors.accent),
-                title: const Text('Start focus mode'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  context.push(AppRoutes.focusPath(taskId));
-                },
-              ),
+              if (block.kind == BlockKind.session && block.id != null)
+                ListTile(
+                  leading: Icon(block.isLocked ? Symbols.lock_open : Symbols.lock),
+                  title: Text(block.isLocked ? 'Unlock block' : 'Lock block'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    final ok = await runGuarded(
+                      context,
+                      () => ref.read(planRepositoryProvider).setBlockLocked(block.id!, locked: !block.isLocked),
+                    );
+                    if (ok) {
+                      ref
+                        ..invalidate(weekPlanProvider(_weekStart))
+                        ..invalidate(todayPlanProvider);
+                    }
+                  },
+                ),
               ListTile(
                 leading: const Icon(Symbols.edit_calendar),
                 title: const Text('Reschedule window'),
-                // shortcut: Reschedule sheet needs scheduler API (PLANNING.md Phase 10).
+                // shortcut: Reschedule sheet needs dynamic rescheduling API (PLANNING.md Phase 9).
                 onTap: () {
                   Navigator.pop(sheetContext);
                   showNotYetAvailable(context, 'Rescheduling');
@@ -256,9 +266,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       isToday: DateUtils.isSameDay(day.date, today),
                       isTomorrow: DateUtils.isSameDay(day.date, today.add(const Duration(days: 1))),
                       upcomingStyle: isUpcoming,
-                      onBlockTap: (b) => context.push(
-                        AppRoutes.taskDetailPath(b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.plan),
-                      ),
+                      onBlockTap: (b) {
+                        if (b.kind == BlockKind.fixed) return;
+                        context.push(
+                          AppRoutes.taskDetailPath(b.taskId ?? b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.plan),
+                        );
+                      },
                       onBlockMore: _openBlockActions,
                       // shortcut: Move/Adjust session actions need scheduler API (PLANNING.md Phase 10).
                       onQuickReschedule: (b) => showNotYetAvailable(context, 'Rescheduling ${b.title}'),

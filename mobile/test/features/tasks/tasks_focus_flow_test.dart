@@ -18,6 +18,7 @@ import 'package:kairon/shared/widgets/checklist_item_card.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixture_goals.dart';
+import '../../support/fixture_plan.dart';
 import '../../support/fixture_tasks.dart';
 
 Future<void> scrollAndTap<T extends Widget>(WidgetTester tester, Finder finder, {double delta = 250}) async {

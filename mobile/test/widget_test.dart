@@ -13,6 +13,7 @@ import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/tasks/data/task_repository.dart';
 
 import 'support/fixture_goals.dart';
+import 'support/fixture_plan.dart';
 import 'support/fixture_tasks.dart';
 import 'support/fakes.dart';
 
@@ -32,7 +33,9 @@ void main() {
       ProviderScope(
         overrides: [
           calendarRepositoryProvider.overrideWithValue(calendar),
-          planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+          planRepositoryProvider.overrideWithValue(
+            FixturePlanRepository(stageDelay: Duration.zero, onGenerateComplete: () => profile.onboardingCompleted = true),
+          ),
           goalsRepositoryProvider.overrideWithValue(goalsRepo),
           weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
           taskRepositoryProvider.overrideWithValue(FixtureTaskRepository()),
