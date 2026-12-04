@@ -22,6 +22,7 @@ from app.modules.profile.schemas import ProfileOut, ProfileUpdate
 from app.modules.progress.models import ActivityRecord, ProgressRecord
 from app.modules.resources.models import Resource, ResourceLink
 from app.modules.roadmaps.models import Roadmap, RoadmapItem, RoadmapItemPrerequisite
+from app.modules.scheduling.models import ScheduleBlock, ScheduleChange, ScheduleRun
 from app.modules.tasks.models import Task, TaskChecklistItem, TaskDependency
 from app.modules.weekly_targets.models import WeeklyTarget
 
@@ -59,6 +60,10 @@ _EXPORTED = (
     FocusSession,
     ProgressRecord,
     ActivityRecord,
+    ScheduleRun,
+    ScheduleBlock,
+    ScheduleChange,
+    Job,
 )
 
 

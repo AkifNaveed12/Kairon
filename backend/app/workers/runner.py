@@ -1,0 +1,100 @@
+"""Background worker (B4, B12): claims Postgres `jobs` via `FOR UPDATE SKIP LOCKED`."""
+
+import asyncio
+import logging
+import os
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.config import get_settings
+from app.core.database import get_sessionmaker
+from app.core.logging import configure_logging
+from app.modules.jobs import service as jobs_service
+from app.modules.jobs.domain import SCHEDULE_STAGES
+from app.modules.jobs.models import Job
+from app.modules.scheduling import service as scheduling_service
+
+log = logging.getLogger(__name__)
+
+
+async def _execute_job(db: AsyncSession, job: Job) -> dict[str, object]:
+    if job.type != "schedule.generate":
+        raise ValueError(f"Unsupported job type: {job.type}")
+    payload = job.payload or {}
+    start_raw = payload.get("start")
+    end_raw = payload.get("end")
+    start = datetime.fromisoformat(start_raw) if isinstance(start_raw, str) else None
+    end = datetime.fromisoformat(end_raw) if isinstance(end_raw, str) else None
+    reason = str(payload.get("reason", "onboarding"))
+    out = await scheduling_service.generate_schedule(
+        db,
+        job.user_id,
+        start=start,
+        end=end,
+        reason=reason,
+    )
+    return {
+        "schedule_run_id": str(out.schedule_run_id),
+        "blocks_created": out.blocks_created,
+        "unscheduled_minutes": out.summary.unscheduled_minutes,
+    }
+
+
+async def process_one(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    worker_id: str,
+    *,
+    job_id: UUID | None = None,
+) -> bool:
+    """Claim and run at most one due queued job. Returns True if a job was processed."""
+    async with sessionmaker.begin() as db:
+        job = await jobs_service.claim_next(db, worker_id, job_id=job_id)
+        if job is None:
+            return False
+        claimed_id = job.id
+
+    try:
+        # Step cleanly through UI generation stages so clients polling GET /jobs/{id} see progress.
+        for stage in SCHEDULE_STAGES[:-1]:
+            async with sessionmaker.begin() as db:
+                row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
+                await jobs_service.set_stage(db, row, stage)
+
+        async with sessionmaker.begin() as db:
+            row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
+            result = await _execute_job(db, row)
+            await jobs_service.mark_succeeded(db, row, result)
+    except Exception as exc:
+        log.exception("job failed", extra={"fields": {"job_id": str(claimed_id), "worker": worker_id}})
+        async with sessionmaker.begin() as db:
+            failed = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one_or_none()
+            if failed is not None:
+                await jobs_service.mark_failed(db, failed, f"{type(exc).__name__}: {exc}")
+    return True
+
+
+async def process_job_in_background(job_id: UUID) -> None:
+    """In-process runner triggered after `POST /onboarding/complete` if no external worker claimed it first."""
+    await process_one(get_sessionmaker(), f"api-bg-{os.getpid()}", job_id=job_id)
+
+
+async def run_worker(poll_seconds: float = 2.0, max_iterations: int | None = None) -> None:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    sessionmaker = get_sessionmaker()
+    worker_id = f"worker-{os.getpid()}"
+    iterations = 0
+    while max_iterations is None or iterations < max_iterations:
+        iterations += 1
+        did_work = await process_one(sessionmaker, worker_id)
+        if iterations % 15 == 0:
+            log.info("worker heartbeat", extra={"fields": {"worker": worker_id}})
+        if not did_work:
+            await asyncio.sleep(poll_seconds)
+
+
+if __name__ == "__main__":
+    asyncio.run(run_worker())

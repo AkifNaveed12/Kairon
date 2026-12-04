@@ -1,0 +1,92 @@
+"""Pure data structures for the deterministic Scheduler V1 engine."""
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from datetime import datetime
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from app.modules.availability.domain import Interval
+from app.modules.calendar.domain import Occurrence
+
+
+@dataclass(frozen=True)
+class TaskCandidate:
+    id: UUID
+    title: str
+    goal_id: UUID | None
+    goal_title: str | None
+    priority: str  # low | normal | high
+    remaining_minutes: int
+    deadline: datetime | None = None
+    preferred_time: str | None = None  # morning | afternoon | evening | any
+    energy: str | None = None  # low | medium | high
+
+
+@dataclass(frozen=True)
+class LockedBlock:
+    id: UUID
+    task_id: UUID | None
+    start_at: datetime
+    end_at: datetime
+
+
+@dataclass(frozen=True)
+class PlanningContext:
+    user_id: UUID
+    timezone: ZoneInfo
+    window_start: datetime
+    window_end: datetime
+    now: datetime
+    free_windows: list[Interval]
+    fixed_occurrences: list[Occurrence]
+    locked_blocks: list[LockedBlock]
+    tasks: list[TaskCandidate]
+    dependencies: dict[UUID, frozenset[UUID]] = field(default_factory=dict)
+    completed_task_ids: frozenset[UUID] = field(default_factory=frozenset)
+
+
+@dataclass(frozen=True)
+class PlannedPlacement:
+    task_id: UUID
+    title: str
+    start_at: datetime
+    end_at: datetime
+    explain_reason: str
+
+
+@dataclass(frozen=True)
+class ScheduleWarning:
+    code: str
+    message: str
+
+
+@dataclass(frozen=True)
+class ScheduleOutput:
+    placements: list[PlannedPlacement]
+    unscheduled_minutes: int
+    warnings: list[ScheduleWarning]
+
+
+def context_hash(ctx: PlanningContext) -> str:
+    """Deterministic SHA-256 hash of scheduler inputs for `schedule_runs.input_hash`."""
+    payload = {
+        "tz": ctx.timezone.key,
+        "window": [ctx.window_start.isoformat(), ctx.window_end.isoformat()],
+        "free": [[s.isoformat(), e.isoformat()] for s, e in ctx.free_windows],
+        "locked": [[str(b.id), b.start_at.isoformat(), b.end_at.isoformat()] for b in ctx.locked_blocks],
+        "tasks": [
+            [
+                str(t.id),
+                t.priority,
+                t.remaining_minutes,
+                t.deadline.isoformat() if t.deadline else None,
+                t.preferred_time,
+                sorted(str(d) for d in ctx.dependencies.get(t.id, ())),
+            ]
+            for t in sorted(ctx.tasks, key=lambda x: str(x.id))
+        ],
+    }
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
