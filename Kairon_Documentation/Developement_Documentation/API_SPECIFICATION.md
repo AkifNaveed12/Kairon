@@ -2177,6 +2177,16 @@ POST /api/v1/schedule/blocks/{block_id}/unlock
 
 ---
 
+## 80.1 Scheduler V1, Onboarding Submit & Jobs as implemented (planning.md Phase 8, `feature/scheduler-v1`)
+
+- `POST /api/v1/onboarding/complete` (`Idempotency-Key` header supported): sets `profile.onboarding_completed = true`, commits optional domains/inline goals/tasks, creates starter 45m tasks for active onboarding goals without open tasks, and enqueues a `schedule.generate` job (`job_id`).
+- `GET /api/v1/jobs/{job_id}`: returns `{id, type, status, stage (goals|schedule|roadmap|time|plan), result, error, attempts, max_attempts, ...}` (`404 JOB_NOT_FOUND` for other users).
+- `POST /api/v1/schedule/generate` (`Idempotency-Key` header supported): validates `[start, end)` (`<= 31 days`; defaults to `[today, today+7d)` in user timezone), rejects unknown rules (`extra="forbid"` → `422`), builds `PlanningContext`, allocates deterministic split blocks (`<= 90m`, respecting fixed events, availability/sleep, locked/completed blocks, and task dependencies), validates invariants, and writes `schedule_runs`, `schedule_blocks`, `schedule_changes` atomically.
+- `GET /api/v1/schedule?start&end`: returns `{items, fixed_occurrences (server-expanded calendar commitments), planning_window, latest_run}`.
+- `GET /api/v1/schedule/runs/{run_id}`, `POST /api/v1/schedule/blocks/{block_id}/lock`, and `POST /api/v1/schedule/blocks/{block_id}/unlock`.
+
+---
+
 # 81. Complete Schedule Block
 
 ```http

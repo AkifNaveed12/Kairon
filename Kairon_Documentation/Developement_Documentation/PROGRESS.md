@@ -76,10 +76,10 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | S07 | Onboarding 4 — Roadmap | `/onboarding/roadmap` | ✅ | Goal selector, description (≤ 400), saves to draft | Voice draft, import, step-by-step builder |
 | S08 | Onboarding 5 — Resources | `/onboarding/resources` | ✅ | Add/remove, type chips; only http(s) becomes a link | Bulk link import |
 | S09 | Review & Confirm | `/onboarding/review` | ✅ | Built from the real draft; Edit reopens a step and returns | Fixed schedule always empty (no timetable yet); Save as draft |
-| S10 | Plan Generation | `/onboarding/generating` | ✅ | Stage pipeline from repository stream; cancel dialog; retry on error | **Stages come from the fixture**, not a real job |
-| S11 | Initial Plan Review | `/onboarding/plan-review` | ✅ | Week stats, day strip, timeline; "Use this plan" → Today (clears setup stack) | Adjust plan |
-| S12 | Today | `/today` | ✅ | Summary, change banner (dismissible), NOW card, timeline, tomorrow, pull-to-refresh, loading/error states; Start session → S18; View schedule → S13 | **Data is the fixture**; bell, profile, quick add, S20 change details |
-| S13 | Plan (Week/Day) | `/plan` | ✅ | Week/Day toggle, Today jump, week pager, DayStrip with session dots, dismissible change banner, day timelines + milestones, block actions sheet | **Data is the fixture**; quick add, reschedule window, S21 Upcoming horizon |
+| S10 | Plan Generation | `/onboarding/generating` | ✅ | Submits `POST /onboarding/complete`, polls `GET /jobs/{id}` across the 5 `GenerationStage`s → pushes S11 (`extra: WeekPlan`), back asks confirm | Real job progress & stages |
+| S11 | Initial Plan Review | `/onboarding/plan-review` | ✅ | Real generated week stats, day strip, timeline; "Use this plan" refreshes workspace providers → Today | Adjust plan (`shortcut:`) |
+| S12 | Today | `/today` | ✅ | Live `GET /schedule` + fixed events, summary, NOW card, timeline, tomorrow, pull-to-refresh, loading/error states | Bell, profile, quick add, S20 change details (Phase 9) |
+| S13 | Plan (Week/Day) | `/plan` | ✅ | Live `GET /schedule` Week/Day toggle, Today jump, week pager, DayStrip session dots, block lock/unlock sheet | Quick add, reschedule sheet (Phase 9), S21 Upcoming change explanations |
 | S14 | Goals hub | `/goals` | ✅ | Active/Planned/Completed filters, pacing banner, goal cards, tap-to-activate planned goal, local New goal sheet | **Data is the fixture**; goal archive view |
 | S15 | Goal detail / Roadmap | `/goals/:goalId` | ✅ | Header card, adaptive banner, progress bar, step progression (completed/current/upcoming/milestone), toggle step complete, resources, upcoming work | **Data is the fixture**; Edit/Archive goal, Add step, Add link |
 | S16 | Roadmap step detail | `/goals/:goalId/steps/:stepId` | ✅ | Step header & live progress, step tasks loaded & added/completed via API, continuity, Mark Step Complete, edit/skip/delete | Bulk reschedule (`shortcut:`) |
@@ -130,7 +130,7 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 5 (new) | Resources + links: http(s)-only URLs, goal/step links, filters; S08 saves, add-link sheet, links open in the browser | ✅ `feature/resources` |
 | 6 (new) | Weekly targets: Monday weeks in the user timezone, computed progress; S15 pacing line + target sheet, S21 weekly targets | ✅ `feature/weekly-targets` |
 | 7 (new) | Tasks, dependencies, checklists, focus sessions, progress & activity records, weekly target `minutes`/`sessions` math; S16–S19 wired | ✅ `feature/tasks-focus` — unit, live integration & RLS tests pass |
-| 8 (new) | **Scheduler V1**, onboarding submit (`POST /onboarding/complete`), generation job, `schedule_blocks` → replaces plan fixture | ⬜ |
+| 8 (new) | **Scheduler V1**, onboarding submit (`POST /onboarding/complete`), generation job, `schedule_blocks`, S10–S13/S21 plan wiring | ✅ `feature/scheduler-v1` — 92 backend & 19 Flutter tests pass; Chrome run verified |
 | 10–11 | Dynamic rescheduling, workload preferences | ⬜ |
 | 12 | Offline cache + sync queue in Flutter | ⬜ |
 | 13–15 | Voice, timetable AI, roadmap AI (proposal → validation → user confirmation) | ⬜ |
