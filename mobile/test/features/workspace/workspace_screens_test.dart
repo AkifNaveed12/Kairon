@@ -18,6 +18,7 @@ import 'package:kairon/features/today/presentation/screens/today_screen.dart';
 import 'package:kairon/shared/widgets/checklist_item_card.dart';
 
 import '../../support/fixture_goals.dart';
+import '../../support/fixture_plan.dart';
 import '../../support/fixture_tasks.dart';
 import '../../support/fakes.dart';
 

@@ -83,7 +83,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     block: now,
                     eyebrowPrefix: showAdaptive ? 'UP NEXT' : 'NOW',
                     pillLabel: showAdaptive ? 'Autonomous' : 'Focused',
-                    onStart: () => context.push(AppRoutes.focusPath(now.id ?? 'task-bst-delete')),
+                    onStart: () => context.push(
+                      AppRoutes.taskDetailPath(
+                        now.taskId ?? now.id ?? 'task-bst-delete',
+                        branchPrefix: AppRoutes.today,
+                      ),
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),
@@ -118,9 +123,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   DayTimeline(
                     day: p.today,
                     showRail: showAdaptive,
-                    onBlockTap: (b) => context.push(
-                      AppRoutes.taskDetailPath(b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.today),
-                    ),
+                    onBlockTap: (b) {
+                      if (b.kind == BlockKind.fixed) return;
+                      context.push(
+                        AppRoutes.taskDetailPath(b.taskId ?? b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.today),
+                      );
+                    },
                   ),
                 if (showAdaptive && p.adjustments.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xl),

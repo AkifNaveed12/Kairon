@@ -1,6 +1,13 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/networking/api_client.dart';
 import '../../../core/utilities/date_time_utils.dart';
+import '../../goals/data/goals_repository.dart';
+import '../../goals/domain/goal_models.dart';
 import '../../onboarding/domain/onboarding_models.dart';
 import '../domain/plan_models.dart';
 
@@ -10,228 +17,243 @@ abstract interface class PlanRepository {
   Stream<GenerationProgress> generate(OnboardingDraft draft);
   Future<TodayPlan> today();
   Future<WeekPlan> week(DateTime weekStart);
+  Future<void> setBlockLocked(String blockId, {required bool locked});
+  Future<void> generateWeek(DateTime weekStart);
 }
 
-// shortcut: dev fixture until the FastAPI scheduler endpoints exist (PLANNING.md Phase 9); swap for an API-backed repository.
-final planRepositoryProvider = Provider<PlanRepository>((_) => FixturePlanRepository());
+final planRepositoryProvider = Provider<PlanRepository>((ref) => ApiPlanRepository(ref.watch(apiClientProvider)));
 
 final todayPlanProvider = FutureProvider.autoDispose<TodayPlan>((ref) => ref.watch(planRepositoryProvider).today());
 final weekPlanProvider = FutureProvider.family.autoDispose<WeekPlan, DateTime>(
   (ref, weekStart) => ref.watch(planRepositoryProvider).week(weekStart),
 );
 
-/// Deterministic sample week matching the approved Stitch screens. Not a scheduler.
-class FixturePlanRepository implements PlanRepository {
-  FixturePlanRepository({DateTime Function()? clock, this.stageDelay = const Duration(milliseconds: 900)})
-    : _now = clock ?? DateTime.now;
+class ApiPlanRepository implements PlanRepository {
+  ApiPlanRepository(this._api);
 
-  final DateTime Function() _now;
-  final Duration stageDelay;
+  final Dio _api;
 
   @override
   Stream<GenerationProgress> generate(OnboardingDraft draft) async* {
-    for (final stage in GenerationStage.values) {
-      yield GenerationProgress(stage);
-      await Future<void>.delayed(stageDelay);
-    }
-    final monday = startOfWeek(_now());
-    yield GenerationProgress(
-      GenerationStage.plan,
-      WeekPlan(
-        days: [for (var i = 0; i < 7; i++) _day(monday.add(Duration(days: i)))],
-        activeGoals: draft.goals.isEmpty ? 1 : draft.goals.length,
+    final key = _idempotencyKey();
+    final res = await _guard(
+      () => _api.post<Map<String, dynamic>>(
+        '/onboarding/complete',
+        options: Options(headers: {'Idempotency-Key': key}),
+        data: {
+          if (draft.domains.isNotEmpty) 'domains': [for (final d in draft.domains) d.name],
+          'goals': [
+            for (final g in draft.goals)
+              if (g.id == null)
+                {
+                  'title': g.title,
+                  'priority': g.priority.name,
+                  if (g.category != null) 'category': g.category!.name,
+                },
+          ],
+        },
       ),
     );
+
+    final jobId = res.data!['job_id'] as String;
+    yield const GenerationProgress(GenerationStage.goals);
+
+    while (true) {
+      final jobRes = await _guard(() => _api.get<Map<String, dynamic>>('/jobs/$jobId'));
+      final job = jobRes.data!;
+      final status = job['status'] as String;
+      final stage = _stageFromName(job['stage'] as String?);
+      if (status == 'succeeded') {
+        final plan = await week(startOfWeek(DateTime.now()));
+        yield GenerationProgress(GenerationStage.plan, plan);
+        return;
+      }
+      if (status == 'failed' || status == 'dead') {
+        throw ApiException('JOB_FAILED', job['error'] as String? ?? 'Couldn’t generate your plan.');
+      }
+      yield GenerationProgress(stage);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
   }
 
   @override
-  Future<TodayPlan> today() async {
-    final now = _now();
-    final today = DateTime(now.year, now.month, now.day);
+  Future<TodayPlan> today() => _guard(() async {
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final tomorrowEnd = todayStart.add(const Duration(days: 2));
+    final (schedRes, goalsRes) = await (
+      _api.get<Map<String, dynamic>>(
+        '/schedule',
+        queryParameters: {'start': todayStart.toUtc().toIso8601String(), 'end': tomorrowEnd.toUtc().toIso8601String()},
+      ),
+      _api.get<Map<String, dynamic>>('/goals', queryParameters: {'limit': 100}),
+    ).wait;
+
+    final days = _buildDays(
+      todayStart,
+      2,
+      schedRes.data!,
+      markCurrentNow: now,
+    );
     return TodayPlan(
-      today: _defaultDay(today, live: true),
-      tomorrow: _day(today.add(const Duration(days: 1))),
-      change: 'ML study moved to 8:30 PM to preserve your commute buffer.',
-      adaptiveHeadline: 'Plan updated after your last session',
-      adaptiveBody:
-          'Your 42m session on BST Node Deletion was logged. The remaining 60m of edge case testing has been redistributed without changing your fixed commitments.',
-      adjustments: const [
-        AdaptiveAdjustment(
-          title: 'Tree height & balance check',
-          detail: 'Moved from 16:00 → 20:45',
-          durationLabel: '45 min',
-        ),
-        AdaptiveAdjustment(
-          title: 'BST edge case testing',
-          detail: 'Moved to Tomorrow at 14:30',
-          durationLabel: '45 min',
-        ),
-        AdaptiveAdjustment(
-          title: 'Delete node operation',
-          detail: 'Logged 42m completed in session',
-          durationLabel: '42 min',
-        ),
-      ],
+      today: days[0],
+      tomorrow: days[1],
     );
-  }
+  });
 
   @override
-  Future<WeekPlan> week(DateTime weekStart) async {
-    final now = _now();
-    final today = DateTime(now.year, now.month, now.day);
+  Future<WeekPlan> week(DateTime weekStart) => _guard(() async {
     final mon = startOfWeek(weekStart);
+    final end = mon.add(const Duration(days: 7));
+    final (schedRes, goalsRes) = await (
+      _api.get<Map<String, dynamic>>(
+        '/schedule',
+        queryParameters: {'start': mon.toUtc().toIso8601String(), 'end': end.toUtc().toIso8601String()},
+      ),
+      _api.get<Map<String, dynamic>>('/goals', queryParameters: {'limit': 100}),
+    ).wait;
+
+    final goals = [for (final g in (goalsRes.data!['items'] as List).cast<Map<String, dynamic>>()) goalFromApi(g)];
+    final activeGoals = goals.where((g) => g.status == GoalStatus.active).length;
+    final days = _buildDays(mon, 7, schedRes.data!, markCurrentNow: DateTime.now());
+    final primaryGoal = goals.firstOrNull;
+    final latestRun = schedRes.data!['latest_run'] as Map<String, dynamic>?;
+    final warnings = (latestRun?['warnings'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+
     return WeekPlan(
-      days: [
-        for (var i = 0; i < 7; i++)
-          _day(
-            mon.add(Duration(days: i)),
-            live: mon.add(Duration(days: i)) == today,
-          ),
-      ],
-      activeGoals: 3,
-      change: 'Tuesday study block adjusted by +15m to absorb lecture overtime. Next review on Thursday.',
-      roadmapTitle: 'Python & ML Roadmap',
-      roadmapMeta: 'Target Nov 30 · On schedule (14h remaining)',
-      updatedJustNow: true,
+      days: days,
+      activeGoals: activeGoals,
+      change: warnings.isNotEmpty ? warnings.first['message'] as String? : null,
+      roadmapTitle: primaryGoal?.title,
+      roadmapMeta: primaryGoal?.targetLabel,
+      updatedJustNow: latestRun != null,
     );
+  });
+
+  @override
+  Future<void> setBlockLocked(String blockId, {required bool locked}) =>
+      _guard(() => _api.post<void>('/schedule/blocks/$blockId/${locked ? 'lock' : 'unlock'}'));
+
+  @override
+  Future<void> generateWeek(DateTime weekStart) => _guard(() async {
+    final mon = startOfWeek(weekStart);
+    final end = mon.add(const Duration(days: 7));
+    await _api.post<void>(
+      '/schedule/generate',
+      options: Options(headers: {'Idempotency-Key': _idempotencyKey()}),
+      data: {'start': mon.toUtc().toIso8601String(), 'end': end.toUtc().toIso8601String(), 'reason': 'manual'},
+    );
+  });
+
+  static List<DayPlan> _buildDays(
+    DateTime firstDay,
+    int count,
+    Map<String, dynamic> sched, {
+    required DateTime markCurrentNow,
+  }) {
+    final items = (sched['items'] as List).cast<Map<String, dynamic>>();
+    final fixed = (sched['fixed_occurrences'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final blocksByDay = <DateTime, List<ScheduleBlock>>{};
+
+    for (final raw in items) {
+      final start = DateTime.parse(raw['start_at'] as String).toLocal();
+      final end = DateTime.parse(raw['end_at'] as String).toLocal();
+      final dayKey = DateTime(start.year, start.month, start.day);
+      final rawStatus = raw['status'] as String? ?? 'planned';
+      final isActiveNow =
+          rawStatus == 'planned' && !markCurrentNow.isBefore(start) && markCurrentNow.isBefore(end);
+      final status = switch (rawStatus) {
+        'completed' => BlockStatus.completed,
+        _ when isActiveNow => BlockStatus.current,
+        _ => BlockStatus.upcoming,
+      };
+      final kind = switch (raw['kind'] as String?) {
+        'fixed' => BlockKind.fixed,
+        'buffer' => BlockKind.buffer,
+        _ => BlockKind.session,
+      };
+      blocksByDay
+          .putIfAbsent(dayKey, () => [])
+          .add(
+            ScheduleBlock(
+              id: raw['id'] as String,
+              taskId: raw['task_id'] as String?,
+              title: raw['title'] as String,
+              kind: kind,
+              start: start,
+              end: end,
+              context: raw['explain_reason'] as String?,
+              status: status,
+              isLocked: raw['is_locked'] as bool? ?? false,
+            ),
+          );
+    }
+
+    for (final occ in fixed) {
+      final start = DateTime.parse(occ['start_at'] as String).toLocal();
+      final end = DateTime.parse(occ['end_at'] as String).toLocal();
+      final dayKey = DateTime(start.year, start.month, start.day);
+      blocksByDay
+          .putIfAbsent(dayKey, () => [])
+          .add(
+            ScheduleBlock(
+              id: occ['event_id'] as String?,
+              title: occ['title'] as String,
+              kind: BlockKind.fixed,
+              start: start,
+              end: end,
+              context: 'Fixed commitment',
+            ),
+          );
+    }
+
+    return [
+      for (var i = 0; i < count; i++)
+        (() {
+          final day = DateTime(firstDay.year, firstDay.month, firstDay.day).add(Duration(days: i));
+          final dayBlocks = [...?blocksByDay[day]]..sort((a, b) => a.start.compareTo(b.start));
+          // Promote first upcoming session today as current if none started yet so S12 shows a clear NOW card.
+          final isToday =
+              day.year == markCurrentNow.year && day.month == markCurrentNow.month && day.day == markCurrentNow.day;
+          if (isToday && !dayBlocks.any((b) => b.status == BlockStatus.current)) {
+            final idx = dayBlocks.indexWhere((b) => b.kind == BlockKind.session && b.status == BlockStatus.upcoming);
+            if (idx >= 0) {
+              final b = dayBlocks[idx];
+              dayBlocks[idx] = ScheduleBlock(
+                id: b.id,
+                taskId: b.taskId,
+                title: b.title,
+                kind: b.kind,
+                start: b.start,
+                end: b.end,
+                context: b.context,
+                status: BlockStatus.current,
+                isLocked: b.isLocked,
+              );
+            }
+          }
+          return DayPlan(date: day, blocks: dayBlocks);
+        })(),
+    ];
   }
 
-  DayPlan _day(DateTime d, {bool live = false}) {
-    DateTime at(int h, [int m = 0]) => DateTime(d.year, d.month, d.day, h, m);
-    final wd = d.weekday;
-    if (wd == DateTime.tuesday) {
-      return DayPlan(
-        date: d,
-        blocks: [
-          ScheduleBlock(
-            title: 'University Lectures',
-            context: 'Faculty Campus',
-            tag: 'Faculty Campus',
-            kind: BlockKind.fixed,
-            start: at(9),
-            end: at(13),
-            status: live ? BlockStatus.completed : BlockStatus.upcoming,
-          ),
-          ScheduleBlock(
-            id: 'task-bst-delete',
-            title: 'Python: Binary Search Trees Implementation',
-            context: 'Roadmap: Data Structures · Stage 2',
-            tag: 'Target: Nov 30',
-            kind: BlockKind.session,
-            start: at(14, 30),
-            end: at(16),
-            status: live ? BlockStatus.current : BlockStatus.upcoming,
-          ),
-          ScheduleBlock(
-            title: 'Grocery Run & Meal Prep',
-            tag: 'Personal',
-            kind: BlockKind.fixed,
-            start: at(17, 30),
-            end: at(18, 30),
-          ),
-          ScheduleBlock(
-            id: 'task-cs50-review',
-            title: 'CS50 Problem Set 3 Review',
-            context: 'CS50 Harvard Online Coursework',
-            tag: 'Review',
-            kind: BlockKind.session,
-            start: at(19, 30),
-            end: at(20),
-          ),
-        ],
-      );
+  static GenerationStage _stageFromName(String? name) => switch (name) {
+    'schedule' => GenerationStage.schedule,
+    'roadmap' => GenerationStage.roadmap,
+    'time' => GenerationStage.time,
+    'plan' => GenerationStage.plan,
+    _ => GenerationStage.goals,
+  };
+
+  Future<T> _guard<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
     }
-    if (wd == DateTime.wednesday) {
-      return DayPlan(
-        date: d,
-        milestone: 'Milestone: Stage 1 Python Fundamentals wrap-up',
-        blocks: [
-          ScheduleBlock(
-            title: 'Lab: Distributed Systems',
-            tag: 'Eng Building',
-            kind: BlockKind.fixed,
-            start: at(10),
-            end: at(14),
-            status: live ? BlockStatus.completed : BlockStatus.upcoming,
-          ),
-          ScheduleBlock(
-            id: 'task-numpy-practice',
-            title: 'NumPy Array Operations Practice',
-            context: 'Roadmap: Data Analysis & Manipulation',
-            tag: 'Focused',
-            kind: BlockKind.session,
-            start: at(16),
-            end: at(17, 45),
-            status: live ? BlockStatus.current : BlockStatus.upcoming,
-          ),
-          ScheduleBlock(
-            id: 'task-retention-quiz',
-            title: 'Weekly Knowledge Retention Quiz',
-            context: 'Self-assessment · Active recall',
-            tag: 'Self-check',
-            kind: BlockKind.session,
-            start: at(20),
-            end: at(20, 30),
-          ),
-        ],
-      );
-    }
-    return _defaultDay(d, live: live);
   }
 
-  DayPlan _defaultDay(DateTime d, {bool live = false}) {
-    DateTime at(int h, [int m = 0]) => DateTime(d.year, d.month, d.day, h, m);
-    final weekday = d.weekday <= DateTime.friday;
-    return DayPlan(
-      date: d,
-      blocks: [
-        if (weekday) ...[
-          ScheduleBlock(
-            title: 'University Lectures & Labs',
-            context: 'Main Campus · Hall B & Computer Lab 3',
-            kind: BlockKind.fixed,
-            start: at(9),
-            end: at(15, 30),
-            status: live ? BlockStatus.completed : BlockStatus.upcoming,
-          ),
-          ScheduleBlock(
-            title: 'Commute & Personal Buffer',
-            tag: 'Buffer',
-            kind: BlockKind.buffer,
-            start: at(15, 30),
-            end: at(17),
-          ),
-        ],
-        ScheduleBlock(
-          id: 'task-bst-delete',
-          title: 'Python: Data Structures & OOP',
-          context: 'Goal: Python to ML Foundations · Stage 1',
-          resource: 'Python Official Docs & LeetCode Arrays',
-          kind: BlockKind.session,
-          start: at(17),
-          end: at(18, 15),
-          status: live ? BlockStatus.current : BlockStatus.upcoming,
-        ),
-        ScheduleBlock(
-          title: 'Gym & Recovery',
-          context: 'Physical health · Off-screen',
-          tag: 'Off-screen',
-          kind: BlockKind.fixed,
-          start: at(18, 30),
-          end: at(19, 45),
-        ),
-        if (weekday)
-          ScheduleBlock(
-            id: 'task-linear-algebra',
-            title: 'Tree height & balance factor check',
-            context: 'Goal: Semester Exam Prep · Vectors & Matrices',
-            kind: BlockKind.session,
-            isRescheduled: true,
-            rescheduleNote: 'Moved from 16:00 to protect lecture overtime',
-            start: at(20, 45),
-            end: at(21, 30),
-          ),
-      ],
-    );
-  }
+  static final _rand = Random.secure();
+  static String _idempotencyKey() =>
+      'k-${DateTime.now().microsecondsSinceEpoch}-${_rand.nextInt(1 << 20).toRadixString(16)}';
 }
