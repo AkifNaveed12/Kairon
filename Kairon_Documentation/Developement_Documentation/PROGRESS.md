@@ -7,6 +7,8 @@
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
+>
+> **2026-12-05 — backend Phases 2–11 complete on `test` (`v0.11.0`):** Phases 2–10 released through `main` (`be967a6`, incl. `ponytail` & `impeccable` polish), and Phase 11 (`feature/offline-sync`) added `profiles.version`, `idempotency_records`, `If-Match`/`Idempotency-Key` support, `updated_since` cursors, safe completion conflict merge, local SQLite/Prefs `OfflineStore`, FIFO `SyncController` outbox with bounded backoff, `OfflineSyncBanner`, and sign-out wipe (`103` backend tests + `26` Flutter tests + `flutter build web` passing). See `Versions_Documentation/v0.11.0-offline-sync.md`.
 
 > Read this first if you are joining. It says what exists, what is fake on purpose, what is next, and where secrets will go.
 
