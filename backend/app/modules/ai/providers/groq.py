@@ -78,3 +78,10 @@ class GroqProvider:
         body = resp.json()
         content = body["choices"][0]["message"]["content"]
         return StructuredResult(raw_text=str(content), provider=self.name, model=model)
+
+    async def analyze_document(
+        self, *, data: bytes, mime_type: str, system_prompt: str, user_prompt: str, model: str, max_tokens: int = 1600
+    ) -> StructuredResult:
+        raise ProviderError(
+            "AI_PROVIDER_UNAVAILABLE", "Document extraction requires the vision provider.", status_code=503
+        )

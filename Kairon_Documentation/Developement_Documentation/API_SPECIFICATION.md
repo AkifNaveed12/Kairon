@@ -2883,6 +2883,16 @@ POST /api/v1/timetable/imports/{import_id}/reject
 
 Temporary extraction state can then be cleaned according to retention policy.
 
+## 106.1 Phase 13 Implemented Endpoints (Timetable Import & Private Files)
+
+- `POST /api/v1/files/upload-url` (`filename`, `mime`, `size`, `sha256`) → creates `public.files` record using opaque `{user_id}/{uuid4()}{safe_ext}` key in private `user-uploads` bucket, checks `(user_id, sha256)` dedupe, and returns short-lived upload credentials (`deduplicated`, `existing_import_id`, `expires_in: 60`).
+- `GET /api/v1/files/{file_id}/signed-url` → owner-checked short-lived signed download URL (`expires_in: 60`).
+- `POST /api/v1/timetable/import` (multipart `file`) → validates magic bytes, PNG dimensions (`<= 10000x10000`), PDF active-content blocks (`/JavaScript`, `/JS`, `/Launch`, `/RichMedia`) & `<= 25` pages, `<= 10 MB` cap, SHA-256 deduplicates reusable imports (`200`), or uploads privately + queues `timetable.extract` (`202` + `BackgroundTasks`).
+- `POST /api/v1/timetable/import-file` (`{ file_id }`) → validates already-uploaded private object and starts/deduplicates `timetable.extract`.
+- `GET /api/v1/timetable/imports/{import_id}` → returns `TimetableImportOut` (`status`, `deduplicated`, `events` with per-row `status: "ok" | "conflict"` & `conflicts[]`, `errors`).
+- `POST /api/v1/timetable/imports/{import_id}/confirm` (`Idempotency-Key` optional/supported, body `{ events }`) → atomically creates recurring `calendar_events` (`source: "import"`, `external_id: "timetable:{import_id}:{ref}"`) and triggers rescheduling once (`TimetableConfirmOut`).
+- `POST /api/v1/timetable/imports/{import_id}/reject` → marks import `rejected` without modifying `calendar_events`.
+
 ---
 
 # 107. INTEGRATION APIs

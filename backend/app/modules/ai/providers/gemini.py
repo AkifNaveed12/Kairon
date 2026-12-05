@@ -1,3 +1,4 @@
+import base64
 from typing import Any
 
 import httpx
@@ -60,4 +61,44 @@ class GeminiProvider:
         except (ValueError, KeyError, IndexError) as exc:
             raise ProviderError(
                 "AI_PROVIDER_UNAVAILABLE", "AI fallback returned malformed payload.", status_code=502
+            ) from exc
+
+    async def analyze_document(
+        self, *, data: bytes, mime_type: str, system_prompt: str, user_prompt: str, model: str, max_tokens: int = 1600
+    ) -> StructuredResult:
+        if not self._api_key:
+            raise ProviderError("AI_PROVIDER_UNAVAILABLE", "Vision AI provider is not configured.", status_code=503)
+
+        url = f"{self.base_url}/{model}:generateContent"
+        headers = {"x-goog-api-key": self._api_key}
+        encoded = base64.b64encode(data).decode("ascii")
+        payload: dict[str, Any] = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": user_prompt},
+                        {"inlineData": {"mimeType": mime_type, "data": encoded}},
+                    ],
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.1,
+                "maxOutputTokens": max_tokens,
+                "responseMimeType": "application/json",
+            },
+        }
+        resp = await send_with_retries(
+            lambda c: c.post(url, headers=headers, json=payload),
+            timeout_seconds=self._timeout,
+            max_retries=self._max_retries,
+            client=self._client,
+        )
+        try:
+            text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return StructuredResult(raw_text=str(text), provider=self.name, model=model)
+        except (ValueError, KeyError, IndexError) as exc:
+            raise ProviderError(
+                "AI_PROVIDER_UNAVAILABLE", "Vision AI returned malformed payload.", status_code=502
             ) from exc
