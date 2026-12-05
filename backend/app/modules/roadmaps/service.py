@@ -187,6 +187,27 @@ async def list_items(db: AsyncSession, user_id: UUID, roadmap_id: UUID) -> list[
     return result
 
 
+async def list_all_items(db: AsyncSession, user_id: UUID, *, limit: int = 1000) -> list[ItemOut]:
+    """Fetch all caller-owned roadmap items in one query so workspace goals load without N+1 requests."""
+    items = list(
+        (
+            await db.execute(
+                select(RoadmapItem)
+                .where(RoadmapItem.user_id == user_id)
+                .order_by(RoadmapItem.roadmap_id, RoadmapItem.position, RoadmapItem.id)
+                .limit(limit)
+            )
+        ).scalars()
+    )
+    edges = await _edges(db, [i.id for i in items])
+    result = []
+    for item in items:
+        out = ItemOut.model_validate(item)
+        out.prerequisite_ids = sorted(edges.get(item.id, set()))
+        result.append(out)
+    return result
+
+
 async def _item(db: AsyncSession, user_id: UUID, roadmap_id: UUID, item_id: UUID) -> RoadmapItem:
     await _roadmap(db, user_id, roadmap_id)
     item = await get_owned(db, RoadmapItem, item_id, user_id, ITEM_NOT_FOUND)

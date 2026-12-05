@@ -211,9 +211,12 @@ class ApiRoadmapAiRepository implements RoadmapAiRepository {
     final jobId = start.data!['job_id'] as String;
 
     var job = (await _api.get<Map<String, dynamic>>('/jobs/$jobId')).data!;
-    while (job['status'] == 'queued' || job['status'] == 'running') {
+    for (var attempt = 0; attempt < 120 && (job['status'] == 'queued' || job['status'] == 'running'); attempt++) {
       await Future<void>.delayed(const Duration(milliseconds: 450));
       job = (await _api.get<Map<String, dynamic>>('/jobs/$jobId')).data!;
+    }
+    if (job['status'] == 'queued' || job['status'] == 'running') {
+      throw const ApiException('POLL_TIMEOUT', 'Roadmap generation timed out. Try again shortly.');
     }
     if (job['status'] == 'failed') {
       final msg = job['error'] as String? ?? 'Could not structure this roadmap.';

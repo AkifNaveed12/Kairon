@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     youtube_api_key: str = Field(default="", repr=False)
     # Phase 17 n8n → /internal/* bearer token; unset disables those routes (404).
     internal_api_token: str = Field(default="", repr=False)
+    # Phase 25 optional Sentry crash & error tracking DSN (never exposed to clients).
+    sentry_dsn: str = Field(default="", repr=False)
 
     @field_validator("database_url")
     @classmethod

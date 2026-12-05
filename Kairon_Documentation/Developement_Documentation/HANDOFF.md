@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **`main` at:** `384157f` (Phase 14) · **`test`:** Phases 1–15 (`v0.15.0`)
+**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–25 complete (`v0.25.0`) on `test`/`dev`/`main`
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -65,15 +65,13 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 | Design system (DESIGN.md v2, derived from 21 Stitch screens) | ✅ Complete and implemented as Flutter tokens |
 | Flutter app: all 21 Stitch screens (S01–S21) | ✅ Built and wired to live FastAPI/Supabase APIs with offline cache & sync |
 | Wave 2 screens & sheets built | ✅ Email sign-in/up, Settings (Planning preferences & Google Calendar), Resources tab, manual fixed-schedule entry, S05 Timetable import review, S07 Voice Draft capture/review, S07 AI roadmap proposal/import review, roadmap steps & link sheets, rescheduling sheet |
-| Backend + Supabase (Phases 1–15) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000005`) applied on dev Supabase |
+| Backend + Supabase (Phases 1–25) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000013`) applied on dev Supabase |
 | Env templates | ✅ `backend/.env.example`, `mobile/env/example.json` |
-| Backend roadmap | ✅ `planning.md` Phases 1–15 built (`v0.15.0`); Phases 16–29 remaining |
+| Backend roadmap | ✅ `planning.md` Phases 1–25 built (`v0.25.0`); Phases 26–29 remaining |
 
 ### 3.2 Not done
 
-- **Remaining Backend + UI phases (`planning.md` §31–§44):** Phase 16 (GitHub) next, followed by Phases 17–19 (n8n, Notion, YouTube), Phases 20–26 (notifications, personalization, analytics, performance, security hardening, observability, job scaling), and Phases 27–29 (integration, validation, release).
-- **Remaining Wave 2 UI:** notifications center (Phase 20), GitHub/Notion/YouTube integrations (Phases 16/18/19), quick add / Plan settings / S19 GitHub chip marked with `// shortcut:` (`grep -rn "shortcut:" mobile/lib`).
-- `dev` branch, GitHub Actions CI, and GitHub branch protection rules.
+- **Remaining phases (`planning.md` §41–§44):** Phase 26 (Background job scaling), Phase 27 (Full integration on `test`), Phase 28 (Manual validation on `dev`), Phase 29 (Production release).
 
 ### 3.3 Verification state
 

@@ -12,6 +12,7 @@ class PrivateStorageClient(Protocol):
     async def upload_with_signed_url(self, signed_url: str, data: bytes, *, mime: str) -> None: ...
     async def create_signed_download_url(self, bucket: str, path: str, *, expires_in: int) -> str: ...
     async def download_bytes(self, bucket: str, path: str, *, max_bytes: int) -> bytes: ...
+    async def delete_objects(self, bucket: str, paths: list[str]) -> None: ...
 
 
 class SupabaseStorageClient:
@@ -66,6 +67,13 @@ class SupabaseStorageClient:
         if len(resp.content) > max_bytes:
             raise AppError(413, "PAYLOAD_TOO_LARGE", "Stored file exceeds size limit.")
         return resp.content
+
+    async def delete_objects(self, bucket: str, paths: list[str]) -> None:
+        if not paths:
+            return
+        url = f"{self._base}/storage/v1/object/{bucket}"
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            await client.request("DELETE", url, headers=self._headers(), json={"prefixes": paths})
 
 
 def get_storage_client() -> PrivateStorageClient:

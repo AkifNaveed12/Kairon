@@ -110,25 +110,28 @@ async def _ensure_starter_tasks(db: AsyncSession, user_id: UUID) -> None:
             )
         ).scalars()
     )
-    for goal in goals:
-        if goal.id in existing_goal_ids:
-            continue
-        items = (
-            (
-                await db.execute(
-                    select(RoadmapItem)
-                    .join(Roadmap, Roadmap.id == RoadmapItem.roadmap_id)
-                    .where(
-                        Roadmap.goal_id == goal.id,
-                        RoadmapItem.user_id == user_id,
-                        RoadmapItem.status.in_(("todo", "in_progress")),
-                    )
-                    .order_by(RoadmapItem.position)
-                )
+    missing_goals = [g for g in goals if g.id not in existing_goal_ids]
+    if not missing_goals:
+        return
+    missing_goal_ids = [g.id for g in missing_goals]
+    item_rows = (
+        await db.execute(
+            select(Roadmap.goal_id, RoadmapItem)
+            .join(Roadmap, Roadmap.id == RoadmapItem.roadmap_id)
+            .where(
+                Roadmap.goal_id.in_(missing_goal_ids),
+                RoadmapItem.user_id == user_id,
+                RoadmapItem.status.in_(("todo", "in_progress")),
             )
-            .scalars()
-            .all()
+            .order_by(RoadmapItem.position)
         )
+    ).all()
+    items_by_goal: dict[UUID, list[RoadmapItem]] = {}
+    for g_id, r_item in item_rows:
+        items_by_goal.setdefault(g_id, []).append(r_item)
+
+    for goal in missing_goals:
+        items = items_by_goal.get(goal.id, [])
         if items:
             for item in items[:5]:
                 mins = min(10000, max(1, item.estimated_minutes or 45))

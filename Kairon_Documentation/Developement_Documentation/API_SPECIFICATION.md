@@ -3172,6 +3172,46 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.3 Phase 21 Implemented Endpoints (Personalization)
+
+- `GET /api/v1/personalization` → `{ enabled, preferred_window, window_confidence, effective_session_minutes, estimate_bias_ratio, completion_rate, sample_count, signals, proposals, last_computed_at }`.
+- `POST /api/v1/personalization/recompute` → recalculates signals and pending proposals from recent `progress_records` and missed/skipped `schedule_blocks` using minimum-evidence (`>= 5` valid sessions), outlier clamping (`5..240m`), and recency weighting (2x within 28d, 1x within 90d).
+- `PATCH /api/v1/personalization/settings` (`{ enabled }`) → pauses or resumes adaptive personalization and bounded scheduler soft scoring immediately.
+- `POST /api/v1/personalization/proposals/{id}/accept` → validates and applies the suggested patch to `profile.preferences` (triggering rescheduling) and marks the proposal `accepted`; `.../reject` marks `rejected`. Already-decided proposals return `409 PROPOSAL_ALREADY_DECIDED`; cross-user ids return `404`.
+
+---
+
+## 114.4 Phase 22 Implemented Endpoints (Analytics & Dashboard)
+
+- `GET /api/v1/dashboard?date=YYYY-MM-DD` → `{ date, timezone, schedule, next_tasks, active_goals, weekly_targets, progress, notifications }` in bounded queries (no N+1).
+- `GET /api/v1/analytics/overview?days=1–90&end_date=YYYY-MM-DD` → `{ start_date, end_date, timezone, planned_minutes, actual_minutes, available_minutes, completion_rate, schedule_adherence, utilization_rate, completed_sessions, missed_sessions, rescheduled_sessions, actual_minutes_trend_percent, daily, goals }` read from `daily_analytics_snapshots`.
+- `POST /api/v1/analytics/refresh?async=false|true` → synchronously recomputes 30-day snapshots or enqueues an idempotent `analytics.aggregate` background job.
+
+---
+
+## 114.5 Phase 23 Performance Additions
+
+- `GET /api/v1/roadmaps/items` → returns up to 1,000 caller-owned roadmap items across all roadmaps in a single query (`ApiGoalsRepository.fetchGoals` eliminates N+1 per-roadmap fetches).
+- `UserScopedCache` (`app/core/cache.py`): bounded TTL cache (`45s`, keys prefixed with `(user_id, namespace, key)`) on `GET /analytics/overview`, invalidated automatically on `record_progress`, snapshot recomputation, profile update, or account deletion.
+
+---
+
+## 114.6 Phase 24 Security Hardening Controls
+
+- OAuth callbacks (`/integrations/{google-calendar,github,notion}/callback`) consume signed state nonces atomically in Postgres (`consume_oauth_state`) and apply IP rate limiting (`auth` category) so replays fail even across multiple workers.
+- `DELETE /api/v1/account` deletes stored files in Supabase Storage best-effort (`user-uploads` bucket) alongside auth-user cascade deletion.
+- Flutter `ApiClient` deduplicates concurrent `401` token refreshes (reusing already-rotated bearer tokens), bounds long-poll job loops, and safely coerces list-valued `fields` errors.
+
+---
+
+## 114.7 Phase 25 Observability & Readiness
+
+- `GET /ready` checks DB connectivity under an `8s` timeout; failures return `503 DEPENDENCY_UNAVAILABLE` without leaking credentials or connection URLs.
+- `GET /api/v1/internal/metrics` (guarded by `INTERNAL_API_TOKEN`, hidden from OpenAPI) exposes HTTP totals/`4xx`/`5xx`/p50/p95 latencies, scheduler run latency, per-type job counts, and provider failure counts.
+- JSON logs include `request_id` and `job_id` correlation fields with automatic redaction (`[REDACTED]`); optional `SENTRY_DSN` enables PII-redacted crash tracking across API, worker, and mobile.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard

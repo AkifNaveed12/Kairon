@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import CurrentUser
 from app.core.database import get_session, get_sessionmaker
 from app.core.errors import AppError
-from app.core.rate_limit import limited
+from app.core.rate_limit import check_rate, limited
 from app.modules.integrations import github_service, notion_service, service, youtube_service
 from app.modules.integrations.providers.github.adapter import GitHubPort, get_github_adapter
 from app.modules.integrations.providers.google_calendar.adapter import GoogleCalendarPort, get_google_calendar_adapter
@@ -59,6 +59,13 @@ async def connect_google_calendar(
     return await service.start_google_connect(db, user.id, adapter=adapter)
 
 
+def _callback_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    return request.client.host if request.client else "unknown"
+
+
 @router.get("/google-calendar/callback", response_model=None)
 async def google_calendar_callback(
     request: Request,
@@ -67,6 +74,7 @@ async def google_calendar_callback(
     adapter: GoogleCalendarPort = GoogleDep,
 ) -> Response | dict[str, object]:
     """Completes Google OAuth callback via signed single-use state (no client bearer needed in browser redirect)."""
+    check_rate("auth", f"cb:{_callback_ip(request)}")
     async with get_sessionmaker().begin() as db:
         out = await service.complete_google_callback(db, code=code, state=state, adapter=adapter)
     if "text/html" in (request.headers.get("accept") or "").lower():
@@ -122,6 +130,7 @@ async def github_callback(
     state: str = Query(min_length=1, max_length=2048),
     adapter: GitHubPort = GitHubDep,
 ) -> Response | dict[str, object]:
+    check_rate("auth", f"cb:{_callback_ip(request)}")
     async with get_sessionmaker().begin() as db:
         out = await github_service.complete_callback(db, code=code, state=state, adapter=adapter)
     if "text/html" in (request.headers.get("accept") or "").lower():
@@ -197,6 +206,7 @@ async def notion_callback(
     state: str = Query(min_length=1, max_length=2048),
     adapter: NotionPort = NotionDep,
 ) -> Response | dict[str, object]:
+    check_rate("auth", f"cb:{_callback_ip(request)}")
     async with get_sessionmaker().begin() as db:
         out = await notion_service.complete_callback(db, code=code, state=state, adapter=adapter)
     if "text/html" in (request.headers.get("accept") or "").lower():

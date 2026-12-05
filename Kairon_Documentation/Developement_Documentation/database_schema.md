@@ -1303,6 +1303,31 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.5 Phase 21 tables (`20261205000010_personalization.sql`)
+
+- `public.personalization_profiles (user_id pk ref auth.users cascade, enabled, preferred_window, window_confidence, effective_session_minutes 25..120, estimate_bias_ratio 0.50..2.00, completion_rate 0..1, sample_count, signals jsonb, last_computed_at, updated_at)` with owner-all RLS (`to authenticated`, `(select auth.uid()) = user_id`). In `/account/export`.
+- `public.personalization_proposals (id pk, user_id ref auth.users cascade, category in ('session_length','work_window','capacity','estimate_bias'), title, explanation, recommended_patch jsonb, evidence jsonb, status in ('pending','accepted','rejected','expired'), dedupe_key, created_at, decided_at)` unique `(user_id, dedupe_key)`, index `(user_id, status, created_at desc)`, owner-all RLS. In `/account/export`.
+
+---
+
+## 32.6 Phase 22 tables (`20261205000011_analytics.sql`)
+
+- `public.daily_analytics_snapshots (user_id ref auth.users cascade, metric_date, timezone, planned_minutes, actual_minutes, available_minutes, completed_sessions, missed_sessions, rescheduled_sessions, computed_at)` composite primary key `(user_id, metric_date)`, descending index `(user_id, metric_date desc)`, owner-all RLS (`to authenticated`, `(select auth.uid()) = user_id`). In `/account/export`.
+
+---
+
+## 32.7 Phase 23 performance indexes (`20261205000012_performance_indexes.sql`)
+
+- Added four targeted composite/partial indexes from query-plan review: `focus_sessions_user_active_idx (user_id, started_at desc) where status in ('active','paused')`, `progress_records_user_recorded_idx (user_id, recorded_at desc)`, `roadmap_items_user_roadmap_idx (user_id, roadmap_id, position)`, and `schedule_blocks_user_active_window_idx (user_id, start_at, end_at) where status <> 'cancelled'`.
+
+---
+
+## 32.8 Phase 24 security tables (`20261205000013_security_hardening.sql`)
+
+- `public.oauth_consumed_states (nonce text pk, expires_at timestamptz)` with index `(expires_at)` and RLS enabled with zero client policies (server-only atomic single-use OAuth `state` guard across workers).
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.

@@ -6,6 +6,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.modules.availability.domain import Interval, merge, subtract
+from app.modules.personalization.domain import personalization_slot_bonus
 from app.modules.profile.preferences import PlanningPreferences
 from app.modules.scheduling.engine.scoring import slot_suitability, task_score, window_preference_bonus
 from app.modules.scheduling.engine.types import (
@@ -60,6 +61,10 @@ def _best_slot(
     prefs: PlanningPreferences,
     daily_minutes: dict[date, int],
     last_end_by_day: dict[date, datetime],
+    *,
+    p_enabled: bool = False,
+    p_window: str | None = None,
+    p_conf: str | None = None,
 ) -> tuple[int, datetime, int] | None:
     """Pick `(slot_index, alloc_start, alloc_minutes)` balancing preferences, deadlines, and order."""
     needed_min = min(rem_minutes, MIN_BLOCK_MINUTES)
@@ -96,14 +101,24 @@ def _best_slot(
         if 0 < leftover < MIN_LEFTOVER_MINUTES and alloc_mins + leftover <= min(avail_mins, MAX_BLOCK_MINUTES):
             alloc_mins += leftover
 
-        suit = slot_suitability(task, avail_start, tz) + window_preference_bonus(
-            avail_start,
-            alloc_mins,
-            tz,
-            prefs,
-            daily_minutes.get(day, 0),
-            has_break_room=has_break,
-            deadline=task.deadline,
+        suit = (
+            slot_suitability(task, avail_start, tz)
+            + window_preference_bonus(
+                avail_start,
+                alloc_mins,
+                tz,
+                prefs,
+                daily_minutes.get(day, 0),
+                has_break_room=has_break,
+                deadline=task.deadline,
+            )
+            + personalization_slot_bonus(
+                avail_start,
+                tz,
+                enabled=p_enabled,
+                preferred_window=p_window,
+                window_confidence=p_conf,
+            )
         )
         hours_offset = (avail_start - earliest).total_seconds() / 3600.0
         rank = (suit - hours_offset * 0.25, -idx)
@@ -168,6 +183,9 @@ def schedule(ctx: PlanningContext) -> ScheduleOutput:
                     ctx.preferences,
                     daily_minutes,
                     last_end_by_day,
+                    p_enabled=ctx.personalization_enabled,
+                    p_window=ctx.personalization_window,
+                    p_conf=ctx.personalization_confidence,
                 )
                 if choice is None:
                     continue

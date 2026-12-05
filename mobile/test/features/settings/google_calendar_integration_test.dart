@@ -48,6 +48,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Google Calendar'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Google Calendar'));
+    await tester.pumpAndSettle();
     expect(find.text('Google Calendar'), findsOneWidget);
     await tester.tap(find.text('Google Calendar'));
     await tester.pumpAndSettle();

@@ -90,7 +90,7 @@ class ApiPlanRepository implements PlanRepository {
     final jobId = res.data!['job_id'] as String;
     yield const GenerationProgress(GenerationStage.goals);
 
-    while (true) {
+    for (var attempt = 0; attempt < 180; attempt++) {
       final jobRes = await _guard(() => _api.get<Map<String, dynamic>>('/jobs/$jobId'));
       final job = jobRes.data!;
       final status = job['status'] as String;
@@ -106,6 +106,7 @@ class ApiPlanRepository implements PlanRepository {
       yield GenerationProgress(stage);
       await Future<void>.delayed(const Duration(milliseconds: 350));
     }
+    throw const ApiException('POLL_TIMEOUT', 'Plan generation timed out. Check your plan shortly.');
   }
 
   @override

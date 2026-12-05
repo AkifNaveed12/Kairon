@@ -8,6 +8,16 @@
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
+> **2026-12-05 — Phase 25 Observability (`v0.25.0` on `test` → `main`):** `request_id`/`job_id` JSON log correlation with secret redaction, `/internal/metrics` (HTTP/scheduler/jobs/provider failures), optional `SENTRY_DSN` hooks for API/worker/Flutter, 8s `/ready` cold-connect handling, and failure drills verified. See `Versions_Documentation/v0.25.0-observability.md`.
+>
+> **2026-12-05 — Phase 24 Security Hardening (`v0.24.0` on `test`):** migration `20261205000013_security_hardening.sql` (Postgres single-use `oauth_consumed_states`), IP rate-limited OAuth callbacks, private Storage cleanup on `delete_account`, concurrent `401` refresh race fix & bounded polling in Flutter, lifecycle-safe modal `TextEditingController` scope, `pip-audit` clean, and `tests/security/test_security_audit.py`. See `Versions_Documentation/v0.24.0-security-hardening.md`.
+>
+> **2026-12-05 — Phase 23 Caching & Performance (`v0.23.0` on `test`):** migration `20261205000012_performance_indexes.sql`, bounded user-scoped TTL cache (`app/core/cache.py`), batched onboarding starter tasks, bulk `GET /roadmaps/items` eliminating goals N+1, and scheduler latency benchmark verified (`< 15 ms` for 100 tasks). See `Versions_Documentation/v0.23.0-performance.md`.
+>
+> **2026-12-05 — Phase 22 Analytics & Dashboard (`v0.22.0` on `test`):** migration `20261205000011_analytics.sql` (`daily_analytics_snapshots`), `analytics.aggregate` worker job, bounded `GET /dashboard`, `GET /analytics/overview`, and Settings → Progress & analytics sheet. See `Versions_Documentation/v0.22.0-analytics.md`.
+>
+> **2026-12-05 — Phase 21 Personalization (`v0.21.0` on `test`):** migration `20261205000010_personalization.sql`, bounded signal engine (minimum evidence, outlier clamp, recency), soft scheduler bias, explainable proposals (`/personalization*`), and Settings → Adaptive personalization sheet. See `Versions_Documentation/v0.21.0-personalization.md`.
+>
 > **2026-12-05 — Phase 20 Notifications (`v0.20.0` on `test`):** migration `20261205000009_notifications.sql`, `notify()` outbox (dedupe, daily cap, quiet hours), `/notifications` feed + preferences, notices for system replans and integrations needing reconnection, bell + feed sheet + preferences, Realtime, local session reminders. See `Versions_Documentation/v0.20.0-notifications.md`.
 >
 > **2026-12-05 — Phase 19 YouTube (`v0.19.0` on `test`):** migration `20261205000008_youtube.sql` (`youtube_cache`), `YouTubePort` adapter + `parse_youtube_url` guard, `/integrations/youtube/{search,metadata,resources,resources/{id}/enrich}`, YouTube search sheet. See `Versions_Documentation/v0.19.0-youtube.md`.

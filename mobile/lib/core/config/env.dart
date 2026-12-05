@@ -5,6 +5,7 @@ abstract final class Env {
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
   static const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
   static const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+  static const sentryDsn = String.fromEnvironment('SENTRY_DSN');
 
   /// Deep link Supabase sends users back to (email confirmation, password reset).
   static const authRedirectUrl = 'com.kairon.kairon://login-callback';

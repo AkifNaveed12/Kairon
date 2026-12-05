@@ -41,6 +41,12 @@ async def create_roadmap(body: RoadmapCreate, user: CurrentUser = Writes, db: As
     return await service.create_roadmap(db, user.id, body)
 
 
+@router.get("/items")
+async def list_all_items(user: CurrentUser = Reads, db: AsyncSession = Db) -> list[ItemOut]:
+    """Bulk list caller-owned roadmap items across all roadmaps to avoid N+1 workspace fetches."""
+    return await service.list_all_items(db, user.id)
+
+
 @router.get("/{roadmap_id}")
 async def get_roadmap(roadmap_id: UUID, user: CurrentUser = Reads, db: AsyncSession = Db) -> RoadmapOut:
     return await service.get_roadmap(db, user.id, roadmap_id)

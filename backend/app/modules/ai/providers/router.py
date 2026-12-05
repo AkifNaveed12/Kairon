@@ -1,4 +1,5 @@
 from app.core.config import get_settings
+from app.core.telemetry import app_metrics
 from app.modules.ai.providers.base import AIProvider, ProviderError, StructuredResult, TranscriptResult
 from app.modules.ai.providers.gemini import GeminiProvider
 from app.modules.ai.providers.groq import GroqProvider
@@ -31,7 +32,11 @@ class ModelRouter:
     ) -> TranscriptResult:
         if self._stt is None:
             raise ProviderError("AI_PROVIDER_UNAVAILABLE", "Voice transcription is not configured.", status_code=503)
-        return await self._stt.transcribe(audio, mime_type=mime_type, filename=filename, language=language)
+        try:
+            return await self._stt.transcribe(audio, mime_type=mime_type, filename=filename, language=language)
+        except ProviderError as exc:
+            app_metrics.record_provider_failure("ai_stt", exc.code)
+            raise
 
     async def parse_structured(self, *, system_prompt: str, user_data: str, max_tokens: int = 800) -> StructuredResult:
         last_err: ProviderError | None = None
@@ -46,6 +51,7 @@ class ModelRouter:
                     max_tokens=max_tokens,
                 )
             except ProviderError as exc:
+                app_metrics.record_provider_failure("ai_llm", exc.code)
                 last_err = exc
         raise last_err or ProviderError("AI_PROVIDER_UNAVAILABLE", "Voice parsing is not configured.", status_code=503)
 
@@ -54,14 +60,18 @@ class ModelRouter:
     ) -> StructuredResult:
         if self._vision is None:
             raise ProviderError("AI_PROVIDER_UNAVAILABLE", "Vision extraction is not configured.", status_code=503)
-        return await self._vision.analyze_document(
-            data=data,
-            mime_type=mime_type,
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            model=self._vision_model,
-            max_tokens=max_tokens,
-        )
+        try:
+            return await self._vision.analyze_document(
+                data=data,
+                mime_type=mime_type,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                model=self._vision_model,
+                max_tokens=max_tokens,
+            )
+        except ProviderError as exc:
+            app_metrics.record_provider_failure("ai_vision", exc.code)
+            raise
 
 
 def get_model_router() -> ModelRouter:

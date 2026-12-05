@@ -1,3 +1,4 @@
+import time as pytime
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
@@ -7,10 +8,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.core.telemetry import app_metrics
 from app.modules.availability.domain import Rule, free_windows
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar import service as calendar_service
 from app.modules.goals.models import Goal
+from app.modules.personalization import service as personalization_service
 from app.modules.profile import service as profile_service
 from app.modules.profile.models import Profile
 from app.modules.profile.preferences import PlanningPreferences, sleep_rules_for_preferences
@@ -146,6 +149,8 @@ async def build_context(
     for d in dep_rows:
         deps_map.setdefault(d.task_id, set()).add(d.depends_on_task_id)
 
+    p_enabled, p_window, p_conf = await personalization_service.get_scheduler_bias(db, user_id)
+
     return PlanningContext(
         user_id=user_id,
         timezone=zone,
@@ -159,6 +164,9 @@ async def build_context(
         dependencies={k: frozenset(v) for k, v in deps_map.items()},
         completed_task_ids=completed_ids,
         preferences=prefs,
+        personalization_enabled=p_enabled,
+        personalization_window=p_window,
+        personalization_confidence=p_conf,
     )
 
 
@@ -195,8 +203,10 @@ async def generate_schedule(
     _validate_window(window_start, window_end)
 
     ctx = await build_context(db, user_id, window_start, window_end, tz=tz, now=now)
+    sched_t0 = pytime.perf_counter()
     out = allocator.schedule(ctx)
     validator.validate_output(ctx, out)
+    app_metrics.record_scheduler((pytime.perf_counter() - sched_t0) * 1000)
 
     removed_result = await db.execute(
         delete(ScheduleBlock).where(
