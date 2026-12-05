@@ -79,7 +79,7 @@ def test_google_event_normalization_and_minimum_scope_url() -> None:
 async def test_google_adapter_http_status_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     import httpx
 
-    from app.modules.integrations.providers.google_calendar.adapter import (
+    from app.modules.integrations.providers.errors import (
         ProviderUnavailableError,
         ReauthRequiredError,
         SyncCursorExpiredError,

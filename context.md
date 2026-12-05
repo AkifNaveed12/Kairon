@@ -315,3 +315,23 @@ Committed `integrations` error/reauth states explicitly before returning error/4
 
 Affected:
 supabase/migrations/20261205000005_integrations.sql, backend/app/{core/config.py,api/v1/router.py,workers/runner.py,modules/{profile/service.py,integrations/**}}, backend/tests/{unit/test_google_calendar_integration.py,integration/test_google_calendar_api.py}, mobile/{lib/{app/session.dart,features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/google_calendar_sheet.dart}}},test/{support/fakes.dart,features/settings/{planning_preferences_test.dart,google_calendar_integration_test.dart}}}, API_SPECIFICATION.md §111.1, database_schema.md §32.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.15.0-google-calendar}.md.
+
+## 2026-12-05 — Phase 15 live test fix (`fix/google-calendar-live-test`)
+
+Changed:
+`test_google_calendar_api.py` used routes and params that don't exist (`/calendar-events`, `GET /schedule` without a window, `blocks` key). Now uses `/calendar/events`, a 14-day `start`/`end` window and `items`. The live test passes; the earlier `WinError 10054` was the network, not the code.
+
+## 2026-12-05 — Backend Phase 16: GitHub activity evidence (`feature/github`)
+
+Changed:
+Migration `20261205000006_github.sql` extends `activity_records` (`provider`, `external_id`, `occurred_at`, `github_commit`, partial unique dedupe index) and adds `github_repo_links`. Provider error types moved to `integrations/providers/errors.py` (shared by every adapter). New `GitHubPort`/`HttpxGitHubAdapter` (`read:user`, PKCE), `github_service.py`, `/integrations/github/*`, `github.sync` job. Flutter: Settings → GitHub sheet, shared `IntegrationStatusCard`, live S19 chip.
+
+Decisions:
+- Commits reuse `activity_records` instead of a new table: they are activity evidence like session events, and the unique `(user_id, provider, external_id)` index makes re-syncs harmless (`on conflict do nothing`).
+- Scope `read:user` only (public repos). Private repos would need `repo`, which grants write access — not worth it for evidence.
+- Sync is a job (`POST /sync` → 202 + job id) so n8n (Phase 17) can enqueue the same thing. One pending job per user.
+- A repo linked to several goals counts for the first-linked goal only, so a commit is never double-counted.
+- Disconnect deletes the token and links but keeps past commit evidence (it is the user's history; account deletion still cascades).
+
+Affected:
+supabase/migrations/20261205000006_github.sql, backend/app/{core/config.py,workers/runner.py,modules/{progress/models.py,profile/service.py,integrations/{models,schemas,router,service,github_service}.py,integrations/providers/{errors.py,github/adapter.py,google_calendar/adapter.py}}}, backend/.env.example, backend/tests/{unit/test_github_adapter.py,integration/test_github_api.py,integration/test_google_calendar_api.py}, mobile/lib/features/{settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/{github_sheet,integration_status_card,google_calendar_sheet}.dart}},focus_session/presentation/screens/session_summary_screen.dart}, mobile/test/{support/fakes.dart,features/{settings/github_integration_test.dart,tasks/tasks_focus_flow_test.dart}}, API_SPECIFICATION.md §112.1, database_schema.md §30.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.16.0-github}.md.

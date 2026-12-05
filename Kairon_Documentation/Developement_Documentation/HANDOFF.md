@@ -201,16 +201,15 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ---
 
-## 6. Current State & Next Step (Phase 16 — GitHub Integration, `planning.md` §31)
+## 6. Current State & Next Step (Phase 17 — n8n automation, `planning.md` §32)
 
-> **Status 2026-12-05 (Phase 15):** Phases 1–15 are built and merged into `test` (`v0.15.0`), with migrations (`20261203000001`–`20261205000005`) applied on dev Supabase; Phases 1–14 are also on `main` (`384157f`). Phase 15 verification: `ruff format --check` (168 files), `ruff check`, `mypy app` (131 source files, 0 issues), `pytest -q tests/unit` (**89 passed**), live Postgres migration + RLS check (`PG_RLS_VERIFIED_OK`), `flutter analyze` (0 issues), `flutter test` (**31 passed**), and `flutter build web --dart-define-from-file=env/dev.json`. Note: live Auth HTTPS integration test `test_google_calendar_api.py` hit `WinError 10054` TLS reset against `*.supabase.co:443`; re-run once Supabase Auth HTTPS connectivity clears.
+> **Status 2026-12-05 (Phase 16):** Phases 1–16 are built and merged into `test` (`v0.16.0`); migrations `20261203000001`–`20261205000006` applied on dev Supabase. Phase 16 verification: `ruff`, `mypy app` (136 files), `pytest tests/unit` (**97 passed**), live `test_github_api.py` + `test_google_calendar_api.py` pass, `flutter analyze` clean, `flutter test` (**32 passed**). The Phase 15 live test was fixed (wrong routes, not the network) and passes.
 >
-> **Recent milestones:** Phase 15 (`feature/google-calendar`) shipped `integrations`, server-only Fernet `integration_tokens`, `calendar_export_mappings`, PKCE/signed `state`, `GoogleCalendarPort` cursor sync + `410` fallback + refresh/outage/revocation isolation, idempotent export, and Settings → Google Calendar UI. Earlier releases: `Kairon_Documentation/Versions_Documentation/v0.1.0`..`v0.15.0`.
+> **Recent milestones:** Phase 16 (`feature/github`) — `read:user` GitHub OAuth, repo links per goal, `github.sync` job writing deduped `github_commit` activity records, Settings → GitHub sheet, live S19 chip. Releases: `Versions_Documentation/v0.1.0`..`v0.16.0`.
 
-**Next step — Phase 16 (`feature/github`, `planning.md` §31):**
-1. Branch `feature/github` from updated `test`.
-2. Re-run `KAIRON_TEST_ENV=real pytest -v tests/integration/test_google_calendar_api.py` once `*.supabase.co:443` is reachable, then implement GitHub OAuth (minimum scopes), repository selection per goal, incremental `activity_records` sync deduped by provider ID, and S19 `"GitHub activity"` chip + Settings → GitHub row.
-3. Still open externally: `GOOGLE_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI` setup (§12.2) in deployment/env, Android emulator verification, live `GEMINI_API_KEY`/`GROQ_API_KEY` smoke test, and GitHub branch protection.
+**Next step — Phase 17 (`feature/n8n`, `planning.md` §32):** `/internal/*` endpoints behind `INTERNAL_API_TOKEN` (scheduled GitHub sync, calendar sync, weekly review), workflow JSON in `workflows/n8n/`.
+
+Still open externally: GitHub and Google OAuth apps (`GITHUB_OAUTH_*`, `GOOGLE_OAUTH_*`), live `GEMINI_API_KEY`/`GROQ_API_KEY` smoke test, GitHub branch protection.
 
 ---
 

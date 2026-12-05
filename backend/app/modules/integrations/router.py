@@ -1,6 +1,8 @@
 import html
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,21 +10,29 @@ from app.core.auth import CurrentUser
 from app.core.database import get_session, get_sessionmaker
 from app.core.errors import AppError
 from app.core.rate_limit import limited
-from app.modules.integrations import service
+from app.modules.integrations import github_service, service
+from app.modules.integrations.providers.github.adapter import GitHubPort, get_github_adapter
 from app.modules.integrations.providers.google_calendar.adapter import GoogleCalendarPort, get_google_calendar_adapter
 from app.modules.integrations.schemas import (
     DisconnectOut,
+    GitHubActivityOut,
+    GitHubLinkOut,
+    GitHubLinksIn,
+    GitHubRepoOut,
     GoogleSyncIn,
     GoogleSyncOut,
     IntegrationsListOut,
     OAuthConnectOut,
+    SyncQueuedOut,
 )
+from app.workers.runner import process_job_in_background
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 Reads = Depends(limited("reads"))
 Writes = Depends(limited("writes"))
 Db = Depends(get_session)
 GoogleDep = Depends(get_google_calendar_adapter)
+GitHubDep = Depends(get_github_adapter)
 
 
 @router.get("", response_model=IntegrationsListOut)
@@ -79,3 +89,85 @@ async def disconnect_google_calendar(
     adapter: GoogleCalendarPort = GoogleDep,
 ) -> DisconnectOut:
     return await service.disconnect_google_calendar(db, user.id, adapter=adapter)
+
+
+def _callback_page(provider: str, status: str) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><html><body><h2>{html.escape(provider)} {html.escape(status)}</h2>"
+        "<p>You can close this window and return to Kairon.</p></body></html>"
+    )
+
+
+@router.post("/github/connect", response_model=OAuthConnectOut)
+async def connect_github(
+    user: CurrentUser = Writes, db: AsyncSession = Db, adapter: GitHubPort = GitHubDep
+) -> OAuthConnectOut:
+    return await github_service.start_connect(db, user.id, adapter=adapter)
+
+
+@router.get("/github/callback", response_model=None)
+async def github_callback(
+    request: Request,
+    code: str = Query(min_length=1, max_length=1024),
+    state: str = Query(min_length=1, max_length=2048),
+    adapter: GitHubPort = GitHubDep,
+) -> Response | dict[str, object]:
+    async with get_sessionmaker().begin() as db:
+        out = await github_service.complete_callback(db, code=code, state=state, adapter=adapter)
+    if "text/html" in (request.headers.get("accept") or "").lower():
+        return _callback_page("GitHub", out.status)
+    return out.model_dump(mode="json")
+
+
+@router.get("/github/repos", response_model=list[GitHubRepoOut])
+async def github_repos(user: CurrentUser = Reads, adapter: GitHubPort = GitHubDep) -> list[GitHubRepoOut]:
+    # Own session so a revoked token's reauthorization state commits even though the request fails.
+    async with get_sessionmaker().begin() as db:
+        try:
+            return await github_service.list_repos(db, user.id, adapter=adapter)
+        except AppError as exc:
+            if exc.code != "REAUTHORIZATION_REQUIRED":
+                raise
+            failure = exc
+    raise failure
+
+
+@router.get("/github/links", response_model=list[GitHubLinkOut])
+async def github_links(user: CurrentUser = Reads, db: AsyncSession = Db) -> list[GitHubLinkOut]:
+    return await github_service.list_links(db, user.id)
+
+
+@router.put("/github/links", response_model=list[GitHubLinkOut])
+async def set_github_links(
+    body: GitHubLinksIn, user: CurrentUser = Writes, db: AsyncSession = Db
+) -> list[GitHubLinkOut]:
+    return await github_service.set_links(db, user.id, body)
+
+
+@router.post("/github/sync", response_model=SyncQueuedOut, status_code=202)
+async def sync_github(background_tasks: BackgroundTasks, user: CurrentUser = Writes) -> SyncQueuedOut:
+    """Queues an incremental commit sync (`github.sync` job); poll `GET /jobs/{job_id}`."""
+    async with get_sessionmaker().begin() as db:
+        out = await github_service.enqueue_sync(db, user.id)
+    if out.status == "queued":
+        background_tasks.add_task(process_job_in_background, out.job_id)
+    return out
+
+
+@router.get("/github/activity", response_model=GitHubActivityOut)
+async def github_activity(
+    since: datetime | None = None,
+    until: datetime | None = None,
+    goal_id: UUID | None = None,
+    user: CurrentUser = Reads,
+    db: AsyncSession = Db,
+) -> GitHubActivityOut:
+    start = since or datetime.now(UTC) - timedelta(days=7)
+    return await github_service.activity(db, user.id, since=start, until=until, goal_id=goal_id)
+
+
+@router.post("/github/disconnect", response_model=DisconnectOut)
+async def disconnect_github(
+    user: CurrentUser = Writes, db: AsyncSession = Db, adapter: GitHubPort = GitHubDep
+) -> DisconnectOut:
+    return await github_service.disconnect(db, user.id, adapter=adapter)

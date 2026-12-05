@@ -1224,6 +1224,13 @@ Avoid recording unnecessary sensitive content.
 
 ---
 
+## 30.1 Phase 16 changes (`20261205000006_github.sql`)
+
+- `activity_records` gains `provider` (`'github'` or null), `external_id` (≤ 200), `occurred_at`; `activity_type` adds `github_commit` (constraint `activity_records_activity_type_v3_check`). Partial unique index `(user_id, provider, external_id) where external_id is not null` dedupes provider evidence; index `(user_id, provider, occurred_at desc)`.
+- `public.github_repo_links (id, user_id, goal_id → goals on delete cascade, repo_full_name check '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$', created_at)` unique `(user_id, goal_id, repo_full_name)`, owner-all RLS. Included in `/account/export`.
+
+---
+
 # 31. Integrations
 
 An integration represents a connected external provider.

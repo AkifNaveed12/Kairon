@@ -18,7 +18,7 @@ from app.modules.calendar.models import CalendarEvent
 from app.modules.files.models import StoredFile
 from app.modules.focus_sessions.models import FocusSession
 from app.modules.goals.models import Goal
-from app.modules.integrations.models import Integration
+from app.modules.integrations.models import GitHubRepoLink, Integration
 from app.modules.jobs.models import Job
 from app.modules.profile.models import Profile
 from app.modules.profile.preferences import PlanningPreferences, validate_preferences
@@ -104,6 +104,7 @@ _EXPORTED = (
     AIProposal,
     StoredFile,
     TimetableImport,
+    GitHubRepoLink,
 )
 
 

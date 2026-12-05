@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = Field(default="", repr=False)
     google_oauth_redirect_uri: str = ""
+    # Phase 16 GitHub OAuth app (optional; connect returns 503 INTEGRATION_NOT_CONFIGURED when unset).
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = Field(default="", repr=False)
+    github_oauth_redirect_uri: str = ""
 
     @field_validator("database_url")
     @classmethod

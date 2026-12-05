@@ -11,9 +11,11 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/async_states.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../../shared/widgets/open_link.dart';
 import '../../../plan/data/plan_repository.dart';
 import '../../../plan/domain/plan_models.dart';
+import '../../../settings/data/integrations_repository.dart';
+import '../../../settings/presentation/widgets/github_sheet.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../../tasks/domain/task_models.dart';
 import '../../data/focus_repository.dart';
@@ -209,11 +211,7 @@ class SessionSummaryScreen extends ConsumerWidget {
           _PlanUpdatedCard(changesAsync: ref.watch(scheduleChangesProvider)),
           const SizedBox(height: AppSpacing.md),
           _SessionNoteCard(note: currentNote, onEdit: () => _openEditNoteSheet(context, ref, session, currentNote)),
-          const SizedBox(height: AppSpacing.md),
-          _GitHubActivityChip(
-            // shortcut: GitHub activity integration lands in PLANNING.md Phase 17.
-            onTap: () => showNotYetAvailable(context, 'GitHub activity'),
-          ),
+          _GitHubActivityChip(since: session.startedAt),
           const SizedBox(height: AppSpacing.xl),
           FilledButton(onPressed: () => context.go('${AppRoutes.today}?changed=1'), child: const Text('Back to Today')),
           const SizedBox(height: AppSpacing.sm),
@@ -655,12 +653,45 @@ class _SessionNoteCard extends StatelessWidget {
   }
 }
 
-class _GitHubActivityChip extends StatelessWidget {
-  const _GitHubActivityChip({required this.onTap});
-  final VoidCallback onTap;
+/// Commits pushed since the session started: evidence of activity, not proof (planning.md §31).
+class _GitHubActivityChip extends ConsumerWidget {
+  const _GitHubActivityChip({required this.since});
+  final DateTime since;
+
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inHours < 1) return '${d.inMinutes} min ago';
+    if (d.inDays < 1) return '${d.inHours} h ago';
+    return '${d.inDays} d ago';
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activity = ref.watch(githubActivityProvider(since));
+    if (!activity.hasValue) return const SizedBox.shrink(); // loading or unreachable: the summary stands alone
+    final a = activity.value;
+    final latest = a?.recent.firstOrNull;
+    final (title, subtitle, VoidCallback onTap) = switch (a) {
+      null => ('GitHub activity', 'Connect GitHub to see commits from your sessions', () => showGitHubSheet(context)),
+      _ when latest == null => (
+        'GitHub activity',
+        'No commits since this session started',
+        () => showGitHubSheet(context),
+      ),
+      _ => (
+        'GitHub activity · ${a.commitCount} ${a.commitCount == 1 ? 'commit' : 'commits'} pushed',
+        'to ${latest.repo} · ${_ago(latest.occurredAt)}',
+        () => openLink(context, latest.url == null ? null : Uri.tryParse(latest.url!)),
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: _chip(title, subtitle, onTap),
+    );
+  }
+
+  Widget _chip(String title, String subtitle, VoidCallback onTap) {
     return Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
@@ -685,11 +716,8 @@ class _GitHubActivityChip extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('GitHub activity · 1 commit pushed', style: AppTypography.labelLg),
-                    Text(
-                      'to feat/bst-node-deletion · 4 min ago',
-                      style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
-                    ),
+                    Text(title, style: AppTypography.labelLg),
+                    Text(subtitle, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
                   ],
                 ),
               ),

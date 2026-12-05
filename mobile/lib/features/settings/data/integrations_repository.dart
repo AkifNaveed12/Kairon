@@ -79,11 +79,68 @@ class GoogleSyncSummary {
   final int exported;
 }
 
+@immutable
+class GitHubSyncSummary {
+  const GitHubSyncSummary({required this.status, this.imported = 0, this.missingRepos = const []});
+
+  factory GitHubSyncSummary.fromJson(Map<String, dynamic> json) => GitHubSyncSummary(
+    status: json['status'] as String? ?? 'completed',
+    imported: (json['imported'] as num?)?.toInt() ?? 0,
+    missingRepos: (json['missing_repos'] as List? ?? const []).cast<String>(),
+  );
+
+  final String status;
+  final int imported;
+  final List<String> missingRepos;
+}
+
+typedef GitHubRepoLink = ({String goalId, String repo});
+
+@immutable
+class GitHubCommitItem {
+  const GitHubCommitItem({required this.repo, required this.message, required this.occurredAt, this.url});
+
+  factory GitHubCommitItem.fromJson(Map<String, dynamic> json) => GitHubCommitItem(
+    repo: json['repo'] as String,
+    message: json['message'] as String,
+    occurredAt: DateTime.parse(json['occurred_at'] as String),
+    url: json['url'] as String?,
+  );
+
+  final String repo;
+  final String message;
+  final DateTime occurredAt;
+  final String? url;
+}
+
+/// Commits are evidence of activity, never proof of learning (planning.md §31).
+@immutable
+class GitHubActivity {
+  const GitHubActivity({required this.commitCount, required this.repos, required this.recent});
+
+  factory GitHubActivity.fromJson(Map<String, dynamic> json) => GitHubActivity(
+    commitCount: (json['commit_count'] as num).toInt(),
+    repos: (json['repos'] as List).cast<String>(),
+    recent: [for (final c in (json['recent'] as List).cast<Map<String, dynamic>>()) GitHubCommitItem.fromJson(c)],
+  );
+
+  final int commitCount;
+  final List<String> repos;
+  final List<GitHubCommitItem> recent;
+}
+
 abstract interface class IntegrationsRepository {
   Future<List<IntegrationStatusItem>> fetchIntegrations();
   Future<String> connectGoogleCalendar();
   Future<GoogleSyncSummary> syncGoogleCalendar();
   Future<void> disconnectGoogleCalendar();
+  Future<String> connectGitHub();
+  Future<GitHubSyncSummary> syncGitHub();
+  Future<List<String>> fetchGitHubRepos();
+  Future<List<GitHubRepoLink>> fetchGitHubLinks();
+  Future<List<GitHubRepoLink>> setGitHubLinks(String goalId, List<String> repos);
+  Future<GitHubActivity> fetchGitHubActivity({required DateTime since});
+  Future<void> disconnectGitHub();
 }
 
 final integrationsRepositoryProvider = Provider<IntegrationsRepository>(
@@ -93,6 +150,18 @@ final integrationsRepositoryProvider = Provider<IntegrationsRepository>(
 final integrationsProvider = AsyncNotifierProvider<IntegrationsNotifier, List<IntegrationStatusItem>>(
   IntegrationsNotifier.new,
 );
+
+final githubLinksProvider = FutureProvider<List<GitHubRepoLink>>(
+  (ref) => ref.watch(integrationsRepositoryProvider).fetchGitHubLinks(),
+);
+
+/// Commit evidence since [since]; null when GitHub isn't connected so callers can offer to connect.
+final githubActivityProvider = FutureProvider.family<GitHubActivity?, DateTime>((ref, since) async {
+  final items = await ref.watch(integrationsProvider.future);
+  final github = items.where((i) => i.provider == 'github').firstOrNull;
+  if (github == null || github.status == 'disconnected' || github.status == 'pending') return null;
+  return ref.watch(integrationsRepositoryProvider).fetchGitHubActivity(since: since);
+});
 
 class IntegrationsNotifier extends AsyncNotifier<List<IntegrationStatusItem>> {
   IntegrationsRepository get _repo => ref.read(integrationsRepositoryProvider);
@@ -124,6 +193,28 @@ class IntegrationsNotifier extends AsyncNotifier<List<IntegrationStatusItem>> {
       ..invalidate(scheduleChangesProvider)
       ..invalidate(commitmentsProvider);
     return res;
+  }
+
+  Future<String> connectGitHub() async {
+    final url = await _repo.connectGitHub();
+    ref.invalidateSelf();
+    return url;
+  }
+
+  Future<GitHubSyncSummary> syncGitHub() async {
+    final res = await _repo.syncGitHub();
+    ref
+      ..invalidateSelf()
+      ..invalidate(githubActivityProvider);
+    return res;
+  }
+
+  Future<void> disconnectGitHub() async {
+    await _repo.disconnectGitHub();
+    ref
+      ..invalidateSelf()
+      ..invalidate(githubLinksProvider)
+      ..invalidate(githubActivityProvider);
   }
 
   Future<void> disconnectGoogle() async {
@@ -166,6 +257,60 @@ class ApiIntegrationsRepository implements IntegrationsRepository {
   @override
   Future<void> disconnectGoogleCalendar() =>
       _guard(() => _api.post<void>('/integrations/google-calendar/disconnect'));
+
+  @override
+  Future<String> connectGitHub() => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>('/integrations/github/connect');
+    return res.data!['authorization_url'] as String;
+  });
+
+  @override
+  Future<GitHubSyncSummary> syncGitHub() => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>('/integrations/github/sync');
+    final jobId = res.data!['job_id'] as String;
+    // The sync runs as a background job; wait briefly for it so the sheet can report the result.
+    for (var i = 0; i < 40; i++) {
+      final job = (await _api.get<Map<String, dynamic>>('/jobs/$jobId')).data!;
+      final status = job['status'] as String;
+      if (status == 'succeeded') return GitHubSyncSummary.fromJson(job['result'] as Map<String, dynamic>);
+      if (status == 'failed' || status == 'dead') return const GitHubSyncSummary(status: 'error');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return const GitHubSyncSummary(status: 'queued');
+  });
+
+  @override
+  Future<List<String>> fetchGitHubRepos() => _guard(() async {
+    final res = await _api.get<List<dynamic>>('/integrations/github/repos');
+    return [for (final r in res.data!.cast<Map<String, dynamic>>()) r['full_name'] as String];
+  });
+
+  @override
+  Future<List<GitHubRepoLink>> fetchGitHubLinks() =>
+      _guard(() async => _links((await _api.get<List<dynamic>>('/integrations/github/links')).data!));
+
+  @override
+  Future<List<GitHubRepoLink>> setGitHubLinks(String goalId, List<String> repos) => _guard(() async {
+    final res = await _api.put<List<dynamic>>('/integrations/github/links', data: {'goal_id': goalId, 'repos': repos});
+    return _links(res.data!);
+  });
+
+  static List<GitHubRepoLink> _links(List<dynamic> rows) => [
+    for (final r in rows.cast<Map<String, dynamic>>())
+      (goalId: r['goal_id'] as String, repo: r['repo_full_name'] as String),
+  ];
+
+  @override
+  Future<GitHubActivity> fetchGitHubActivity({required DateTime since}) => _guard(() async {
+    final res = await _api.get<Map<String, dynamic>>(
+      '/integrations/github/activity',
+      queryParameters: {'since': since.toUtc().toIso8601String()},
+    );
+    return GitHubActivity.fromJson(res.data!);
+  });
+
+  @override
+  Future<void> disconnectGitHub() => _guard(() => _api.post<void>('/integrations/github/disconnect'));
 
   Future<T> _guard<T>(Future<T> Function() fn) async {
     try {
