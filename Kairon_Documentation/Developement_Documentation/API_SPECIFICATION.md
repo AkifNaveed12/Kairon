@@ -3189,6 +3189,13 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.5 Phase 23 Performance Additions
+
+- `GET /api/v1/roadmaps/items` → returns up to 1,000 caller-owned roadmap items across all roadmaps in a single query (`ApiGoalsRepository.fetchGoals` eliminates N+1 per-roadmap fetches).
+- `UserScopedCache` (`app/core/cache.py`): bounded TTL cache (`45s`, keys prefixed with `(user_id, namespace, key)`) on `GET /analytics/overview`, invalidated automatically on `record_progress`, snapshot recomputation, profile update, or account deletion.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard

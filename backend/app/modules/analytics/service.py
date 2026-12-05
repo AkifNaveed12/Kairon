@@ -6,6 +6,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import app_cache
 from app.core.errors import AppError
 from app.modules.analytics.domain import (
     MAX_ANALYTICS_DAYS,
@@ -151,6 +152,7 @@ async def aggregate_snapshots(
         )
         await db.execute(stmt)
         await db.flush()
+    app_cache.invalidate_user(user_id, "analytics_overview")
     return len(rows_payload)
 
 
@@ -205,6 +207,10 @@ async def get_overview(
     current = now or datetime.now(UTC)
     end_date = target_date or local_date(current, tz)
     start_date = end_date - timedelta(days=days - 1)
+    cache_key = f"{days}:{end_date.isoformat()}:{tz.key}"
+    cached = app_cache.get(user_id, "analytics_overview", cache_key)
+    if isinstance(cached, AnalyticsOverviewOut) and target_date is None and now is None:
+        return cached
 
     existing = (
         (
@@ -259,7 +265,7 @@ async def get_overview(
     miss_sess = sum(r.missed_sessions for r in existing)
     resch_sess = sum(r.rescheduled_sessions for r in existing)
 
-    return AnalyticsOverviewOut(
+    overview = AnalyticsOverviewOut(
         start_date=start_date,
         end_date=end_date,
         timezone=tz.key,
@@ -276,6 +282,9 @@ async def get_overview(
         daily=[DailyMetricOut.model_validate(r) for r in existing],
         goals=await _goal_metrics(db, user_id),
     )
+    if target_date is None and now is None:
+        app_cache.set(user_id, "analytics_overview", cache_key, overview)
+    return overview
 
 
 async def get_dashboard(

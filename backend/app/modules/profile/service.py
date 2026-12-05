@@ -8,6 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import app_cache
 from app.core.config import get_settings
 from app.core.context import request_id_var
 from app.core.errors import AppError
@@ -70,6 +71,7 @@ async def update_profile(
         values["version"] = profile.version + 1
         await db.execute(update(Profile).where(Profile.id == user_id).values(**values))
         await db.refresh(profile)
+        app_cache.invalidate_user(user_id)
     if prefs_changed:
         from app.modules.rescheduling import service as rescheduling_service
 
@@ -163,3 +165,4 @@ async def delete_account(db: AsyncSession, user_id: UUID) -> None:
         raise AppError(502, "AUTH_PROVIDER_UNAVAILABLE", "Couldn't delete the account right now. Try again.")
     # Written after the external call so no transaction is held open across it (planning.md §14.3).
     db.add(AuditLog(user_id=user_id, action="account.deleted", request_id=request_id_var.get()))
+    app_cache.invalidate_user(user_id)

@@ -1316,6 +1316,12 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.7 Phase 23 performance indexes (`20261205000012_performance_indexes.sql`)
+
+- Added four targeted composite/partial indexes from query-plan review: `focus_sessions_user_active_idx (user_id, started_at desc) where status in ('active','paused')`, `progress_records_user_recorded_idx (user_id, recorded_at desc)`, `roadmap_items_user_roadmap_idx (user_id, roadmap_id, position)`, and `schedule_blocks_user_active_window_idx (user_id, start_at, end_at) where status <> 'cancelled'`.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.

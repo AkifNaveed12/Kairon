@@ -424,3 +424,15 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000011_analytics.sql, backend/app/{api/v1/router.py,workers/runner.py,modules/{analytics/*,profile/service.py}}, backend/tests/{unit/test_analytics.py,integration/test_analytics_api.py}, mobile/{lib/{app/session.dart,features/{analytics/*,settings/presentation/screens/settings_screen.dart}},test/{support/fakes.dart,features/analytics/analytics_test.dart,features/settings/google_calendar_integration_test.dart}}, API_SPECIFICATION.md §114.4, database_schema.md §32.6, PROGRESS.md, Versions_Documentation/{README,v0.22.0-analytics}.md.
+
+## 2026-12-05 — Backend Phase 23: Caching & Performance (`feature/performance`)
+
+Changed:
+Migration `20261205000012_performance_indexes.sql` adds 4 missing composite/partial indexes (`focus_sessions_user_active_idx`, `progress_records_user_recorded_idx`, `roadmap_items_user_roadmap_idx`, `schedule_blocks_user_active_window_idx`). Added bounded `UserScopedCache` (`backend/app/core/cache.py`) on `analytics.get_overview` with write invalidation (`record_progress`, `aggregate_snapshots`, `update_profile`, `delete_account`). Removed N+1 queries in `onboarding/service.py` (`_ensure_starter_tasks`) and added bulk `GET /api/v1/roadmaps/items` wired into `ApiGoalsRepository.fetchGoals`.
+
+Decisions:
+- Only cache immutable Pydantic DTOs (never SQLAlchemy ORM instances) under strict `(user_id, namespace, key)` keys so cache entries can never detach or leak across users.
+- Register `/roadmaps/items` before `/roadmaps/{roadmap_id}` so UUID path matching never shadows the bulk endpoint.
+
+Affected:
+supabase/migrations/20261205000012_performance_indexes.sql, backend/app/{core/cache.py,modules/{analytics/service.py,onboarding/service.py,profile/service.py,progress/service.py,roadmaps/{router,service}.py}}, backend/tests/{unit/test_performance.py,integration/test_performance_api.py}, mobile/lib/features/goals/data/goals_repository.dart, API_SPECIFICATION.md §114.5, database_schema.md §32.7, PROGRESS.md, Versions_Documentation/{README,v0.23.0-performance}.md.
