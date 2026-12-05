@@ -2,8 +2,9 @@
 
 import hmac
 from typing import Any
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +14,8 @@ from app.core.errors import AppError
 from app.core.rate_limit import check_rate
 from app.core.telemetry import app_metrics
 from app.modules.automation.service import Trigger, run_trigger
+from app.modules.jobs import service as jobs_service
+from app.modules.jobs.schemas import DeadJobOut, JobOut, JobQueueStatsOut
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
 
@@ -49,3 +52,25 @@ async def fire_trigger(trigger: Trigger, body: TriggerIn, db: AsyncSession = Dep
 @router.get("/metrics", dependencies=[Depends(internal_caller)])
 async def internal_metrics() -> dict[str, Any]:
     return app_metrics.snapshot()
+
+
+@router.get("/jobs/stats", response_model=JobQueueStatsOut, dependencies=[Depends(internal_caller)])
+async def internal_job_stats(db: AsyncSession = Depends(get_session)) -> JobQueueStatsOut:
+    by_pool, expired = await jobs_service.job_queue_stats(db)
+    return JobQueueStatsOut(by_pool=by_pool, expired_leases=expired)
+
+
+@router.get("/jobs/dead", response_model=list[DeadJobOut], dependencies=[Depends(internal_caller)])
+async def internal_dead_jobs(
+    pool: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_session),
+) -> list[DeadJobOut]:
+    rows = await jobs_service.list_dead_jobs(db, pool=pool, limit=limit)
+    return [DeadJobOut.model_validate(r) for r in rows]
+
+
+@router.post("/jobs/{job_id}/requeue", response_model=JobOut, dependencies=[Depends(internal_caller)])
+async def internal_requeue_dead_job(job_id: UUID, db: AsyncSession = Depends(get_session)) -> JobOut:
+    job = await jobs_service.requeue_dead_job(db, job_id)
+    return JobOut.model_validate(job)
