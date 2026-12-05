@@ -23,6 +23,7 @@ abstract interface class GoalsRepository {
 
   /// Returns the new roadmap id.
   Future<String> createRoadmap({required String goalId, required String title, String? description});
+  Future<void> updateRoadmap({required String roadmapId, String? title, String? description});
   Future<void> deleteRoadmap(String roadmapId);
   Future<void> addStep(String roadmapId, StepInput step);
   Future<void> updateStep(String roadmapId, String stepId, StepInput step);
@@ -381,6 +382,14 @@ class ApiGoalsRepository implements GoalsRepository {
         );
         return r.data!['id'] as String;
       });
+
+  @override
+  Future<void> updateRoadmap({required String roadmapId, String? title, String? description}) => _guard(
+    () => _api.patch<void>(
+      '/roadmaps/$roadmapId',
+      data: {'title': ?title, 'description': ?description},
+    ),
+  );
 
   @override
   Future<void> deleteRoadmap(String roadmapId) => _guard(() => _api.delete<void>('/roadmaps/$roadmapId'));

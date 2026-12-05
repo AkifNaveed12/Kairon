@@ -1358,6 +1358,7 @@ Data retention should be intentional.
 
 - `public.ai_interactions`: `(id, user_id, interaction_type, provider, model, input_metadata jsonb, output_data jsonb, status, latency_ms, created_at)` indexed on `(user_id, created_at desc)` with owner-select RLS `(select auth.uid()) = user_id` (`TO authenticated`). Stores non-sensitive request metadata and latency only; raw audio and transcripts are never stored.
 - `public.ai_proposals`: `(id, user_id, proposal_type, source, status, confidence, summary, payload jsonb, applied_entity_id, expires_at, created_at, updated_at)` with `ai_proposals_set_updated_at` trigger, `(user_id, status, created_at desc)` index, and owner-all RLS `(select auth.uid()) = user_id` (`TO authenticated`).
+- Phase 14 (`20261205000004_roadmap_ai_proposals.sql`) extends `ai_proposals.proposal_type` check constraint cleanly to `('goal', 'task', 'availability', 'roadmap_draft', 'roadmap', 'reschedule')` so structured roadmap extraction and assistant reschedule suggestions persist under owner RLS awaiting explicit user confirmation.
 
 ---
 

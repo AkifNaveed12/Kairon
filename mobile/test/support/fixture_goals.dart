@@ -94,6 +94,9 @@ class FixtureGoalsRepository implements GoalsRepository {
   }
 
   @override
+  Future<void> updateRoadmap({required String roadmapId, String? title, String? description}) async {}
+
+  @override
   Future<void> deleteRoadmap(String roadmapId) async {}
 
   /// Saved resources, for assertions.

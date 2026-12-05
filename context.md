@@ -285,3 +285,18 @@ Updated `DeviceTimetableFilePicker` to call `await file.readAsBytes()` without `
 
 Affected:
 supabase/migrations/20261205000003_files_timetable_imports.sql, backend/app/{core/config.py,api/v1/router.py,workers/runner.py,modules/{ai/providers/**,files/**,timetable_import/**,profile/service.py}}, backend/tests/{unit/test_timetable_import.py,integration/{test_ai_voice_api.py,test_timetable_import_api.py}}, mobile/{pubspec.yaml,pubspec.lock,lib/features/{onboarding/presentation/screens/timetable_screen.dart,schedule/**},test/features/schedule/timetable_import_flow_test.dart}, API_SPECIFICATION.md §106.1, database_schema.md §71.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.13.0-timetable-import}.md.
+
+## 2026-12-05 — Backend Phase 14: AI roadmap extraction & planning assistant (`feature/roadmap-ai`)
+
+Changed:
+Migration `20261205000004_roadmap_ai_proposals.sql` extending `ai_proposals.proposal_type` check constraint cleanly (`'roadmap'`, `'reschedule'`). Added `POST /api/v1/files` (reusing Phase 13 validation/storage pipeline), `backend/app/modules/ai/{prompts/roadmap.py,schemas/roadmap.py,roadmap_service.py}`, `POST /api/v1/ai/extract-roadmap` (`202` queued `roadmap.extract` job in `workers/runner.py` supporting S07 text, `http(s)` links, and Phase 13 files, validating DAGs via `roadmaps/domain`, deduplicating steps & resources, and persisting `ai_proposals`), and `POST /api/v1/ai/assistant` (`<untrusted_message>` prompt isolation + authoritative `rescheduling_service` confirm path). Flutter: added `GoalsRepository.updateRoadmap`, `ApiRoadmapAiRepository`, `showRoadmapProposalSheet` (`Input -> Extracting -> Proposal Review -> Apply/Discard`), and wired S07 `"AI arranges into stages"` & `"Import existing roadmap"`.
+
+Issue / Root Cause:
+1. Initial `confirm_reschedule_proposal` passed `reason="ai_assistant"` to `rescheduling_service.reschedule`, violating `schedule_runs.reason` DB check constraint (`20261204000007_scheduler_v1.sql`) and causing a `409` IntegrityError.
+2. `RoadmapProposalSheet` initially referenced non-existent `AppTypography.titleMd` / `AppColors.warningSubtle` tokens and lacked `updateRoadmap` on `FixtureGoalsRepository`.
+
+Resolution:
+Passed `reason="manual"` for user-confirmed assistant reschedule actions to satisfy `schedule_runs_reason_check`, mapped `RoadmapProposalSheet` to `AppTypography.headlineSm` & `AppColors.accentSubtle`, and implemented `updateRoadmap` on `GoalsRepository` + `FixtureGoalsRepository`. Verified with `uv run ruff format --check app tests` (160 files), `ruff check`, `mypy app` (125 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (115 passed incl. DAG cycle, injection, dedupe, RLS & budget checks), `flutter analyze` (0 issues), `flutter test` (30 passed incl. `roadmap_ai_flow_test.dart` at `360dp @ 1.3x`), and `flutter build web --dart-define-from-file=env/dev.json`.
+
+Affected:
+supabase/migrations/20261205000004_roadmap_ai_proposals.sql, backend/app/{workers/runner.py,modules/{files/{router,service}.py,ai/{router,service,roadmap_service}.py,ai/{prompts,schemas}/roadmap.py,ai/schemas/voice.py}}, backend/tests/{unit/test_ai_roadmap.py,integration/test_ai_roadmap_api.py}, mobile/{lib/features/{goals/data/goals_repository.dart,onboarding/presentation/screens/roadmap_screen.dart,roadmaps/**},test/{support/fixture_goals.dart,features/roadmaps/roadmap_ai_flow_test.dart}}, API_SPECIFICATION.md §§95.1,98.1, database_schema.md §35.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.14.0-roadmap-ai}.md.

@@ -3,13 +3,14 @@ import re
 import struct
 from uuid import UUID, uuid4
 
+from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.files.models import StoredFile
-from app.modules.files.schemas import SignedDownloadOut, SignedUploadIn, SignedUploadOut
+from app.modules.files.schemas import FileOut, SignedDownloadOut, SignedUploadIn, SignedUploadOut
 from app.modules.files.storage import PrivateStorageClient
 from app.shared.ownership import get_owned
 
@@ -177,3 +178,21 @@ async def issue_signed_download_url(
         s.storage_bucket_uploads, file_row.storage_path, expires_in=s.signed_url_expires_seconds
     )
     return SignedDownloadOut(file_id=file_row.id, signed_url=signed, expires_in=s.signed_url_expires_seconds)
+
+
+async def upload_private_file(
+    db: AsyncSession, user_id: UUID, upload: UploadFile, *, storage: PrivateStorageClient
+) -> FileOut:
+    """Validates and stores a private user file directly via signed upload, returning its file record."""
+    s = get_settings()
+    raw = await upload.read(s.upload_max_bytes + 1)
+    mime, safe_ext, sha = validate_timetable_upload(upload.filename, upload.content_type, raw)
+    path = safe_storage_key(user_id, safe_ext)
+    row = StoredFile(user_id=user_id, storage_path=path, mime=mime, size=len(raw), sha256=sha, status="pending_upload")
+    db.add(row)
+    await db.flush()
+    signed_url, _ = await storage.create_signed_upload_url(s.storage_bucket_uploads, path)
+    await storage.upload_with_signed_url(signed_url, raw, mime=mime)
+    row.status = "uploaded"
+    await db.flush()
+    return FileOut.model_validate(row)
