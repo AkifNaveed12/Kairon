@@ -3172,6 +3172,15 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.3 Phase 21 Implemented Endpoints (Personalization)
+
+- `GET /api/v1/personalization` → `{ enabled, preferred_window, window_confidence, effective_session_minutes, estimate_bias_ratio, completion_rate, sample_count, signals, proposals, last_computed_at }`.
+- `POST /api/v1/personalization/recompute` → recalculates signals and pending proposals from recent `progress_records` and missed/skipped `schedule_blocks` using minimum-evidence (`>= 5` valid sessions), outlier clamping (`5..240m`), and recency weighting (2x within 28d, 1x within 90d).
+- `PATCH /api/v1/personalization/settings` (`{ enabled }`) → pauses or resumes adaptive personalization and bounded scheduler soft scoring immediately.
+- `POST /api/v1/personalization/proposals/{id}/accept` → validates and applies the suggested patch to `profile.preferences` (triggering rescheduling) and marks the proposal `accepted`; `.../reject` marks `rejected`. Already-decided proposals return `409 PROPOSAL_ALREADY_DECIDED`; cross-user ids return `404`.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard
