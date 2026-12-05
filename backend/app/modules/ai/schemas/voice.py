@@ -131,6 +131,8 @@ class ProposalConfirmIn(BaseModel):
     weekdays: list[int] | None = None
     start_time: str | None = None
     end_time: str | None = None
+    selected_refs: list[str] | None = Field(default=None, max_length=60)
+    goal_title: str | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("start_time", "end_time")
     @classmethod

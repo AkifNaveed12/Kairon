@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **`main` at:** `5ad2cfc` (Phase 12) · **`test`:** Phases 1–13 (`v0.13.0`)
+**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **`main` at:** `a8727cc` (Phase 13) · **`test`:** Phases 1–14 (`v0.14.0`)
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -64,21 +64,21 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 | Product and architecture documentation | ✅ Complete + versioned through `v0.13.0` (`Versions_Documentation/`) |
 | Design system (DESIGN.md v2, derived from 21 Stitch screens) | ✅ Complete and implemented as Flutter tokens |
 | Flutter app: all 21 Stitch screens (S01–S21) | ✅ Built and wired to live FastAPI/Supabase APIs with offline cache & sync |
-| Wave 2 screens & sheets built | ✅ Email sign-in/up, Settings (incl. Planning preferences), Resources tab, manual fixed-schedule entry, S05 Timetable import review, S07 Voice Draft capture/review, roadmap steps & link sheets, rescheduling sheet |
-| Backend + Supabase (Phases 1–13) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000003`) live on dev Supabase |
+| Wave 2 screens & sheets built | ✅ Email sign-in/up, Settings (incl. Planning preferences), Resources tab, manual fixed-schedule entry, S05 Timetable import review, S07 Voice Draft capture/review, S07 AI roadmap proposal/import review, roadmap steps & link sheets, rescheduling sheet |
+| Backend + Supabase (Phases 1–14) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000004`) live on dev Supabase |
 | Env templates | ✅ `backend/.env.example`, `mobile/env/example.json` |
-| Backend roadmap | ✅ `planning.md` Phases 1–13 complete (`v0.13.0`); Phases 14–29 remaining |
+| Backend roadmap | ✅ `planning.md` Phases 1–14 complete (`v0.14.0`); Phases 15–29 remaining |
 
 ### 3.2 Not done
 
-- **Remaining Backend + UI phases (`planning.md` §29–§44):** Phase 14 (Roadmap AI) next, followed by Phases 15–19 (Google Calendar, GitHub, n8n, Notion, YouTube), Phases 20–26 (notifications, personalization, analytics, performance, security hardening, observability, job scaling), and Phases 27–29 (integration, validation, release).
-- **Remaining Wave 2 UI:** roadmap AI proposal review (Phase 14), notifications center (Phase 20), integrations sheets (Phases 15–19), quick add / Plan settings / Google Calendar export chips marked with `// shortcut:` (`grep -rn "shortcut:" mobile/lib`).
+- **Remaining Backend + UI phases (`planning.md` §30–§44):** Phase 15 (Google Calendar) next, followed by Phases 16–19 (GitHub, n8n, Notion, YouTube), Phases 20–26 (notifications, personalization, analytics, performance, security hardening, observability, job scaling), and Phases 27–29 (integration, validation, release).
+- **Remaining Wave 2 UI:** notifications center (Phase 20), integrations sheets (Phases 15–19), quick add / Plan settings / Google Calendar export chips marked with `// shortcut:` (`grep -rn "shortcut:" mobile/lib`).
 - `dev` branch, GitHub Actions CI, and GitHub branch protection rules.
 
 ### 3.3 Verification state
 
-- **Backend (Phase 13):** `uv run ruff format --check app tests` (`155` files), `uv run ruff check app tests`, `uv run mypy app` (`122` source files, `0` issues), `KAIRON_TEST_ENV=real uv run pytest -q tests` (`111 passed`: 83 unit + 28 live integration/RLS).
-- **Mobile & Web (Phase 13):** `flutter analyze` (`0` issues), `flutter test` (`29` tests passing, including full first-run flow, offline sync, rescheduling, planning preferences, voice draft, and timetable import at `360dp @ 1.3x`), `flutter build web --dart-define-from-file=env/dev.json` (`Built build\web`).
+- **Backend (Phase 14):** `uv run ruff format --check app tests` (`160` files), `uv run ruff check app tests`, `uv run mypy app` (`125` source files, `0` issues), `KAIRON_TEST_ENV=real uv run pytest -q tests` (`115 passed`: 86 unit + 29 live integration/RLS).
+- **Mobile & Web (Phase 14):** `flutter analyze` (`0` issues), `flutter test` (`30` tests passing, including full first-run flow, offline sync, rescheduling, planning preferences, voice draft, timetable import, and AI roadmap extraction at `360dp @ 1.3x`), `flutter build web --dart-define-from-file=env/dev.json` (`Built build\web`).
 
 ---
 
@@ -97,7 +97,7 @@ mobile/lib/
 ├── core/
 | `core/` | `config/app_config.dart` · `networking/api_client.dart` · `routing/app_router.dart` · `storage/offline_store*` · `sync/sync_controller.dart` · `theme/` · `utilities/` |
 | `shared/widgets/` | `kairon_wordmark` · `or_divider` · `adaptive_banner` · `checklist_item_card` · `resource_item_tile` · `offline_sync_banner` · `not_yet_available` |
-| `features/` | `auth` (Supabase Google/email S01–S03) · `profile` (`ProfileRepository` + planning preferences) · `onboarding` (S04–S11 + API submit/job poll) · `schedule` (manual & S05 timetable PDF/image import) · `plan` (S13/S21 `ApiPlanRepository` + offline cache/outbox + reschedule sheet) · `today` (S12/S20 live changes) · `goals` (S14–S16 goals, roadmaps, weekly targets) · `tasks` (S17 + checklist + offline sync) · `focus_session` (S18–S19 server-backed sessions) · `voice` (S07 Whisper draft capture/preview) · `resources` (Resources tab) · `settings` (Settings + planning preferences sheet) |
+| `features/` | `auth` (Supabase Google/email S01–S03) · `profile` (`ProfileRepository` + planning preferences) · `onboarding` (S04–S11 + API submit/job poll) · `schedule` (manual & S05 timetable PDF/image import) · `plan` (S13/S21 `ApiPlanRepository` + offline cache/outbox + reschedule sheet) · `today` (S12/S20 live changes) · `goals` (S14–S16 goals, roadmaps, weekly targets) · `tasks` (S17 + checklist + offline sync) · `focus_session` (S18–S19 server-backed sessions) · `voice` (S07 Whisper draft capture/preview) · `roadmaps` (S07 AI extraction & proposal review) · `resources` (Resources tab) · `settings` (Settings + planning preferences sheet) |
 ```
 
 ### 4.3 Routes
@@ -120,9 +120,9 @@ mobile/lib/
 
 ### 4.4 Live repositories (fixture transition complete for Phases 1–13)
 
-All shipped Phase 1–13 flows now run against real FastAPI/Supabase implementations behind provider interfaces (`authRepositoryProvider`, `profileRepositoryProvider`, `calendarRepositoryProvider`, `timetableImportRepositoryProvider`, `goalsRepositoryProvider`, `taskRepositoryProvider`, `planRepositoryProvider`, `focusSessionRepositoryProvider`, `voiceRepositoryProvider`), backed by `OfflineStore` + `SyncController` for tasks, schedule, and profile.
+All shipped Phase 1–14 flows now run against real FastAPI/Supabase implementations behind provider interfaces (`authRepositoryProvider`, `profileRepositoryProvider`, `calendarRepositoryProvider`, `timetableImportRepositoryProvider`, `goalsRepositoryProvider`, `taskRepositoryProvider`, `planRepositoryProvider`, `focusSessionRepositoryProvider`, `voiceRepositoryProvider`, `roadmapAiRepositoryProvider`), backed by `OfflineStore` + `SyncController` for tasks, schedule, and profile.
 
-Remaining unbuilt actions still use `// shortcut:` comments that show `"… isn't available yet."` (`Select-String -Path mobile/lib/**/*.dart -Pattern "shortcut:"` or `grep -rn "shortcut:" mobile/lib`). Remove each `shortcut:` as its phase (14+) ships.
+Remaining unbuilt actions still use `// shortcut:` comments that show `"… isn't available yet."` (`Select-String -Path mobile/lib/**/*.dart -Pattern "shortcut:"` or `grep -rn "shortcut:" mobile/lib`). Remove each `shortcut:` as its phase (15+) ships.
 
 ### 4.5 Design rules to keep
 
@@ -137,7 +137,7 @@ Remaining unbuilt actions still use `// shortcut:` comments that show `"… isn'
 
 ## 5. Backend (`backend/`) — implemented architecture
 
-### 5.1 Active modules (Phases 1–13 implemented; remaining folders ready for Phases 14+)
+### 5.1 Active modules (Phases 1–14 implemented; remaining folders ready for Phases 15+)
 
 ```text
 backend/
@@ -149,11 +149,11 @@ backend/
 │   └── modules/
 │       ├── Implemented: profile · onboarding · goals · roadmaps · resources · tasks · availability ·
 │       │                calendar · weekly_targets · progress · focus_sessions · scheduling (/engine) ·
-│       │                rescheduling · ai/{providers,prompts,schemas} · files · timetable_import · audit · jobs
+│       │                rescheduling · ai/{providers,prompts,schemas,roadmap_service} · files · timetable_import · audit · jobs
 │       └── Pending:     notifications · integrations/providers/{google_calendar,github,notion,youtube} · dashboard
 ├── tests/{unit,integration,contract,security,e2e,fixtures}
 └── scripts/
-supabase/migrations/20261203000001..20261205000003.sql
+supabase/migrations/20261203000001..20261205000004.sql
 ```
 
 ### 5.2 Decisions (planning.md §9)
@@ -200,17 +200,17 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ---
 
-## 6. Current State & Next Step (Phase 14 — Roadmap AI, `planning.md` §29)
+## 6. Current State & Next Step (Phase 15 — Google Calendar Integration, `planning.md` §30)
 
-> **Status 2026-12-05 (Phase 13):** Phases 1–13 are built and merged into `test` (`v0.13.0`), with all 13 migrations (`20261203000001`–`20261205000003`) applied to dev Supabase; Phases 1–12 are also on `main` (`5ad2cfc`). Latest Phase 13 verification: `ruff format --check` (155 files), `ruff check`, `mypy app` (122 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (**111 passed**), `flutter analyze` (0 issues), `flutter test` (**29 passed**), and `flutter build web --dart-define-from-file=env/dev.json`.
+> **Status 2026-12-05 (Phase 14):** Phases 1–14 are built and merged into `test` (`v0.14.0`), with all 14 migrations (`20261203000001`–`20261205000004`) applied to dev Supabase; Phases 1–13 are also on `main` (`a8727cc`). Latest Phase 14 verification: `ruff format --check` (160 files), `ruff check`, `mypy app` (125 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (**115 passed**), `flutter analyze` (0 issues), `flutter test` (**30 passed**), and `flutter build web --dart-define-from-file=env/dev.json`.
 >
-> **Recent milestones:** Phase 13 (`feature/timetable-import`) shipped `files` + `timetable_imports` tables, private storage signed URLs, decompression-bomb/PDF-active-content/magic validation, SHA-256 upload deduplication, `GeminiProvider.analyze_document` (`timetable.extract` job), conflict detection, idempotent confirm into `calendar_events` + single rescheduling trigger, and S05 Timetable Import review UI. Earlier release summaries live in `Kairon_Documentation/Versions_Documentation/v0.1.0`..`v0.13.0`.
+> **Recent milestones:** Phase 14 (`feature/roadmap-ai`) shipped `ai_proposals` extension (`roadmap` / `reschedule`), `POST /api/v1/files`, `POST /api/v1/ai/extract-roadmap` (`roadmap.extract` background job, vision + LLM extraction, circular parent/prerequisite checks via `roadmaps/domain`, duplicate/URL guards, atomic confirm), `POST /api/v1/ai/assistant`, and S07 AI Roadmap Proposal & Import sheet. Earlier releases: `Kairon_Documentation/Versions_Documentation/v0.1.0`..`v0.14.0`.
 
-**Next step — Phase 14 (`feature/roadmap-ai`, `planning.md` §29):**
-1. Branch `feature/roadmap-ai` from updated `test`.
-2. Reuse `app/modules/ai/` (`ModelRouter`, strict `extra="forbid"` schemas, prompt isolation, daily budget check, `ai_proposals`) for syllabus/course URL/text → structured `roadmap_items` proposal + dependency validation + atomic user confirm/reject.
-3. Build Wave 2 Roadmap AI proposal review UI in S07 / S15 and wire tests, `ruff`, `mypy`, `pytest`, `flutter analyze`, `flutter test`, and `flutter build web`.
-4. Still open externally: Android emulator manual device verification (needs NDK `28.2.13676358` + AVD), Google OAuth console setup (§12.1), `user-uploads` private bucket verification + live `GEMINI_API_KEY` / `GROQ_API_KEY` smoke test on Railway/Render, and GitHub branch protection for `main`/`test`/`dev`.
+**Next step — Phase 15 (`feature/google-calendar`, `planning.md` §30):**
+1. Branch `feature/google-calendar` from updated `test`.
+2. Add `integrations` + encrypted `integration_tokens` (`TOKEN_ENCRYPTION_KEY`) migrations, server-side Google OAuth connect/callback with signed `state` (`OAUTH_STATE_SIGNING_KEY`) + PKCE + minimum scopes, cursor sync import/export into `calendar_events` (`source='google'`), and disconnect/revocation cleanup.
+3. Wire Settings → Integrations connect/sync rows and test suite.
+4. Still open externally: Android emulator manual verification, Google OAuth console setup (§12.1), `user-uploads` private bucket verification + live `GEMINI_API_KEY` / `GROQ_API_KEY` smoke test in deployment, and GitHub branch protection for `main`/`test`/`dev`.
 
 ---
 
@@ -262,6 +262,7 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 5. planning.md rewritten as backend Phases 1–29; Firebase & Google Sheets removed; Wave 2 email/Settings/Resources built.
 6. **Phases 1–10** implemented & merged to `main` (`be967a6`) with `ponytail` + `impeccable` polish pass: Supabase Auth/RLS, fixed schedule, goals, roadmaps, resources, weekly targets, tasks/focus, deterministic scheduler V1, dynamic rescheduling, and planning preferences (`100` backend tests, `21` Flutter tests).
 7. **Phase 11 (`86862d6`) & Phase 12 (`5ad2cfc`)** merged to `main`: offline cache/outbox + `If-Match`/`Idempotency-Key` sync, and Groq Whisper STT + Gemini fallback Voice Draft (`109` backend tests, `28` Flutter tests).
-8. **Phase 13 (`feature/timetable-import` → `test`)**: private `files` & `timetable_imports` migration, decompression-bomb/PDF security checks, SHA-256 deduplication, Gemini Vision `timetable.extract` job, conflict detection, and S05 Timetable Import review sheet (`111` backend tests, `29` Flutter tests).
+8. **Phase 13 (`a8727cc` on `main`):** private `files` & `timetable_imports` migration, decompression-bomb/PDF security checks, SHA-256 deduplication, Gemini Vision `timetable.extract` job, conflict detection, and S05 Timetable Import review sheet (`111` backend tests, `29` Flutter tests).
+9. **Phase 14 (`feature/roadmap-ai` → `test`):** `ai_proposals` constraint extension, `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL sanitization, atomic confirm), `POST /ai/assistant`, and S07 AI Roadmap Proposal & Import sheet (`115` backend tests, `30` Flutter tests).
 
 Details of each step: `context.md`.

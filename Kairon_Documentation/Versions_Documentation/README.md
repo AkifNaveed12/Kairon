@@ -17,3 +17,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.11.0](v0.11.0-offline-sync.md) | 11 — Offline cache and sync queue | `feature/offline-sync` | 2026-12-05 |
 | [v0.12.0](v0.12.0-voice-input.md) | 12 — Voice input | `feature/voice-input` | 2026-12-05 |
 | [v0.13.0](v0.13.0-timetable-import.md) | 13 — Timetable image / PDF import | `feature/timetable-import` | 2026-12-05 |
+| [v0.14.0](v0.14.0-roadmap-ai.md) | 14 — AI roadmap extraction & planning assistant | `feature/roadmap-ai` | 2026-12-05 |

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import get_settings
 from app.core.database import get_sessionmaker
 from app.core.logging import configure_logging
+from app.modules.ai import roadmap_service
 from app.modules.ai.providers.router import ModelRouter, get_model_router
 from app.modules.files.storage import PrivateStorageClient, get_storage_client
 from app.modules.jobs import service as jobs_service
@@ -38,6 +39,14 @@ async def _execute_job(
             db,
             job.user_id,
             import_id,
+            storage=storage or get_storage_client(),
+            router=ai_router or get_model_router(),
+        )
+    if job.type == "roadmap.extract":
+        return await roadmap_service.extract_roadmap_job(
+            db,
+            job.user_id,
+            dict(payload),
             storage=storage or get_storage_client(),
             router=ai_router or get_model_router(),
         )

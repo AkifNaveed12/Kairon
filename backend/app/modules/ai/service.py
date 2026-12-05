@@ -378,7 +378,16 @@ async def confirm_proposal(
     if proposal.expires_at < now:
         proposal.status = "expired"
         await db.flush()
-        raise AppError(409, "PROPOSAL_EXPIRED", "This voice draft expired. Capture a new one.")
+        raise AppError(409, "PROPOSAL_EXPIRED", "This draft expired. Capture a new one.")
+
+    if proposal.proposal_type == "roadmap":
+        from app.modules.ai.roadmap_service import confirm_roadmap_proposal
+
+        return await confirm_roadmap_proposal(db, user_id, proposal, body)
+    if proposal.proposal_type == "reschedule":
+        from app.modules.ai.roadmap_service import confirm_reschedule_proposal
+
+        return await confirm_reschedule_proposal(db, user_id, proposal)
 
     intent = VoiceIntentPayload.model_validate(proposal.payload["intent"])
     data = intent.data.model_copy(
