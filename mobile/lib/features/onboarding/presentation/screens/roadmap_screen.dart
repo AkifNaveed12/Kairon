@@ -11,6 +11,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/or_divider.dart';
 import '../../../goals/data/goals_repository.dart';
+import '../../../voice/presentation/widgets/voice_draft_sheet.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -36,6 +37,17 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   }
 
   bool _saving = false;
+
+  Future<void> _openVoiceDraft() async {
+    final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
+    final draft = await showVoiceDraftSheet(context, goalId: goal?.id, contextHint: 'roadmap_draft');
+    if (!mounted || draft == null) return;
+    final text = draft.description.trim();
+    _description.text = text.length > RoadmapDraft.maxDescriptionLength
+        ? text.substring(0, RoadmapDraft.maxDescriptionLength)
+        : text;
+    _description.selection = TextSelection.collapsed(offset: _description.text.length);
+  }
 
   Future<void> _addRoadmap() async {
     final description = _description.text.trim();
@@ -131,9 +143,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
               const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
-                  // shortcut: voice capture + transcription is PLANNING.md Phase 13.
                   FilledButton.tonalIcon(
-                    onPressed: () => showNotYetAvailable(context, 'Voice drafting'),
+                    onPressed: _saving ? null : _openVoiceDraft,
                     icon: const Icon(Symbols.mic, size: 20),
                     label: const Text('Voice draft'),
                     style: FilledButton.styleFrom(
@@ -143,8 +154,16 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
                       textStyle: AppTypography.labelLg,
                     ),
                   ),
-                  const Spacer(),
-                  Text('AI arranges into stages', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'AI arranges into stages',
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ),
                 ],
               ),
             ],

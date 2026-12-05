@@ -2744,6 +2744,12 @@ Response:
 
 The result requires application validation before persistence.
 
+## 100.1 Voice & Proposal lifecycle as implemented (planning.md Phase 12, `feature/voice-input`)
+
+- `POST /api/v1/ai/voice/transcribe`: multipart upload (`audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/m4a`, `audio/aac`, `audio/ogg`, `audio/webm`), enforces `<= 10 MB` and `<= 120s`, rejects HTML/executable spoofing and empty audio/speech (`413`, `415`, `422`), discards raw audio immediately, and never persists raw transcripts.
+- `POST /api/v1/ai/voice/parse`: delimiter-isolated prompt (`<untrusted_transcript>`), Groq fast LLM with Gemini secondary fallback (`ModelRouter`), strict `ModelVoiceOutput` (`extra="forbid"`, bounded enums/ranges), ambiguous-time clarification detection (`needs_clarification`), and per-user daily budget enforcement (`429 AI_BUDGET_EXCEEDED`). Creates a 24h `ai_proposals` record (`pending_confirmation`) with zero premature persistence.
+- `GET /api/v1/ai/proposals/{proposal_id}`, `POST /api/v1/ai/proposals/{proposal_id}/confirm` (`Idempotency-Key` supported, accepts editable field overrides, persists atomically via owning `goals`/`tasks`/`availability`/`roadmaps` service), and `POST /api/v1/ai/proposals/{proposal_id}/reject`.
+
 ---
 
 # 101. TIMETABLE APIs

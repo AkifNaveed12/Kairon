@@ -1,0 +1,77 @@
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Protocol
+
+import httpx
+
+
+class ProviderError(Exception):
+    """Raised by an AI provider adapter on timeout, upstream 5xx/429, or missing credentials."""
+
+    def __init__(self, code: str, message: str, *, status_code: int = 502) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+
+
+@dataclass(frozen=True)
+class TranscriptResult:
+    text: str
+    provider: str
+    model: str
+    language: str | None = None
+    duration_seconds: float | None = None
+
+
+@dataclass(frozen=True)
+class StructuredResult:
+    raw_text: str
+    provider: str
+    model: str
+
+
+async def send_with_retries(
+    send_once: Callable[[httpx.AsyncClient], Awaitable[httpx.Response]],
+    *,
+    timeout_seconds: float,
+    max_retries: int,
+    client: httpx.AsyncClient | None = None,
+) -> httpx.Response:
+    """Executes one provider HTTP call with bounded backoff on 429/5xx/timeouts."""
+    last_err: ProviderError | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            if client is not None:
+                resp = await send_once(client)
+            else:
+                async with httpx.AsyncClient(timeout=timeout_seconds) as owned_client:
+                    resp = await send_once(owned_client)
+            if resp.status_code in {429, 500, 502, 503, 504}:
+                last_err = ProviderError("AI_PROVIDER_UNAVAILABLE", "AI service is temporarily busy.", status_code=503)
+            elif resp.status_code >= 400:
+                raise ProviderError("AI_PROVIDER_UNAVAILABLE", "AI request could not be processed.", status_code=502)
+            else:
+                return resp
+        except httpx.TimeoutException:
+            last_err = ProviderError("AI_PROVIDER_TIMEOUT", "AI service timed out. Try again.", status_code=504)
+        except httpx.HTTPError:
+            last_err = ProviderError("AI_PROVIDER_UNAVAILABLE", "Could not reach AI service.", status_code=503)
+
+        if attempt < max_retries:
+            await asyncio.sleep(0.25 * (attempt + 1))
+
+    raise last_err or ProviderError("AI_PROVIDER_UNAVAILABLE", "AI service is unavailable.", status_code=503)
+
+
+class AIProvider(Protocol):
+    name: str
+
+    async def transcribe(
+        self, audio: bytes, *, mime_type: str, filename: str, language: str | None = None
+    ) -> TranscriptResult: ...
+
+    async def generate_structured(
+        self, *, system_prompt: str, user_data: str, model: str, max_tokens: int = 800
+    ) -> StructuredResult: ...
