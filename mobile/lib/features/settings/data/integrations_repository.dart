@@ -129,6 +129,50 @@ class GitHubActivity {
   final List<GitHubCommitItem> recent;
 }
 
+@immutable
+class NotionItem {
+  const NotionItem({required this.id, required this.kind, required this.title, this.imported = false});
+
+  factory NotionItem.fromJson(Map<String, dynamic> json) => NotionItem(
+    id: json['id'] as String,
+    kind: json['kind'] as String,
+    title: json['title'] as String,
+    imported: json['imported'] as bool? ?? false,
+  );
+
+  final String id;
+
+  /// `page` (imported as a resource) or `database` (rows imported as tasks).
+  final String kind;
+  final String title;
+  final bool imported;
+}
+
+@immutable
+class NotionImportSummary {
+  const NotionImportSummary({
+    required this.status,
+    this.created = 0,
+    this.updated = 0,
+    this.unchanged = 0,
+    this.missing = 0,
+  });
+
+  factory NotionImportSummary.fromJson(Map<String, dynamic> json) => NotionImportSummary(
+    status: json['status'] as String? ?? 'completed',
+    created: (json['created'] as num?)?.toInt() ?? 0,
+    updated: (json['updated'] as num?)?.toInt() ?? 0,
+    unchanged: (json['unchanged'] as num?)?.toInt() ?? 0,
+    missing: (json['missing'] as List?)?.length ?? 0,
+  );
+
+  final String status;
+  final int created;
+  final int updated;
+  final int unchanged;
+  final int missing;
+}
+
 abstract interface class IntegrationsRepository {
   Future<List<IntegrationStatusItem>> fetchIntegrations();
   Future<String> connectGoogleCalendar();
@@ -141,6 +185,10 @@ abstract interface class IntegrationsRepository {
   Future<List<GitHubRepoLink>> setGitHubLinks(String goalId, List<String> repos);
   Future<GitHubActivity> fetchGitHubActivity({required DateTime since});
   Future<void> disconnectGitHub();
+  Future<String> connectNotion();
+  Future<List<NotionItem>> fetchNotionItems();
+  Future<NotionImportSummary> importNotion(List<NotionItem> items, {String? goalId});
+  Future<void> disconnectNotion();
 }
 
 final integrationsRepositoryProvider = Provider<IntegrationsRepository>(
@@ -217,6 +265,17 @@ class IntegrationsNotifier extends AsyncNotifier<List<IntegrationStatusItem>> {
       ..invalidate(githubActivityProvider);
   }
 
+  Future<String> connectNotion() async {
+    final url = await _repo.connectNotion();
+    ref.invalidateSelf();
+    return url;
+  }
+
+  Future<void> disconnectNotion() async {
+    await _repo.disconnectNotion();
+    ref.invalidateSelf();
+  }
+
   Future<void> disconnectGoogle() async {
     await _repo.disconnectGoogleCalendar();
     ref
@@ -267,17 +326,48 @@ class ApiIntegrationsRepository implements IntegrationsRepository {
   @override
   Future<GitHubSyncSummary> syncGitHub() => _guard(() async {
     final res = await _api.post<Map<String, dynamic>>('/integrations/github/sync');
-    final jobId = res.data!['job_id'] as String;
-    // The sync runs as a background job; wait briefly for it so the sheet can report the result.
+    final result = await _awaitJob(res.data!['job_id'] as String);
+    return GitHubSyncSummary.fromJson(result);
+  });
+
+  /// Integration syncs/imports run as background jobs; wait briefly so the sheet can report the outcome.
+  Future<Map<String, dynamic>> _awaitJob(String jobId) async {
     for (var i = 0; i < 40; i++) {
       final job = (await _api.get<Map<String, dynamic>>('/jobs/$jobId')).data!;
       final status = job['status'] as String;
-      if (status == 'succeeded') return GitHubSyncSummary.fromJson(job['result'] as Map<String, dynamic>);
-      if (status == 'failed' || status == 'dead') return const GitHubSyncSummary(status: 'error');
+      if (status == 'succeeded') return job['result'] as Map<String, dynamic>;
+      if (status == 'failed' || status == 'dead') return const {'status': 'error'};
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
-    return const GitHubSyncSummary(status: 'queued');
+    return const {'status': 'queued'};
+  }
+
+  @override
+  Future<String> connectNotion() => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>('/integrations/notion/connect');
+    return res.data!['authorization_url'] as String;
   });
+
+  @override
+  Future<List<NotionItem>> fetchNotionItems() => _guard(() async {
+    final res = await _api.get<List<dynamic>>('/integrations/notion/items');
+    return [for (final r in res.data!.cast<Map<String, dynamic>>()) NotionItem.fromJson(r)];
+  });
+
+  @override
+  Future<NotionImportSummary> importNotion(List<NotionItem> items, {String? goalId}) => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>(
+      '/integrations/notion/import',
+      data: {
+        'items': [for (final i in items) {'id': i.id, 'kind': i.kind}],
+        'goal_id': ?goalId,
+      },
+    );
+    return NotionImportSummary.fromJson(await _awaitJob(res.data!['job_id'] as String));
+  });
+
+  @override
+  Future<void> disconnectNotion() => _guard(() => _api.post<void>('/integrations/notion/disconnect'));
 
   @override
   Future<List<String>> fetchGitHubRepos() => _guard(() async {
