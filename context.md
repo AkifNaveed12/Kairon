@@ -364,3 +364,19 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000007_notion.sql, backend/app/{core/config.py,workers/runner.py,modules/{tasks/service.py,profile/service.py,integrations/{models,schemas,router,notion_service}.py,integrations/providers/notion/adapter.py}}, backend/tests/{unit/test_notion_adapter.py,integration/test_notion_api.py}, mobile/lib/features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/notion_sheet.dart}}, mobile/test/{support/fakes.dart,features/settings/notion_integration_test.dart}, API_SPECIFICATION.md §113.1, database_schema.md §32.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.18.0-notion}.md.
+
+## 2026-12-05 — Backend Phase 19: YouTube resources (`feature/youtube`)
+
+Changed:
+Migration `20261205000008_youtube.sql` (`youtube_cache`). `providers/youtube/adapter.py`, `youtube_service.py`, `/integrations/youtube/*`, YouTube status in `GET /integrations`. Flutter "Find on YouTube" sheet in `features/resources/presentation/`, opened from Settings and goal detail.
+
+Issue / Root Cause:
+The live test caught that a cached "missing" marker for a deleted video never persisted: it was written in the request transaction and the 404 rolled it back. Cache writes now use their own short transaction.
+
+Decisions:
+- SSRF guard = never fetch user URLs. A strict parser extracts a validated id from a short host allow-list; only googleapis.com is called.
+- One shared cache (not per user): the data is public and the quota is the server's. Stale data is served during outages or quota exhaustion.
+- Save is create-or-get by video/playlist id (`metadata.youtube.id`), so different URL forms of the same video don't duplicate. Progress is never set.
+
+Affected:
+supabase/migrations/20261205000008_youtube.sql, backend/app/{core/config.py,modules/integrations/{models,schemas,router,service,youtube_service}.py,modules/integrations/providers/youtube/adapter.py}, backend/tests/{unit/test_youtube_adapter.py,integration/test_youtube_api.py}, mobile/lib/features/{resources/presentation/youtube_sheet.dart,settings/{data/integrations_repository.dart,presentation/screens/settings_screen.dart},goals/presentation/screens/goal_detail_screen.dart}, mobile/test/{support/fakes.dart,features/settings/youtube_search_test.dart}, API_SPECIFICATION.md §114.1, database_schema.md §32.3, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.19.0-youtube}.md.

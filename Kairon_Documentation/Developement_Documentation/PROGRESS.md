@@ -8,6 +8,8 @@
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
+> **2026-12-05 — Phase 19 YouTube (`v0.19.0` on `test`):** migration `20261205000008_youtube.sql` (`youtube_cache`), `YouTubePort` adapter + `parse_youtube_url` guard, `/integrations/youtube/{search,metadata,resources,resources/{id}/enrich}`, YouTube search sheet. See `Versions_Documentation/v0.19.0-youtube.md`.
+>
 > **2026-12-05 — Phase 18 Notion (`v0.18.0` on `test`):** migration `20261205000007_notion.sql` (`integration_imports`), `NotionPort` adapter, `/integrations/notion/{connect,callback,items,import,disconnect}`, Settings → Notion sheet. See `Versions_Documentation/v0.18.0-notion.md`.
 >
 > **2026-12-05 — Phase 17 n8n (`v0.17.0` on `test`):** `/internal/triggers/*` (bearer `INTERNAL_API_TOKEN`, rate-limited, idempotent per `run_key`) enqueue `github.sync`, `calendar.sync` and weekly `schedule.reschedule` jobs; three importable workflows in `workflows/n8n/`. See `Versions_Documentation/v0.17.0-n8n.md`.
@@ -149,7 +151,7 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 16 (new) | **GitHub**: `read:user` OAuth, repo links per goal, `github.sync` job → deduped `github_commit` activity records, Settings → GitHub sheet, S19 activity chip | ✅ `feature/github` — 97 unit + live `test_github_api.py` + 32 Flutter tests pass |
 | 17 (new) | **n8n automation**: `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` behind `INTERNAL_API_TOKEN`, idempotent per run slot, workflows in `workflows/n8n/` | ✅ `feature/n8n` — 107 unit + live `test_internal_triggers_api.py` pass |
 | 18 (new) | **Notion**: OAuth, shared item listing, `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`, Settings → Notion sheet | ✅ `feature/notion` — 117 unit + live `test_notion_api.py` + 33 Flutter tests pass |
-| 19 | YouTube | ⬜ Next |
+| 19 (new) | **YouTube**: server-key search + metadata with shared cache, SSRF-safe URL parsing, create-or-get video/playlist resources, enrichment, search sheet (Settings + goal detail) | ✅ `feature/youtube` — 142 unit + live `test_youtube_api.py` + 34 Flutter tests pass |
 | 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 
