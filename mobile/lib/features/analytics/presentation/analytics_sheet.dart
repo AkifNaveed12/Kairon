@@ -65,29 +65,43 @@ class _AnalyticsSheetState extends ConsumerState<_AnalyticsSheet> {
         const SizedBox(height: AppSpacing.md),
         if (data == null)
           asyncOverview.hasError
-              ? const FormErrorText('Couldn’t load analytics right now.')
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const FormErrorText('Couldn’t load analytics right now.'),
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.invalidate(analyticsOverviewProvider(_days)),
+                      icon: const Icon(Symbols.refresh, size: 18),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                )
               : const Padding(padding: EdgeInsets.all(AppSpacing.xl), child: Center(child: CircularProgressIndicator()))
         else ...[
-          Row(
-            children: [
-              Expanded(
-                child: _MetricTile(
-                  label: 'Completed vs planned',
-                  value: '${formatDuration(Duration(minutes: data.actualMinutes))} / ${formatDuration(Duration(minutes: data.plannedMinutes))}',
-                  footnote: data.trendPercent == null
-                      ? '${(data.completionRate * 100).round()}% of plan'
-                      : '${data.trendPercent! >= 0 ? '+' : ''}${data.trendPercent!.toStringAsFixed(0)}% vs prior ${_days}d',
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _MetricTile(
+                    label: 'Completed vs planned',
+                    value: '${formatDuration(Duration(minutes: data.actualMinutes))} / ${formatDuration(Duration(minutes: data.plannedMinutes))}',
+                    footnote: data.trendPercent == null
+                        ? '${(data.completionRate * 100).round()}% of plan'
+                        : '${data.trendPercent! >= 0 ? '+' : ''}${data.trendPercent!.toStringAsFixed(0)}% vs prior ${_days}d',
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _MetricTile(
-                  label: 'Schedule adherence',
-                  value: '${(data.scheduleAdherence * 100).round()}%',
-                  footnote: '${data.completedSessions} done · ${data.missedSessions} missed · ${data.rescheduledSessions} moved',
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _MetricTile(
+                    label: 'Schedule adherence',
+                    value: '${(data.scheduleAdherence * 100).round()}%',
+                    footnote: '${data.completedSessions} done · ${data.missedSessions} missed · ${data.rescheduledSessions} moved',
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           _MetricTile(
@@ -175,10 +189,16 @@ class _DayBar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          SizedBox(
-            width: 52,
-            child: Text(DateFormat.MMMd().format(day.date), style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 52),
+            child: Text(
+              DateFormat.MMMd().format(day.date),
+              maxLines: 1,
+              softWrap: false,
+              style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+            ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: ClipRRect(
               borderRadius: AppRadii.sm,
@@ -191,10 +211,12 @@ class _DayBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          SizedBox(
-            width: 56,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48),
             child: Text(
               '${day.actualMinutes}m',
+              maxLines: 1,
+              softWrap: false,
               textAlign: TextAlign.end,
               style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
             ),

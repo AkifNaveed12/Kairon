@@ -46,7 +46,18 @@ class _PersonalizationSheetState extends ConsumerState<_PersonalizationSheet> {
     final data = asyncState.value;
     if (data == null) {
       return asyncState.hasError
-          ? const FormErrorText('Couldn’t load personalization insights.')
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const FormErrorText('Couldn’t load personalization insights.'),
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: () => ref.invalidate(personalizationProvider),
+                  icon: const Icon(Symbols.refresh, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            )
           : const Center(child: CircularProgressIndicator());
     }
     final repo = ref.read(personalizationRepositoryProvider);
@@ -130,9 +141,13 @@ class _SignalRow extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(signal.label, style: AppTypography.labelLg)),
-              Text(
-                '${signal.sampleCount} sessions · ${signal.confidence}',
-                style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  '${signal.sampleCount} sessions · ${signal.confidence}',
+                  textAlign: TextAlign.end,
+                  style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                ),
               ),
             ],
           ),

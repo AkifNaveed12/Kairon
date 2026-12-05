@@ -31,3 +31,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.25.0](v0.25.0-observability.md) | 25 — Observability | `feature/observability` | 2026-12-05 |
 | [v0.26.0](v0.26.0-job-scaling.md) | 26 — Background job scaling | `feature/job-scaling` | 2026-12-05 |
 | [v0.27.0](v0.27.0-integration.md) | 27 — Full integration gate on `test` | `feature/integration-gate` | 2026-12-05 |
+| [v0.28.0](v0.28.0-validation.md) | 28 — UI polish, a11y & `dev` validation gate | `feature/dev-validation` | 2026-12-05 |

@@ -269,7 +269,6 @@ class ApiGoalsRepository implements GoalsRepository {
 
   @override
   Future<List<GoalItem>> fetchGoals() => _guard(() async {
-    // shortcut: first 100 goals/roadmaps/tasks and one items request per roadmap; add paging or a bulk endpoint at scale.
     final page = {'limit': 100};
     final (goals, roadmaps, resources, tasksRes) = await (
       _api.get<Map<String, dynamic>>('/goals', queryParameters: page),
