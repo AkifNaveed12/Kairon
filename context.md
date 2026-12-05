@@ -335,3 +335,16 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000006_github.sql, backend/app/{core/config.py,workers/runner.py,modules/{progress/models.py,profile/service.py,integrations/{models,schemas,router,service,github_service}.py,integrations/providers/{errors.py,github/adapter.py,google_calendar/adapter.py}}}, backend/.env.example, backend/tests/{unit/test_github_adapter.py,integration/test_github_api.py,integration/test_google_calendar_api.py}, mobile/lib/features/{settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/{github_sheet,integration_status_card,google_calendar_sheet}.dart}},focus_session/presentation/screens/session_summary_screen.dart}, mobile/test/{support/fakes.dart,features/{settings/github_integration_test.dart,tasks/tasks_focus_flow_test.dart}}, API_SPECIFICATION.md §112.1, database_schema.md §30.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.16.0-github}.md.
+
+## 2026-12-05 — Backend Phase 17: n8n automation (`feature/n8n`)
+
+Changed:
+New `app/modules/automation/` with `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` (bearer `INTERNAL_API_TOKEN`, rate category `internal`, hidden from OpenAPI). Workflows in `workflows/n8n/`. Removed a duplicate GitHub block I had added to `.env.example` in Phase 16.
+
+Decisions:
+- One generic trigger route instead of one route per workflow: n8n only says *when*; the triggers map to job types the app already runs. Weekly review = `schedule.reschedule` (reason `system`), so no new business logic.
+- Idempotency comes from the existing `jobs (user_id, idempotency_key)` unique key: `n8n:<trigger>:<run_key>`, with `run_key` = the hour or ISO week. Duplicate n8n executions are no-ops; concurrent duplicates can't 409 because the insert uses `on conflict do nothing`.
+- Route answers 404 when no token is configured, so an unconfigured deployment exposes nothing.
+
+Affected:
+backend/app/{core/config.py,api/v1/router.py,modules/automation/**}, backend/.env.example, backend/tests/{unit/test_internal_auth.py,integration/test_internal_triggers_api.py}, workflows/n8n/**, API_SPECIFICATION.md §112.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.17.0-n8n}.md.

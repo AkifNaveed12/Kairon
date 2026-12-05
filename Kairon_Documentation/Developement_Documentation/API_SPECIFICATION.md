@@ -3077,6 +3077,16 @@ All under `/api/v1/integrations/github`; GitHub calls go through `GitHubPort` (`
 
 ---
 
+## 112.2 Phase 17 Implemented Endpoints (n8n internal triggers)
+
+`POST /api/v1/internal/triggers/{trigger}` with `trigger ∈ github-sync | calendar-sync | weekly-review`, body `{ "run_key": "<1–64 chars [A-Za-z0-9:._-]>" }` (extra fields → 422).
+
+- Auth: `Authorization: Bearer <INTERNAL_API_TOKEN>` (constant-time compare). Missing/wrong → `401 AUTH_INVALID`; user JWTs are rejected. When `INTERNAL_API_TOKEN` is unset the route answers `404`. Hidden from OpenAPI. Rate category `internal` (30/min per caller IP).
+- Effect: enqueues one job per eligible user — `github.sync` / `calendar.sync` for integrations in `connected` or `error`; `schedule.reschedule` (`reason: system`) for onboarded users. Job idempotency key `n8n:<trigger>:<run_key>`, so a duplicate execution for the same slot inserts nothing; users with the same job queued/running are skipped.
+- Response `{ trigger, enqueued, skipped }`. Workflow definitions: `workflows/n8n/`.
+
+---
+
 # 113. Notion Integration
 
 ```http

@@ -201,13 +201,15 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ---
 
-## 6. Current State & Next Step (Phase 17 — n8n automation, `planning.md` §32)
+## 6. Current State & Next Step (Phase 18 — Notion, `planning.md` §33)
 
 > **Status 2026-12-05 (Phase 16):** Phases 1–16 are built and merged into `test` (`v0.16.0`); migrations `20261203000001`–`20261205000006` applied on dev Supabase. Phase 16 verification: `ruff`, `mypy app` (136 files), `pytest tests/unit` (**97 passed**), live `test_github_api.py` + `test_google_calendar_api.py` pass, `flutter analyze` clean, `flutter test` (**32 passed**). The Phase 15 live test was fixed (wrong routes, not the network) and passes.
 >
 > **Recent milestones:** Phase 16 (`feature/github`) — `read:user` GitHub OAuth, repo links per goal, `github.sync` job writing deduped `github_commit` activity records, Settings → GitHub sheet, live S19 chip. Releases: `Versions_Documentation/v0.1.0`..`v0.16.0`.
 
-**Next step — Phase 17 (`feature/n8n`, `planning.md` §32):** `/internal/*` endpoints behind `INTERNAL_API_TOKEN` (scheduled GitHub sync, calendar sync, weekly review), workflow JSON in `workflows/n8n/`.
+> **Phase 17 (`v0.17.0`):** `/internal/triggers/{github-sync,calendar-sync,weekly-review}` behind `INTERNAL_API_TOKEN`; workflows in `workflows/n8n/` (see its README). Jobs need the worker running: `uv run python -m app.workers.runner`.
+
+**Next step — Phase 18 (`feature/notion`, `planning.md` §33):** Notion OAuth, import selected pages/databases as resources/tasks via a job, dedupe by provider id, sanitize content.
 
 Still open externally: GitHub and Google OAuth apps (`GITHUB_OAUTH_*`, `GOOGLE_OAUTH_*`), live `GEMINI_API_KEY`/`GROQ_API_KEY` smoke test, GitHub branch protection.
 
