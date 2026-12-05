@@ -61,6 +61,17 @@ def default_window(tz: ZoneInfo, now: datetime | None = None) -> tuple[datetime,
     return max(today_midnight, rounded_now), today_midnight + timedelta(days=7)
 
 
+async def effective_rules(db: AsyncSession, user_id: UUID, prefs: PlanningPreferences) -> list[Rule]:
+    """Load user availability rules, filling default sleep rules from preferences when absent."""
+    rule_rows = (await db.execute(select(AvailabilityRule).where(AvailabilityRule.user_id == user_id))).scalars()
+    rules = [
+        Rule(r.weekday, r.start_time, r.end_time, r.kind, r.valid_from, r.valid_until, r.is_active) for r in rule_rows
+    ]
+    if not any(r.kind == "sleep" and r.is_active for r in rules):
+        rules.extend(sleep_rules_for_preferences(prefs))
+    return rules
+
+
 async def build_context(
     db: AsyncSession,
     user_id: UUID,
@@ -77,12 +88,7 @@ async def build_context(
     first_day = local_date(window_start, zone)
     last_day = local_date(window_end - timedelta(seconds=1), zone)
 
-    rule_rows = (await db.execute(select(AvailabilityRule).where(AvailabilityRule.user_id == user_id))).scalars()
-    rules = [
-        Rule(r.weekday, r.start_time, r.end_time, r.kind, r.valid_from, r.valid_until, r.is_active) for r in rule_rows
-    ]
-    if not any(r.kind == "sleep" and r.is_active for r in rules):
-        rules.extend(sleep_rules_for_preferences(prefs))
+    rules = await effective_rules(db, user_id, prefs)
     fixed = await calendar_service.occurrences(
         db,
         user_id,

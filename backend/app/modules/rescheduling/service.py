@@ -9,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.modules.availability.domain import Rule, free_windows
-from app.modules.availability.models import AvailabilityRule
+from app.modules.availability.domain import free_windows
 from app.modules.calendar import service as calendar_service
 from app.modules.profile.models import Profile
+from app.modules.profile.preferences import PlanningPreferences
 from app.modules.progress import service as progress_service
 from app.modules.progress.domain import apply_work_to_effort
 from app.modules.progress.schemas import ProgressRecordOut
@@ -433,11 +433,7 @@ async def update_block(
         tz = ZoneInfo(profile.timezone)
         first_day = local_date(new_start, tz)
         last_day = local_date(new_end - timedelta(seconds=1), tz)
-        rule_rows = (await db.execute(select(AvailabilityRule).where(AvailabilityRule.user_id == user_id))).scalars()
-        rules = [
-            Rule(r.weekday, r.start_time, r.end_time, r.kind, r.valid_from, r.valid_until, r.is_active)
-            for r in rule_rows
-        ]
+        rules = await scheduling_service.effective_rules(db, user_id, PlanningPreferences.from_raw(profile.preferences))
         windows = free_windows(rules, [(o.start_at, o.end_at) for o in fixed], tz, first_day, last_day)
         if not any(s <= new_start and new_end <= e for s, e in windows):
             raise AppError(409, "OUTSIDE_AVAILABILITY", "Selected time falls outside your available study hours.")

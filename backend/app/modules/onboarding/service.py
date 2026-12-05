@@ -131,7 +131,7 @@ async def _ensure_starter_tasks(db: AsyncSession, user_id: UUID) -> None:
         )
         if items:
             for item in items[:5]:
-                mins = item.estimated_minutes or 45
+                mins = min(10000, max(1, item.estimated_minutes or 45))
                 db.add(
                     Task(
                         user_id=user_id,
