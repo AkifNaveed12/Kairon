@@ -61,6 +61,24 @@ class GitHubRepoLink(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class IntegrationImport(Base):
+    """External object → Kairon resource/task it was imported as (Phase 18, 20261205000007_notion.sql)."""
+
+    __tablename__ = "integration_imports"
+
+    __mapper_args__: dict[str, Any] = {"eager_defaults": True}
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID]
+    provider: Mapped[str]
+    external_id: Mapped[str]
+    target_type: Mapped[str]
+    target_id: Mapped[UUID]
+    external_edited_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
 class CalendarExportMapping(Base):
     """Maps internal schedule blocks to Google Calendar event IDs for idempotent export."""
 
