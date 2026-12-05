@@ -3212,6 +3212,14 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.8 Phase 26 Background Job Scaling & Dead-Letter Review
+
+- `jobs.enqueue` routes jobs to dedicated pools (`default`, `ai`, `imports`, `sync`, `notifications`) and enforces per-pool queue backpressure (`503 QUEUE_OVERLOADED` with `Retry-After: 30` when queued depth exceeds `job_max_queued_per_pool`; idempotent replays bypass backpressure).
+- Worker processes (`python -m app.workers.runner --pool <pool> --concurrency <n>` or `WORKER_POOL`) claim by pool using `FOR UPDATE SKIP LOCKED`, acquire per-provider asyncio semaphores (`gemini`, `groq`, `google_calendar`, `github`, `notion`), maintain lease heartbeats (`heartbeat_at`, `lease_expires_at`), reclaim expired leases, and send non-retryable poison failures straight to `dead`.
+- Internal operator endpoints (behind `INTERNAL_API_TOKEN`, hidden from OpenAPI): `GET /api/v1/internal/jobs/stats`, `GET /api/v1/internal/jobs/dead`, `POST /api/v1/internal/jobs/{job_id}/requeue`.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard

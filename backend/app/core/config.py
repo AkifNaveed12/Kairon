@@ -61,6 +61,24 @@ class Settings(BaseSettings):
     internal_api_token: str = Field(default="", repr=False)
     # Phase 25 optional Sentry crash & error tracking DSN (never exposed to clients).
     sentry_dsn: str = Field(default="", repr=False)
+    # Phase 26 worker pool scaling, leases, backpressure, and provider concurrency caps.
+    job_lease_seconds: int = 120
+    job_heartbeat_interval_seconds: float = 30.0
+    job_max_queued_per_pool: int = 500
+    job_pool_concurrency: dict[str, int] = {
+        "default": 4,
+        "ai": 2,
+        "imports": 2,
+        "sync": 3,
+        "notifications": 4,
+    }
+    provider_concurrency_limits: dict[str, int] = {
+        "gemini": 2,
+        "groq": 3,
+        "google_calendar": 3,
+        "github": 3,
+        "notion": 2,
+    }
 
     @field_validator("database_url")
     @classmethod
