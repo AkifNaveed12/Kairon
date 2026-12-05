@@ -27,11 +27,11 @@ from app.modules.integrations.schemas import (
     OAuthConnectOut,
 )
 from app.modules.integrations.security import (
+    consume_oauth_state,
     create_oauth_state,
     decrypt_token,
     encrypt_token,
     generate_pkce_pair,
-    verify_oauth_state,
 )
 from app.modules.notifications import service as notifications_service
 from app.modules.profile import service as profile_service
@@ -136,7 +136,7 @@ async def complete_google_callback(
     state: str,
     adapter: GoogleCalendarPort,
 ) -> IntegrationOut:
-    user_id, code_verifier = verify_oauth_state(state, _GOOGLE)
+    user_id, code_verifier = await consume_oauth_state(db, state, _GOOGLE)
     client_id, client_secret, redirect_uri = _require_google_oauth()
     integration = await _get_or_create_integration(db, user_id, _GOOGLE)
 

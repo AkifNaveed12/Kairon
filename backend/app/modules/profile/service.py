@@ -18,6 +18,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar.models import CalendarEvent
 from app.modules.files.models import StoredFile
+from app.modules.files.storage import get_storage_client
 from app.modules.focus_sessions.models import FocusSession
 from app.modules.goals.models import Goal
 from app.modules.integrations.models import GitHubRepoLink, Integration, IntegrationImport
@@ -151,6 +152,9 @@ async def delete_account(db: AsyncSession, user_id: UUID) -> None:
     """Deletes the auth user; `on delete cascade` from auth.users removes every app row in one statement."""
     settings = get_settings()
     key = settings.supabase_service_role_key
+    storage_paths = list(
+        (await db.execute(select(StoredFile.storage_path).where(StoredFile.user_id == user_id))).scalars()
+    )
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.delete(
@@ -163,6 +167,11 @@ async def delete_account(db: AsyncSession, user_id: UUID) -> None:
     if response.status_code not in (200, 204, 404):
         log.warning("auth admin delete failed", extra={"fields": {"status": response.status_code}})
         raise AppError(502, "AUTH_PROVIDER_UNAVAILABLE", "Couldn't delete the account right now. Try again.")
+    if storage_paths:
+        try:
+            await get_storage_client().delete_objects(settings.storage_bucket_uploads, storage_paths)
+        except Exception:
+            log.warning("storage cleanup failed after account delete")
     # Written after the external call so no transaction is held open across it (planning.md §14.3).
     db.add(AuditLog(user_id=user_id, action="account.deleted", request_id=request_id_var.get()))
     app_cache.invalidate_user(user_id)

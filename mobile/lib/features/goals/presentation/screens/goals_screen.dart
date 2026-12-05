@@ -11,6 +11,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/async_states.dart';
+import '../../../../shared/widgets/kairon_sheet.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../onboarding/domain/onboarding_models.dart';
 import '../../data/goals_repository.dart';
@@ -28,67 +29,68 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   GoalStatus _filter = GoalStatus.active;
 
   void _openNewGoalSheet() {
-    final controller = TextEditingController();
     var priority = GoalPriority.normal;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            MediaQuery.viewInsetsOf(ctx).bottom + AppSpacing.xl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+      builder: (_) => SheetTextControllerScope(
+        builder: (sheetCtx, controller) => StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              MediaQuery.viewInsetsOf(ctx).bottom + AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text('New goal', style: AppTypography.headlineSm),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(hintText: 'What do you want to work toward?'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  for (final p in GoalPriority.values.reversed)
-                    ChoiceChip(
-                      label: Text(p.label),
-                      selected: priority == p,
-                      selectedColor: AppColors.accentSubtle,
-                      onSelected: (_) => setSheetState(() => priority = p),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: () async {
-                  if (controller.text.trim().isEmpty) return;
-                  final saved = await runGuarded(
-                    ctx,
-                    () => ref.read(goalsProvider.notifier).addGoal(title: controller.text, priority: priority),
-                  );
-                  if (saved && sheetCtx.mounted) Navigator.pop(sheetCtx);
-                },
-                child: const Text('Add goal'),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.lg),
+                Text('New goal', style: AppTypography.headlineSm),
+                const SizedBox(height: AppSpacing.md),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  decoration: const InputDecoration(hintText: 'What do you want to work toward?'),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    for (final p in GoalPriority.values.reversed)
+                      ChoiceChip(
+                        label: Text(p.label),
+                        selected: priority == p,
+                        selectedColor: AppColors.accentSubtle,
+                        onSelected: (_) => setSheetState(() => priority = p),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton(
+                  onPressed: () async {
+                    if (controller.text.trim().isEmpty) return;
+                    final saved = await runGuarded(
+                      ctx,
+                      () => ref.read(goalsProvider.notifier).addGoal(title: controller.text, priority: priority),
+                    );
+                    if (saved && sheetCtx.mounted) Navigator.pop(sheetCtx);
+                  },
+                  child: const Text('Add goal'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

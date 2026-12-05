@@ -27,3 +27,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.21.0](v0.21.0-personalization.md) | 21 — Personalization | `feature/personalization` | 2026-12-05 |
 | [v0.22.0](v0.22.0-analytics.md) | 22 — Analytics & dashboard | `feature/analytics` | 2026-12-05 |
 | [v0.23.0](v0.23.0-performance.md) | 23 — Caching & performance | `feature/performance` | 2026-12-05 |
+| [v0.24.0](v0.24.0-security-hardening.md) | 24 — Production security hardening | `feature/security-hardening` | 2026-12-05 |

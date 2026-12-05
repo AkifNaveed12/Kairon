@@ -173,10 +173,13 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
     });
     final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form);
     var current = TimetableImportResult.fromJson(startRes.data!);
-    while (current.status == 'processing') {
+    for (var attempt = 0; attempt < 120 && current.status == 'processing'; attempt++) {
       await Future<void>.delayed(const Duration(milliseconds: 450));
       final pollRes = await _api.get<Map<String, dynamic>>('/timetable/imports/${current.importId}');
       current = TimetableImportResult.fromJson(pollRes.data!);
+    }
+    if (current.status == 'processing') {
+      throw const ApiException('POLL_TIMEOUT', 'Timetable extraction timed out. Try again shortly.');
     }
     if (current.status == 'failed') {
       final msg = current.errors.firstOrNull ?? 'Could not extract classes from this timetable.';

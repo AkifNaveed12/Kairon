@@ -15,9 +15,10 @@ class ApiException implements Exception {
     final error = data is Map && data['error'] is Map ? data['error'] as Map : const {};
     // A field error ("Only http and https links are allowed.") says more than "Request validation failed."
     final field = error['fields'] is Map ? (error['fields'] as Map).values.firstOrNull : null;
+    final fieldText = field is String ? field : (field is List && field.isNotEmpty ? field.first.toString() : null);
     return ApiException(
       error['code'] as String? ?? (e.response == null ? 'NETWORK_ERROR' : 'UNKNOWN_ERROR'),
-      (field as String?)?.replaceFirst('Value error, ', '') ??
+      fieldText?.replaceFirst('Value error, ', '') ??
           error['message'] as String? ??
           'Couldn’t reach Kairon. Check your connection and try again.',
       statusCode: e.response?.statusCode,
@@ -62,9 +63,14 @@ Dio createApiClient(GoTrueClient auth) {
       onError: (e, handler) async {
         if (e.response?.statusCode != 401) return handler.next(e);
         try {
-          final session = (await auth.refreshSession()).session;
-          if (session == null) throw const AuthException('No session after refresh');
-          final request = e.requestOptions..headers['Authorization'] = 'Bearer ${session.accessToken}';
+          final failedAuth = e.requestOptions.headers['Authorization'] as String?;
+          final currentToken = auth.currentSession?.accessToken;
+          // If an earlier queued 401 already rotated the session token, reuse it instead of double-refreshing.
+          final token = (currentToken != null && 'Bearer $currentToken' != failedAuth)
+              ? currentToken
+              : (await auth.refreshSession()).session?.accessToken;
+          if (token == null) throw const AuthException('No session after refresh');
+          final request = e.requestOptions..headers['Authorization'] = 'Bearer $token';
           // Retry once on a bare client: a second 401 is final and can't re-enter this queued handler.
           handler.resolve(await retryClient.fetch<dynamic>(request));
         } on DioException catch (retryError) {
