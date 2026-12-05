@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–25 complete (`v0.25.0`) on `test`/`dev`/`main`
+**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–29 complete (`v0.29.0` / tag `v0.1.0`) on `test`/`dev`/`main`
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -61,22 +61,22 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 | Area | Status |
 |---|---|
-| Product and architecture documentation | ✅ Complete + versioned through `v0.25.0` (`Versions_Documentation/`) |
+| Product and architecture documentation | ✅ Complete + versioned through `v0.29.0` (`Versions_Documentation/`) |
 | Design system (DESIGN.md v2, derived from 21 Stitch screens) | ✅ Complete and implemented as Flutter tokens |
 | Flutter app: all 21 Stitch screens (S01–S21) | ✅ Built and wired to live FastAPI/Supabase APIs with offline cache & sync |
 | Wave 2 screens & sheets built | ✅ Email sign-in/up, Settings (Planning preferences & Google Calendar), Resources tab, manual fixed-schedule entry, S05 Timetable import review, S07 Voice Draft capture/review, S07 AI roadmap proposal/import review, roadmap steps & link sheets, rescheduling sheet |
-| Backend + Supabase (Phases 1–25) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000013`) applied on dev Supabase |
-| Env templates | ✅ `backend/.env.example`, `mobile/env/example.json` |
-| Backend roadmap | ✅ `planning.md` Phases 1–25 built (`v0.25.0`); Phases 26–29 remaining |
+| Backend + Supabase (Phases 1–29) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000014`) applied on dev Supabase |
+| Env templates & CI | ✅ `backend/.env.example`, `mobile/env/example.json`, `.github/workflows/ci.yml` |
+| Backend & Release roadmap | ✅ `planning.md` Phases 1–29 complete (`v0.29.0` / tag `v0.1.0`) |
 
-### 3.2 Not done
+### 3.2 Remaining manual / external release steps
 
-- **Remaining phases (`planning.md` §41–§44):** Phase 26 (Background job scaling), Phase 27 (Full integration on `test`), Phase 28 (Manual validation on `dev`), Phase 29 (Production release).
+- **External / Device items (`planning.md` §43–§44):** install Android NDK `28.2.13676358` in local SDK & create release keystore (+ Play SHA-1), provision staging/production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), and execute founding-user device testing on real phones.
 
 ### 3.3 Verification state
 
-- **Backend (Phase 25, `v0.25.0`):** `uv run ruff check app tests` clean, `uv run mypy app` (`164` source files, `0` issues), `uv run pytest -q tests/unit tests/security` (`184 passed`), `uvx pip-audit` (`0` vulnerabilities), and live Supabase DB + Auth integration (`KAIRON_TEST_ENV=real uv run pytest -q tests/integration/test_profile_api.py` — `6 passed`).
-- **Mobile & Web (Phase 25):** `flutter analyze` (`0` issues) and `flutter test` (`53` tests passing across first-run, offline sync, OAuth integrations, adaptive personalization, analytics, concurrent 401 refresh hardening, and observability telemetry).
+- **Backend (Phase 29, `v0.29.0`):** `uv run ruff check app scripts tests` clean, `uv run ruff format --check app scripts tests` (`225` files) clean, `uv run mypy app scripts/smoke_check.py` (`165` files, `0` issues), `uv run pytest -q tests/unit tests/security tests/contract tests/e2e` (`196 passed`), `uvx pip-audit` (`0` vulnerabilities), live `scripts/smoke_check.py` against `uvicorn` + Supabase (`health`, `ready`, `auth_guard`), and live Supabase cross-phase suites (`analytics`, `personalization`, `performance`, `rescheduling`, `internal_triggers`, `scheduler`, `profile`).
+- **Mobile & Web (Phase 29):** `flutter analyze` (`0` issues), `flutter test` (`55` tests passing including Phase 28 `360dp`/`412dp @ 1.3x`, reduced motion, semantics, and Retry recovery), `flutter build web --release --dart-define-from-file=env/example.json` (`Built build\web`). Android APK release build stopped at missing local `NDK 28.2.13676358` in `D:\Android\Sdk`.
 
 ---
 
@@ -135,9 +135,10 @@ Remaining unbuilt actions still use `// shortcut:` comments that show `"… isn'
 
 ## 5. Backend (`backend/`) — implemented architecture
 
-### 5.1 Active modules (Phases 1–25 implemented)
+### 5.1 Active modules (Phases 1–29 complete)
 
 ```text
+.github/workflows/ci.yml
 backend/
 ├── .env            ← user's real secrets (git-ignored). NEVER read, print or commit.
 ├── .env.example    ← required keys only (committed)
@@ -151,8 +152,8 @@ backend/
 │                        timetable_import · integrations/{google_calendar,github,notion,youtube} ·
 │                        automation · notifications · personalization · analytics · audit · jobs
 ├── tests/{unit,integration,contract,security,e2e,fixtures}
-└── scripts/
-supabase/migrations/20261203000001..20261205000013.sql
+└── scripts/smoke_check.py
+supabase/migrations/20261203000001..20261205000014.sql
 workflows/n8n/{calendar-sync,github-sync,weekly-review}.json
 ```
 
@@ -200,23 +201,17 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ---
 
-## 6. Current State & Next Step (Phase 26 — Background Job Scaling, `planning.md` §41)
+## 6. Current State & Release Summary (Phases 26–29 Complete, `v0.1.0`)
 
-> **Status 2026-12-05 (Phases 21–25):** Phases 1–25 are complete (`v0.25.0`) and merged across `test` (`ce58e30`), `dev` (`54647d4`), and `main` (`945d14b`); migrations `20261203000001`–`20261205000013` are applied on dev Supabase. Releases: `Versions_Documentation/v0.1.0`..`v0.25.0`.
+> **Phase 26 (`v0.26.0`):** `20261205000014_job_scaling.sql` (`pool`, `lease_expires_at`, `heartbeat_at`), dedicated worker pools (`ai`, `imports`, `sync`, `notifications`, `default`), per-provider semaphores, queue backpressure, lease heartbeats + stale recovery, and `/internal/jobs/{stats,dead,{id}/requeue}`.
 >
-> **Phase 21 (`v0.21.0`):** `personalization_profiles` & `personalization_proposals`, bounded signal engine (`>= 5` sessions, `5..240m`, recency weights), `+18` soft scheduler bias, Settings → Adaptive personalization sheet.
+> **Phase 27 (`v0.27.0`):** `.github/workflows/ci.yml`, `tests/contract/test_openapi_contract.py`, `tests/e2e/test_critical_flow.py` (critical loop + 500-task benchmark), `mobile/env/example.json` (`SENTRY_DSN`), `uvx pip-audit` clean, and live integration suites on `test` → `dev`.
 >
-> **Phase 22 (`v0.22.0`):** `daily_analytics_snapshots`, `analytics.aggregate` worker job, bounded `GET /dashboard` & `GET /analytics/overview`, Settings → Progress & analytics sheet.
+> **Phase 28 (`v0.28.0`):** Retry recovery + responsive `1.3x` text-scale / `IntrinsicHeight` / `ConstrainedBox` fixes in Analytics & Personalization sheets + `phase28_validation_test.dart` (`360dp`/`412dp @ 1.3x`, reduced motion, semantics).
 >
-> **Phase 23 (`v0.23.0`):** composite/partial DB indexes (`20261205000012`), `UserScopedCache`, batched onboarding starter tasks, bulk `GET /roadmaps/items`.
->
-> **Phase 24 (`v0.24.0`):** Postgres `oauth_consumed_states` atomic replay protection, IP rate-limited callbacks, Storage file cleanup on `delete_account`, Flutter concurrent `401` refresh guard & `SheetTextControllerScope`, `pip-audit` clean, `tests/security/test_security_audit.py`.
->
-> **Phase 25 (`v0.25.0`):** `request_id`/`job_id` JSON log correlation & redaction, `GET /api/v1/internal/metrics`, optional `SENTRY_DSN` for API/worker/Flutter, `8s` `/ready` cold-connect timeout.
+> **Phase 29 (`v0.29.0` / tag `v0.1.0`):** `backend/scripts/smoke_check.py` live-verified against `uvicorn` + Supabase DB, release web bundle verified (`flutter build web --release`), and full `test` → `dev` → `main` release merge + `v0.1.0` tag. Note: `planning.md` finishes at Phase 29 (there is no Phase 30).
 
-**Next step — Phase 26 (`planning.md` §41):** background job scaling (worker pools per job category, provider concurrency limits, backpressure, lease/heartbeat stuck-job recovery, dead-letter review), followed by Phases 27–29 (full integration on `test`, manual validation on `dev`, production release).
-
-Still open externally: staging/production Supabase projects, GitHub/Google/Notion OAuth credentials (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`), `GEMINI_API_KEY` / `GROQ_API_KEY` / `YOUTUBE_API_KEY` / `SENTRY_DSN` production secrets, Android release signing keystore & Play SHA-1, GitHub branch protection.
+Still open externally before public store launch: install Android NDK `28.2.13676358` + create release signing keystore & Play SHA-1, provision production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), GitHub branch protection, and founding-user manual device testing.
 
 ---
 
