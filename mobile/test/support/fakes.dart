@@ -157,6 +157,7 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
   List<GitHubRepoLink> githubLinks = [];
   IntegrationStatusItem notion = const IntegrationStatusItem(provider: 'notion', status: 'disconnected');
   final notionImports = <(List<String>, String?)>[];
+  final youtubeSaves = <(String, String?)>[];
   GitHubActivity githubActivity = const GitHubActivity(commitCount: 0, repos: [], recent: []);
 
   @override
@@ -233,6 +234,31 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
   Future<NotionImportSummary> importNotion(List<NotionItem> items, {String? goalId}) async {
     notionImports.add(([for (final i in items) i.id], goalId));
     return const NotionImportSummary(status: 'completed', created: 3, missing: 1);
+  }
+
+  @override
+  Future<List<YouTubeResult>> searchYouTube(String query) async => const [
+    YouTubeResult(
+      kind: 'video',
+      title: 'Dijkstra in 10 minutes',
+      channel: 'CS Basics',
+      url: 'https://www.youtube.com/watch?v=abcdefghijk',
+      durationSeconds: 613,
+    ),
+    YouTubeResult(
+      kind: 'playlist',
+      title: 'Graph algorithms course',
+      channel: 'Uni',
+      url: 'https://www.youtube.com/playlist?list=PLabcdefghij',
+      itemCount: 24,
+      savedResourceId: 'res-1',
+    ),
+  ];
+
+  @override
+  Future<String> saveYouTube(String url, {String? goalId}) async {
+    youtubeSaves.add((url, goalId));
+    return 'res-new';
   }
 
   @override

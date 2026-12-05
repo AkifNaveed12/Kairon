@@ -17,6 +17,7 @@ import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
 import '../../../profile/data/profile_repository.dart';
 import '../../data/integrations_repository.dart';
+import '../../../resources/presentation/youtube_sheet.dart';
 import '../widgets/github_sheet.dart';
 import '../widgets/google_calendar_sheet.dart';
 import '../widgets/notion_sheet.dart';
@@ -161,8 +162,8 @@ class SettingsScreen extends ConsumerWidget {
               _Row(
                 icon: Symbols.smart_display,
                 title: 'YouTube',
-                value: 'Not connected',
-                onTap: () => notYet('YouTube connection'),
+                value: integration('youtube').isConnected ? 'Search videos' : 'Not available',
+                onTap: () => showYouTubeSheet(context),
               ),
             ],
           ),

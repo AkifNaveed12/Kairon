@@ -173,6 +173,48 @@ class NotionImportSummary {
   final int missing;
 }
 
+@immutable
+class YouTubeResult {
+  const YouTubeResult({
+    required this.kind,
+    required this.title,
+    required this.channel,
+    required this.url,
+    this.durationSeconds,
+    this.itemCount,
+    this.savedResourceId,
+  });
+
+  factory YouTubeResult.fromJson(Map<String, dynamic> json) => YouTubeResult(
+    kind: json['kind'] as String,
+    title: json['title'] as String,
+    channel: json['channel'] as String? ?? '',
+    url: json['url'] as String,
+    durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
+    itemCount: (json['item_count'] as num?)?.toInt(),
+    savedResourceId: json['saved_resource_id'] as String?,
+  );
+
+  /// `video` or `playlist`.
+  final String kind;
+  final String title;
+  final String channel;
+  final String url;
+  final int? durationSeconds;
+  final int? itemCount;
+  final String? savedResourceId;
+
+  String get detail {
+    final size = switch ((durationSeconds, itemCount)) {
+      (final s?, _) when s >= 3600 => '${s ~/ 3600} h ${(s % 3600) ~/ 60} min',
+      (final s?, _) => '${(s / 60).ceil()} min',
+      (_, final n?) => '$n ${n == 1 ? 'video' : 'videos'}',
+      _ => kind == 'playlist' ? 'Playlist' : 'Video',
+    };
+    return channel.isEmpty ? size : '$channel · $size';
+  }
+}
+
 abstract interface class IntegrationsRepository {
   Future<List<IntegrationStatusItem>> fetchIntegrations();
   Future<String> connectGoogleCalendar();
@@ -189,6 +231,10 @@ abstract interface class IntegrationsRepository {
   Future<List<NotionItem>> fetchNotionItems();
   Future<NotionImportSummary> importNotion(List<NotionItem> items, {String? goalId});
   Future<void> disconnectNotion();
+  Future<List<YouTubeResult>> searchYouTube(String query);
+
+  /// Saves a YouTube video/playlist as a resource; returns its id. Saving the same one twice returns the same id.
+  Future<String> saveYouTube(String url, {String? goalId});
 }
 
 final integrationsRepositoryProvider = Provider<IntegrationsRepository>(
@@ -364,6 +410,21 @@ class ApiIntegrationsRepository implements IntegrationsRepository {
       },
     );
     return NotionImportSummary.fromJson(await _awaitJob(res.data!['job_id'] as String));
+  });
+
+  @override
+  Future<List<YouTubeResult>> searchYouTube(String query) => _guard(() async {
+    final res = await _api.get<List<dynamic>>('/integrations/youtube/search', queryParameters: {'q': query});
+    return [for (final r in res.data!.cast<Map<String, dynamic>>()) YouTubeResult.fromJson(r)];
+  });
+
+  @override
+  Future<String> saveYouTube(String url, {String? goalId}) => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>(
+      '/integrations/youtube/resources',
+      data: {'url': url, 'goal_id': ?goalId},
+    );
+    return res.data!['id'] as String;
   });
 
   @override

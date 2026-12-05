@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     notion_oauth_client_id: str = ""
     notion_oauth_client_secret: str = Field(default="", repr=False)
     notion_oauth_redirect_uri: str = ""
+    # Phase 19 YouTube Data API v3 key (server-side only; search/metadata return 503 when unset).
+    youtube_api_key: str = Field(default="", repr=False)
     # Phase 17 n8n → /internal/* bearer token; unset disables those routes (404).
     internal_api_token: str = Field(default="", repr=False)
 

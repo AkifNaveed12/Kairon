@@ -3150,6 +3150,18 @@ Apply provider quotas and bounded limits.
 
 ---
 
+## 114.1 Phase 19 Implemented Endpoints (YouTube)
+
+No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without it these return `503 INTEGRATION_NOT_CONFIGURED` and `GET /integrations` reports `youtube` as `disconnected` (else `connected`).
+
+- `GET /api/v1/integrations/youtube/search?q=(2–200)&kind=video|playlist` → up to 10 `{ kind, id, title, channel, url, thumbnail_url, duration_seconds?, item_count?, saved_resource_id }`. Cached 6 h per normalized query (shared).
+- `GET /api/v1/integrations/youtube/metadata?url=` → one item. Non-YouTube URL → `422`; private/deleted/unknown → `404 YOUTUBE_NOT_FOUND`; quota or outage with nothing cached → `503 PROVIDER_UNAVAILABLE`. Metadata cached 7 days, misses 1 day; stale cache is served during outages.
+- `POST /api/v1/integrations/youtube/resources` `{ url, goal_id? }` → create-or-get: `201` new resource (`type` `video` or `course` for playlists, `metadata.youtube = { kind, id, channel, duration_seconds, item_count }`), or `200` with the resource already saved for that video/playlist id.
+- `POST /api/v1/integrations/youtube/resources/{resource_id}/enrich` → fills type and `metadata.youtube` on an existing YouTube link; replaces the title only if it is still the default host name. Other users' ids → `404`; non-YouTube link → `422`.
+- SSRF guard: URLs are never fetched. `parse_youtube_url` accepts only `youtube.com` / `www.` / `m.` / `music.` / `youtu.be` over http(s) on the default port, without credentials, and extracts a strictly validated id; only `googleapis.com` is called. Thumbnails are kept only from `i.ytimg.com`. `progress_percent` is never touched (user-reported).
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard

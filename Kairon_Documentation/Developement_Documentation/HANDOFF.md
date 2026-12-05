@@ -201,7 +201,7 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ---
 
-## 6. Current State & Next Step (Phase 19 — YouTube, `planning.md` §34)
+## 6. Current State & Next Step (Phase 20 — Notifications, `planning.md` §35)
 
 > **Status 2026-12-05 (Phase 16):** Phases 1–16 are built and merged into `test` (`v0.16.0`); migrations `20261203000001`–`20261205000006` applied on dev Supabase. Phase 16 verification: `ruff`, `mypy app` (136 files), `pytest tests/unit` (**97 passed**), live `test_github_api.py` + `test_google_calendar_api.py` pass, `flutter analyze` clean, `flutter test` (**32 passed**). The Phase 15 live test was fixed (wrong routes, not the network) and passes.
 >
@@ -211,7 +211,9 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 > **Phase 18 (`v0.18.0`):** Notion OAuth + `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`; Settings → Notion sheet. Needs a Notion public integration (`NOTION_OAUTH_*`).
 
-**Next step — Phase 19 (`feature/youtube`, `planning.md` §34):** `GET /integrations/youtube/search` + metadata fetch with server-side `YOUTUBE_API_KEY`, cached metadata, video/playlist resource enrichment, SSRF-safe URL handling.
+> **Phase 19 (`v0.19.0`):** YouTube search/metadata with the server key and a shared `youtube_cache`, create-or-get video/playlist resources, enrichment of existing links; search sheet from Settings and goal detail. Needs `YOUTUBE_API_KEY`.
+
+**Next step — Phase 20 (`feature/notifications`, `planning.md` §35):** `notifications` + `notification_preferences`, outbox with dedupe/frequency/quiet hours, `GET /notifications` + read/dismiss, Realtime while open, local reminders, bell + Notifications screen.
 
 Still open externally: GitHub and Google OAuth apps (`GITHUB_OAUTH_*`, `GOOGLE_OAUTH_*`), live `GEMINI_API_KEY`/`GROQ_API_KEY` smoke test, GitHub branch protection.
 

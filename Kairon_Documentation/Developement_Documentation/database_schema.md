@@ -1290,6 +1290,12 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.3 Phase 19 table (`20261205000008_youtube.sql`)
+
+- `public.youtube_cache (key text primary key ≤ 200, data jsonb, fetched_at)` — shared cache of public YouTube metadata (`video:<id>`, `playlist:<id>`) and searches (`search:<kind>:<sha256(query)>`); `{ "missing": true }` marks private/deleted items. RLS enabled with no policies: server-only. Not user data, so not in account export.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.
