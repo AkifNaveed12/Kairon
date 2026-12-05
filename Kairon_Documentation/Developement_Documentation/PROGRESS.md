@@ -8,6 +8,8 @@
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
+> **2026-12-05 — Phase 16 GitHub (`v0.16.0` on `test`):** migration `20261205000006_github.sql`, `GitHubPort` adapter, `/integrations/github/*` (connect, callback, repos, links, sync job, activity, disconnect), shared provider errors, Settings → GitHub sheet and live S19 chip. Phase 15's live test now passes too. See `Versions_Documentation/v0.16.0-github.md`.
+>
 > **2026-12-05 — backend Phases 2–15 complete (`v0.15.0` on `test`):** Phases 2–14 released through `main` (`384157f`), and Phase 15 (`feature/google-calendar`) added migration `20261205000005_integrations.sql` (`integrations`, encrypted server-only `integration_tokens`, `calendar_export_mappings`), `HttpxGoogleCalendarAdapter` behind `GoogleCalendarPort`, signed PKCE `state`, sync with `410` cursor recovery & 1-time refresh, idempotent export, outage/revocation isolation, and Settings → Google Calendar UI (`89` unit + `31` Flutter tests + `flutter build web` + live DB migration/RLS verified; live Auth HTTPS test blocked by local `*.supabase.co:443` `WinError 10054`). See `Versions_Documentation/v0.15.0-google-calendar.md`.
 
 > Read this first if you are joining. It says what exists, what is fake on purpose, what is next, and where secrets will go.
@@ -140,7 +142,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 13 (new) | **Timetable image/PDF import**: `files` & `timetable_imports` tables, private storage signed URLs, PNG/PDF security checks, SHA-256 dedupe, `GeminiProvider.analyze_document` (`timetable.extract` job), conflict review, atomic confirm/reject, S05 Import sheet | ✅ `feature/timetable-import` — 111 backend & 29 Flutter tests pass; web build verified |
 | 14 (new) | **AI roadmap extraction & assistant**: `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL guards, atomic confirm), `POST /ai/assistant`, S07 Proposal Review sheet | ✅ `feature/roadmap-ai` — 115 backend & 30 Flutter tests pass; web build verified |
 | 15 (new) | **Google Calendar integration**: `integrations`, `integration_tokens` (Fernet), `calendar_export_mappings`, PKCE/signed `state`, cursor sync + 1-time refresh, idempotent export, Settings UI | 🟡 `feature/google-calendar` — DB migration/RLS + 89 unit + 31 Flutter + web build pass (`test_google_calendar_api.py` pending `*.supabase.co:443` connectivity) |
-| 16–19 | GitHub, n8n, Notion, YouTube | ⬜ Next |
+| 16 (new) | **GitHub**: `read:user` OAuth, repo links per goal, `github.sync` job → deduped `github_commit` activity records, Settings → GitHub sheet, S19 activity chip | ✅ `feature/github` — 97 unit + live `test_github_api.py` + 32 Flutter tests pass |
+| 17–19 | n8n, Notion, YouTube | ⬜ Next |
 | 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 

@@ -3063,6 +3063,18 @@ POST /api/v1/integrations/github/disconnect
 
 The GitHub integration provides activity evidence, not proof of learning.
 
+## 112.1 Phase 16 Implemented Endpoints (GitHub)
+
+All under `/api/v1/integrations/github`; GitHub calls go through `GitHubPort` (`providers/github/adapter.py`). Connect returns `503 INTEGRATION_NOT_CONFIGURED` until `GITHUB_OAUTH_*` are set.
+
+- `POST /connect` → `{ authorization_url, state }`; scope `read:user` only (public repos and commits), PKCE `S256`, signed single-use `state`.
+- `GET /callback?code&state` → exchanges the code, stores the Fernet-encrypted token, records the GitHub login as `external_account_id`. HTML page when the browser asks for `text/html`.
+- `GET /repos` → `[{ full_name, private, pushed_at }]` (100 most recently pushed). Revoked token → `409 REAUTHORIZATION_REQUIRED` and the status is persisted.
+- `GET /links` / `PUT /links` `{ goal_id, repos: ["owner/name", …] ≤ 20 }` → replaces the goal's repo list; another user's goal → `404`; malformed names → `422`.
+- `POST /sync` → `202 { job_id, status }`; queues one `github.sync` job per user (a second call while one is pending returns the same job). Poll `GET /jobs/{id}`; `result` = `{ status: completed|error|reauthorization_required, imported, missing_repos }`. First sync looks back 30 days, later syncs resume from `last_sync_at` minus 1 h; commits are deduped by `(user_id, provider, external_id = "owner/repo@sha")`. Deleted / private repos are reported in `missing_repos` and `last_error`, not fatal. Rate limit or outage → `status: error`, local data untouched.
+- `GET /activity?since&until&goal_id` → `{ commit_count, repos, recent[≤10]: { repo, message, occurred_at, url } }`; `since` defaults to 7 days ago.
+- `POST /disconnect` → revokes the grant (best effort), deletes the token and repo links; past commit evidence stays in the user's history.
+
 ---
 
 # 113. Notion Integration
