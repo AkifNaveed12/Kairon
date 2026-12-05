@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/sync/sync_controller.dart';
+import '../features/analytics/data/analytics_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/goals/data/goals_repository.dart';
 import '../features/goals/data/weekly_targets_repository.dart';
@@ -21,6 +22,7 @@ Future<void> endSession(WidgetRef ref, {bool deleteAccount = false}) async {
     ..invalidate(onboardingControllerProvider)
     ..invalidate(profileProvider)
     ..invalidate(personalizationProvider)
+    ..invalidate(analyticsOverviewProvider)
     ..invalidate(integrationsProvider)
     ..invalidate(goalsProvider)
     ..invalidate(weeklyTargetsProvider)

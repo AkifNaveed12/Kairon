@@ -4,6 +4,7 @@ import 'package:kairon/features/notifications/data/notifications_repository.dart
 import 'package:kairon/features/personalization/data/personalization_repository.dart';
 import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
+import 'package:kairon/features/analytics/data/analytics_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/auth/domain/auth_models.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
@@ -383,4 +384,46 @@ class FakePersonalizationRepository implements PersonalizationRepository {
       proposals: state.proposals.where((p) => p.id != id).toList(),
     );
   }
+}
+
+class FakeAnalyticsRepository implements AnalyticsRepository {
+  int refreshed = 0;
+
+  @override
+  Future<AnalyticsOverview> fetchOverview({int days = 7}) async => AnalyticsOverview(
+    plannedMinutes: days == 30 ? 900 : 240,
+    actualMinutes: days == 30 ? 780 : 180,
+    availableMinutes: days == 30 ? 1800 : 480,
+    completionRate: 0.75,
+    scheduleAdherence: 0.85,
+    utilizationRate: 0.375,
+    completedSessions: 4,
+    missedSessions: 1,
+    rescheduledSessions: 2,
+    trendPercent: 12.0,
+    daily: [
+      DailyMetric(
+        date: DateTime(2026, 12, 5),
+        plannedMinutes: 120,
+        actualMinutes: 90,
+        availableMinutes: 240,
+        completedSessions: 2,
+        missedSessions: 0,
+        rescheduledSessions: 1,
+      ),
+    ],
+    goals: const [
+      GoalProgressMetric(
+        goalId: 'g1',
+        title: 'Python & Machine Learning',
+        status: 'active',
+        completedTasks: 3,
+        totalTasks: 5,
+        completionRate: 0.6,
+      ),
+    ],
+  );
+
+  @override
+  Future<void> refresh() async => refreshed++;
 }
