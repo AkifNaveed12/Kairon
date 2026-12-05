@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.modules.ai.router import router as ai_router
 from app.modules.availability.router import router as availability_router
 from app.modules.calendar.router import router as calendar_router
 from app.modules.focus_sessions.router import router as focus_sessions_router
@@ -31,5 +32,6 @@ for module_router in (
     scheduling_router,
     rescheduling_router,
     onboarding_router,
+    ai_router,
 ):
     api_router.include_router(module_router)

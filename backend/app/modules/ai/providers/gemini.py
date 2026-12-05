@@ -1,0 +1,63 @@
+from typing import Any
+
+import httpx
+
+from app.modules.ai.providers.base import ProviderError, StructuredResult, TranscriptResult, send_with_retries
+
+
+class GeminiProvider:
+    """Google Gemini adapter for fallback structured extraction and future multimodal import."""
+
+    name = "gemini"
+    base_url = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        timeout_seconds: float = 20.0,
+        max_retries: int = 2,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._api_key = api_key
+        self._timeout = timeout_seconds
+        self._max_retries = max_retries
+        self._client = client
+
+    async def transcribe(
+        self, audio: bytes, *, mime_type: str, filename: str, language: str | None = None
+    ) -> TranscriptResult:
+        raise ProviderError(
+            "AI_PROVIDER_UNAVAILABLE", "Speech-to-text requires the primary audio provider.", status_code=503
+        )
+
+    async def generate_structured(
+        self, *, system_prompt: str, user_data: str, model: str, max_tokens: int = 800
+    ) -> StructuredResult:
+        if not self._api_key:
+            raise ProviderError("AI_PROVIDER_UNAVAILABLE", "AI provider is not configured.", status_code=503)
+
+        url = f"{self.base_url}/{model}:generateContent"
+        headers = {"x-goog-api-key": self._api_key}
+        payload: dict[str, Any] = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_data}]}],
+            "generationConfig": {
+                "temperature": 0.1,
+                "maxOutputTokens": max_tokens,
+                "responseMimeType": "application/json",
+            },
+        }
+        resp = await send_with_retries(
+            lambda c: c.post(url, headers=headers, json=payload),
+            timeout_seconds=self._timeout,
+            max_retries=self._max_retries,
+            client=self._client,
+        )
+        try:
+            text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return StructuredResult(raw_text=str(text), provider=self.name, model=model)
+        except (ValueError, KeyError, IndexError) as exc:
+            raise ProviderError(
+                "AI_PROVIDER_UNAVAILABLE", "AI fallback returned malformed payload.", status_code=502
+            ) from exc

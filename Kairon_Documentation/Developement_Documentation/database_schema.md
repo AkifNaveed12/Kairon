@@ -1354,6 +1354,11 @@ safe diagnostic information
 
 Data retention should be intentional.
 
+## 35.1 AI Interactions & Proposals as implemented (planning.md Phase 12, `20261205000002_ai_voice_proposals.sql`)
+
+- `public.ai_interactions`: `(id, user_id, interaction_type, provider, model, input_metadata jsonb, output_data jsonb, status, latency_ms, created_at)` indexed on `(user_id, created_at desc)` with owner-select RLS `(select auth.uid()) = user_id` (`TO authenticated`). Stores non-sensitive request metadata and latency only; raw audio and transcripts are never stored.
+- `public.ai_proposals`: `(id, user_id, proposal_type, source, status, confidence, summary, payload jsonb, applied_entity_id, expires_at, created_at, updated_at)` with `ai_proposals_set_updated_at` trigger, `(user_id, status, created_at desc)` index, and owner-all RLS `(select auth.uid()) = user_id` (`TO authenticated`).
+
 ---
 
 # 36. Audit Logs

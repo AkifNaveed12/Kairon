@@ -15,3 +15,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.9.0](v0.9.0-dynamic-rescheduling.md) | 9 — Dynamic rescheduling & change explanations | `feature/dynamic-rescheduling` | 2026-12-04 |
 | [v0.10.0](v0.10.0-planning-preferences.md) | 10 — Minimum viable day & planning preferences | `feature/planning-preferences` | 2026-12-04 |
 | [v0.11.0](v0.11.0-offline-sync.md) | 11 — Offline cache and sync queue | `feature/offline-sync` | 2026-12-05 |
+| [v0.12.0](v0.12.0-voice-input.md) | 12 — Voice input | `feature/voice-input` | 2026-12-05 |
