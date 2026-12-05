@@ -109,9 +109,7 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>(
 /// Realtime and device reminders need Supabase and platform plugins; only `main.dart` turns this on.
 final deviceNotificationsEnabledProvider = Provider<bool>((_) => false);
 
-final notificationsProvider = AsyncNotifierProvider<NotificationsNotifier, NotificationFeed>(
-  NotificationsNotifier.new,
-);
+final notificationsProvider = AsyncNotifierProvider<NotificationsNotifier, NotificationFeed>(NotificationsNotifier.new);
 
 class NotificationsNotifier extends AsyncNotifier<NotificationFeed> {
   NotificationsRepository get _repo => ref.read(notificationsRepositoryProvider);
