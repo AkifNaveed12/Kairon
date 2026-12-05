@@ -3102,6 +3102,18 @@ Do not allow imported content to override system instructions.
 
 ---
 
+## 113.1 Phase 18 Implemented Endpoints (Notion)
+
+All under `/api/v1/integrations/notion`; Notion calls go through `NotionPort`. Connect returns `503 INTEGRATION_NOT_CONFIGURED` until `NOTION_OAUTH_*` are set.
+
+- `POST /connect` → `{ authorization_url, state }` (`owner=user`; Notion has no scopes — the user picks which pages to share on Notion's consent screen; no PKCE, signed single-use `state`).
+- `GET /callback?code&state` → stores the Fernet-encrypted token; `external_account_id` = workspace name.
+- `GET /items` → `[{ id, kind: page|database, title, url, edited_at, imported }]`, top-level shared items only (100 most recently edited). `imported` is true for pages already copied; databases can be re-imported any time. Revoked → `409 REAUTHORIZATION_REQUIRED` (persisted).
+- `POST /import` `{ items: [{ id, kind }] (1–50), goal_id? }` → `202 { job_id, status }` (`notion.import` job). Pages → resources (`type: docs`, `metadata.source: notion`, linked to `goal_id`); rows of a database (first 100, archived skipped) → tasks under `goal_id`, with the first date property as `deadline`. Result `{ status, created, updated, unchanged, missing[] }`. Dedupe via `integration_imports`: re-import refreshes title (and deadline) in place, recreates a copy the user deleted, and replans once at the end. Unshared/deleted items land in `missing`; outage → `status: error`, nothing changed. Titles are plain text (control characters stripped, ≤ 200 chars); page bodies are not imported.
+- `POST /disconnect` → revokes (best effort) and deletes the token; imported copies stay.
+
+---
+
 # 114. YouTube Integration
 
 YouTube does not necessarily require user OAuth for public resource search.
