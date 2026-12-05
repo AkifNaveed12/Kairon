@@ -16,6 +16,8 @@ import '../../../auth/data/auth_repository.dart';
 import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
 import '../../../profile/data/profile_repository.dart';
+import '../../data/integrations_repository.dart';
+import '../widgets/google_calendar_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 
 /// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
@@ -66,6 +68,9 @@ class SettingsScreen extends ConsumerWidget {
     final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
     final prefs = ref.watch(profileProvider).value?.preferences ?? const PlanningPreferences();
     final syncState = ref.watch(syncControllerProvider);
+    final googleCal =
+        ref.watch(integrationsProvider).value?.where((i) => i.provider == 'google_calendar').firstOrNull ??
+        const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
     // shortcut: each destination below lands in the planning.md phase named on the row.
     void notYet(String what) => showNotYetAvailable(context, what);
 
@@ -131,8 +136,13 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Integrations',
             footnote: 'Optional. Kairon works fully without them, and you can disconnect anytime.',
             rows: [
+              _Row(
+                icon: Symbols.calendar_month,
+                title: 'Google Calendar',
+                value: googleCal.statusLabel,
+                onTap: () => showGoogleCalendarSheet(context),
+              ),
               for (final (icon, name) in const [
-                (Symbols.calendar_month, 'Google Calendar'),
                 (Symbols.code, 'GitHub'),
                 (Symbols.description, 'Notion'),
                 (Symbols.smart_display, 'YouTube'),

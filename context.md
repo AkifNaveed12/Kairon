@@ -300,3 +300,18 @@ Passed `reason="manual"` for user-confirmed assistant reschedule actions to sati
 
 Affected:
 supabase/migrations/20261205000004_roadmap_ai_proposals.sql, backend/app/{workers/runner.py,modules/{files/{router,service}.py,ai/{router,service,roadmap_service}.py,ai/{prompts,schemas}/roadmap.py,ai/schemas/voice.py}}, backend/tests/{unit/test_ai_roadmap.py,integration/test_ai_roadmap_api.py}, mobile/{lib/features/{goals/data/goals_repository.dart,onboarding/presentation/screens/roadmap_screen.dart,roadmaps/**},test/{support/fixture_goals.dart,features/roadmaps/roadmap_ai_flow_test.dart}}, API_SPECIFICATION.md §§95.1,98.1, database_schema.md §35.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.14.0-roadmap-ai}.md.
+
+## 2026-12-05 — Backend Phase 15: Google Calendar integration (`feature/google-calendar`)
+
+Changed:
+Migration `20261205000005_integrations.sql` adding `public.integrations`, `public.integration_tokens` (Fernet-encrypted tokens with RLS enabled & zero Data API client policies), and `public.calendar_export_mappings`. Implemented `backend/app/modules/integrations/` (`models.py`, `schemas.py`, `security.py`, `service.py`, `router.py`, `providers/google_calendar/adapter.py`), optional `google_oauth_*` settings in `core/config.py`, `calendar.sync` handler in `workers/runner.py`, mounted `integrations_router`, and exported non-secret integration metadata in `/account/export`. Flutter: added `integrations_repository.dart`, `GoogleCalendarSheet` in `settings/presentation/widgets/`, wired `integrationsProvider` into `SettingsScreen` (replacing the Google Calendar `shortcut:`) and `endSession`, and added `google_calendar_integration_test.dart`.
+
+Issue / Root Cause:
+1. Initial `GoogleSync` failure paths inside request-scoped `get_session()` would roll back persisted `error` / `reauthorization_required` states on `integrations` when raising an exception, and Google multi-day events can exceed `calendar_events` `24 hours` DB check constraint.
+2. Live Supabase Auth HTTPS (`*.supabase.co:443`) began throwing `ConnectionResetError: [WinError 10054]` (`httpcore.ConnectError`) during integration user fixture setup on this network, preventing live Auth integration execution even though Postgres pooler (`6543`) remained reachable.
+
+Resolution:
+Committed `integrations` error/reauth states explicitly before returning error/409 in `sync_google_calendar`, clamped normalized Google events to `<= 24h`, verified live Postgres migration + RLS (`PG_RLS_VERIFIED_OK`), added `httpx.MockTransport` adapter HTTP tests (`89` backend unit tests passing, `mypy` `0` issues across `131` files, `ruff` clean), and verified `31` Flutter tests + `flutter build web`. Live Auth HTTPS integration test `test_google_calendar_api.py` remains flagged to re-run once `*.supabase.co:443` connectivity clears.
+
+Affected:
+supabase/migrations/20261205000005_integrations.sql, backend/app/{core/config.py,api/v1/router.py,workers/runner.py,modules/{profile/service.py,integrations/**}}, backend/tests/{unit/test_google_calendar_integration.py,integration/test_google_calendar_api.py}, mobile/{lib/{app/session.dart,features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/google_calendar_sheet.dart}}},test/{support/fakes.dart,features/settings/{planning_preferences_test.dart,google_calendar_integration_test.dart}}}, API_SPECIFICATION.md §111.1, database_schema.md §32.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.15.0-google-calendar}.md.
