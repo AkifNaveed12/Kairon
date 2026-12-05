@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     github_oauth_client_id: str = ""
     github_oauth_client_secret: str = Field(default="", repr=False)
     github_oauth_redirect_uri: str = ""
+    # Phase 18 Notion public integration (optional; connect returns 503 when unset).
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: str = Field(default="", repr=False)
+    notion_oauth_redirect_uri: str = ""
     # Phase 17 n8n → /internal/* bearer token; unset disables those routes (404).
     internal_api_token: str = Field(default="", repr=False)
 

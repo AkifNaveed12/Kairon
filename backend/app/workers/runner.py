@@ -15,10 +15,11 @@ from app.core.logging import configure_logging
 from app.modules.ai import roadmap_service
 from app.modules.ai.providers.router import ModelRouter, get_model_router
 from app.modules.files.storage import PrivateStorageClient, get_storage_client
-from app.modules.integrations import github_service
+from app.modules.integrations import github_service, notion_service
 from app.modules.integrations import service as integrations_service
 from app.modules.integrations.providers.github.adapter import get_github_adapter
 from app.modules.integrations.providers.google_calendar.adapter import get_google_calendar_adapter
+from app.modules.integrations.providers.notion.adapter import get_notion_adapter
 from app.modules.integrations.schemas import GoogleSyncIn
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.domain import SCHEDULE_STAGES
@@ -62,6 +63,9 @@ async def _execute_job(
         return out_sync.model_dump(mode="json")
     if job.type == github_service.JOB_TYPE:
         return (await github_service.sync(db, job.user_id, adapter=get_github_adapter())).model_dump(mode="json")
+    if job.type == notion_service.JOB_TYPE:
+        out_import = await notion_service.run_import(db, job.user_id, dict(payload), adapter=get_notion_adapter())
+        return out_import.model_dump(mode="json")
 
     start_raw = payload.get("start")
     end_raw = payload.get("end")

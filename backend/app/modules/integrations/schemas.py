@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -84,6 +84,42 @@ class GitHubActivityOut(BaseModel):
     commit_count: int
     repos: list[str]
     recent: list[GitHubCommitOut]
+
+
+NotionId = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F-]{32,36}$")]
+
+
+class NotionItemOut(BaseModel):
+    id: str
+    kind: Literal["page", "database"]
+    title: str
+    url: str | None = None
+    edited_at: datetime | None = None
+    imported: bool = False  # pages only; a database is re-importable any time to pick up new rows
+
+
+class NotionSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: NotionId
+    kind: Literal["page", "database"]
+
+
+class NotionImportIn(BaseModel):
+    """Pages become resources; database rows become tasks (optionally under `goal_id`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[NotionSelection] = Field(min_length=1, max_length=50)
+    goal_id: UUID | None = None
+
+
+class NotionImportOut(BaseModel):
+    status: str
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    missing: list[str] = Field(default_factory=list)
 
 
 class DisconnectOut(BaseModel):

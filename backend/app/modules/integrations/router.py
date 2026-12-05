@@ -10,9 +10,10 @@ from app.core.auth import CurrentUser
 from app.core.database import get_session, get_sessionmaker
 from app.core.errors import AppError
 from app.core.rate_limit import limited
-from app.modules.integrations import github_service, service
+from app.modules.integrations import github_service, notion_service, service
 from app.modules.integrations.providers.github.adapter import GitHubPort, get_github_adapter
 from app.modules.integrations.providers.google_calendar.adapter import GoogleCalendarPort, get_google_calendar_adapter
+from app.modules.integrations.providers.notion.adapter import NotionPort, get_notion_adapter
 from app.modules.integrations.schemas import (
     DisconnectOut,
     GitHubActivityOut,
@@ -22,6 +23,8 @@ from app.modules.integrations.schemas import (
     GoogleSyncIn,
     GoogleSyncOut,
     IntegrationsListOut,
+    NotionImportIn,
+    NotionItemOut,
     OAuthConnectOut,
     SyncQueuedOut,
 )
@@ -33,6 +36,7 @@ Writes = Depends(limited("writes"))
 Db = Depends(get_session)
 GoogleDep = Depends(get_google_calendar_adapter)
 GitHubDep = Depends(get_github_adapter)
+NotionDep = Depends(get_notion_adapter)
 
 
 @router.get("", response_model=IntegrationsListOut)
@@ -171,3 +175,54 @@ async def disconnect_github(
     user: CurrentUser = Writes, db: AsyncSession = Db, adapter: GitHubPort = GitHubDep
 ) -> DisconnectOut:
     return await github_service.disconnect(db, user.id, adapter=adapter)
+
+
+@router.post("/notion/connect", response_model=OAuthConnectOut)
+async def connect_notion(
+    user: CurrentUser = Writes, db: AsyncSession = Db, adapter: NotionPort = NotionDep
+) -> OAuthConnectOut:
+    return await notion_service.start_connect(db, user.id, adapter=adapter)
+
+
+@router.get("/notion/callback", response_model=None)
+async def notion_callback(
+    request: Request,
+    code: str = Query(min_length=1, max_length=1024),
+    state: str = Query(min_length=1, max_length=2048),
+    adapter: NotionPort = NotionDep,
+) -> Response | dict[str, object]:
+    async with get_sessionmaker().begin() as db:
+        out = await notion_service.complete_callback(db, code=code, state=state, adapter=adapter)
+    if "text/html" in (request.headers.get("accept") or "").lower():
+        return _callback_page("Notion", out.status)
+    return out.model_dump(mode="json")
+
+
+@router.get("/notion/items", response_model=list[NotionItemOut])
+async def notion_items(user: CurrentUser = Reads, adapter: NotionPort = NotionDep) -> list[NotionItemOut]:
+    async with get_sessionmaker().begin() as db:  # commits reauthorization state even though the request fails
+        try:
+            return await notion_service.list_items(db, user.id, adapter=adapter)
+        except AppError as exc:
+            if exc.code != "REAUTHORIZATION_REQUIRED":
+                raise
+            failure = exc
+    raise failure
+
+
+@router.post("/notion/import", response_model=SyncQueuedOut, status_code=202)
+async def import_notion(
+    body: NotionImportIn, background_tasks: BackgroundTasks, user: CurrentUser = Writes
+) -> SyncQueuedOut:
+    """Queues a `notion.import` job; poll `GET /jobs/{job_id}` for the counts and missing ids."""
+    async with get_sessionmaker().begin() as db:
+        out = await notion_service.enqueue_import(db, user.id, body)
+    background_tasks.add_task(process_job_in_background, out.job_id)
+    return out
+
+
+@router.post("/notion/disconnect", response_model=DisconnectOut)
+async def disconnect_notion(
+    user: CurrentUser = Writes, db: AsyncSession = Db, adapter: NotionPort = NotionDep
+) -> DisconnectOut:
+    return await notion_service.disconnect(db, user.id, adapter=adapter)
