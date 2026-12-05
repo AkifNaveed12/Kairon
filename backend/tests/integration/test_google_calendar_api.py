@@ -213,9 +213,13 @@ async def test_google_calendar_oauth_sync_refresh_outage_revocation_and_rls(
         )
         gen = await api.post("/api/v1/schedule/generate", json={}, headers=a.headers)
         assert gen.status_code == 200
-        sched = await api.get("/api/v1/schedule", headers=a.headers)
-        blocks = sched.json().get("blocks", [])
-        block_ids = [blocks[0]["id"]] if blocks else []
+        now = datetime.now(UTC)
+        horizon = {"start": now.isoformat(), "end": (now + timedelta(days=14)).isoformat()}
+        sched = await api.get("/api/v1/schedule", headers=a.headers, params=horizon)
+        assert sched.status_code == 200, sched.text
+        blocks = [b for b in sched.json()["items"] if b.get("task_id")]
+        assert blocks, "generation should schedule the seeded task"
+        block_ids = [blocks[0]["id"]]
 
         # 4. Sync #1 imports 2 events & exports block idempotently; Sync #2 updates, deletes & re-exports same mapping.
         sync1 = await api.post(
@@ -241,7 +245,7 @@ async def test_google_calendar_oauth_sync_refresh_outage_revocation_and_rls(
             assert stub.exported_calls[1][0] == f"g-out-{block_ids[0][:8]}"
 
         # Verify normalized imported event updated cleanly in calendar_events.
-        events = (await api.get("/api/v1/calendar-events", headers=a.headers, params={"source": "google"})).json()[
+        events = (await api.get("/api/v1/calendar/events", headers=a.headers, params={"source": "google"})).json()[
             "items"
         ]
         assert len(events) == 1
@@ -271,7 +275,8 @@ async def test_google_calendar_oauth_sync_refresh_outage_revocation_and_rls(
         g_err = next(i for i in after_outage_list.json()["items"] if i["provider"] == "google_calendar")
         assert g_err["status"] == "error"
         assert g_err["last_error"]
-        assert (await api.get("/api/v1/schedule", headers=a.headers)).status_code == 200
+        window = {"start": "2026-12-01T00:00:00Z", "end": "2026-12-08T00:00:00Z"}
+        assert (await api.get("/api/v1/schedule", headers=a.headers, params=window)).status_code == 200
 
         # 7. Revocation surfaces 409 REAUTHORIZATION_REQUIRED cleanly and persists status.
         stub.mode = "revoked"
