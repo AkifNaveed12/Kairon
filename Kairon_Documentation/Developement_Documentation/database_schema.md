@@ -612,6 +612,12 @@ Do not store authentication passwords here.
 
 - `profiles_preferences_object_check`: `check (jsonb_typeof(preferences) = 'object')`. Empty `{}` is hydrated with normalized defaults on read (`PlanningPreferences`) and validated strictly on `PATCH /api/v1/profile`.
 
+## 11.2 Offline Sync & Idempotency schema (planning.md Phase 11, `20261205000001_offline_sync.sql`)
+
+- `profiles.version`: `integer not null default 1 check (version >= 1)` — monotonically incremented on `PATCH /api/v1/profile` for `If-Match`/body optimistic concurrency.
+- `public.idempotency_records`: `(id, user_id, idempotency_key, method, path, request_hash, status_code, response_body, created_at)` with `unique (user_id, idempotency_key, method, path)`, owner-only RLS `(select auth.uid()) = user_id` (`TO authenticated`), and `(user_id, created_at desc)` index.
+- Pull cursor indexes: `tasks_user_updated_idx (user_id, updated_at desc)` and `schedule_blocks_user_updated_idx (user_id, updated_at desc)`.
+
 ---
 
 # 12. Goals Table

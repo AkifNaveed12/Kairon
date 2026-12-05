@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -108,6 +108,7 @@ class ScheduleOut(BaseModel):
     planning_window: ScheduleWindowOut
     latest_run: ScheduleRunOut | None
     planning_version: int = 1
+    synced_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class BlockVersionIn(BaseModel):

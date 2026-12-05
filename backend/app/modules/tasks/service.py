@@ -9,6 +9,7 @@ from app.core.errors import AppError
 from app.modules.goals import service as goals_service
 from app.modules.progress import service as progress_service
 from app.modules.progress.domain import apply_work_to_effort
+from app.modules.progress.models import ProgressRecord
 from app.modules.progress.schemas import ProgressRecordOut
 from app.modules.roadmaps.domain import prerequisites_create_cycle
 from app.modules.roadmaps.models import Roadmap, RoadmapItem
@@ -72,15 +73,22 @@ async def list_tasks(
     goal_id: UUID | None = None,
     roadmap_item_id: UUID | None = None,
     status: list[str] | None = None,
+    updated_since: datetime | None = None,
 ) -> dict[str, Any]:
     query = select(Task).where(Task.user_id == user_id)
     if goal_id is not None:
         query = query.where(Task.goal_id == goal_id)
     if roadmap_item_id is not None:
         query = query.where(Task.roadmap_item_id == roadmap_item_id)
-    query = query.where(Task.status.in_(status)) if status else query.where(Task.status != "archived")
+    if updated_since is not None:
+        query = query.where(Task.updated_at >= updated_since)
+    if status:
+        query = query.where(Task.status.in_(status))
+    elif updated_since is None:
+        query = query.where(Task.status != "archived")
     result = await paginate(db, query.order_by(Task.created_at.desc(), Task.id), params)
     result["items"] = [TaskOut.model_validate(t) for t in result["items"]]
+    result["synced_at"] = datetime.now(UTC).isoformat()
     return result
 
 
@@ -122,12 +130,20 @@ async def create_task(db: AsyncSession, user_id: UUID, body: TaskCreate) -> Task
     return task
 
 
-async def update_task(db: AsyncSession, user_id: UUID, task_id: UUID, body: TaskUpdate) -> Task:
+async def update_task(
+    db: AsyncSession, user_id: UUID, task_id: UUID, body: TaskUpdate, *, expected_version: int | None = None
+) -> Task:
     task = await get_task(db, user_id, task_id)
     changes = body.model_dump(exclude_unset=True)
-    version = changes.pop("version", None)
-    if version is not None and version != task.version:
-        raise AppError(409, "VERSION_CONFLICT", "This task changed elsewhere. Refresh and try again.")
+    body_version = changes.pop("version", None)
+    effective_version = expected_version if expected_version is not None else body_version
+    if effective_version is not None and effective_version != task.version:
+        raise AppError(
+            409,
+            "VERSION_CONFLICT",
+            "This task changed elsewhere. Refresh and try again.",
+            {"server_version": str(task.version)},
+        )
     for key in ("title", "priority", "status", "remaining_minutes", "is_locked"):
         if key in changes and changes[key] is None:
             raise _invalid(key, "Cannot be null.")
@@ -199,15 +215,53 @@ async def update_task(db: AsyncSession, user_id: UUID, task_id: UUID, body: Task
     return task
 
 
-async def complete_task(db: AsyncSession, user_id: UUID, task_id: UUID, body: TaskComplete) -> TaskCompleteOut:
+async def complete_task(
+    db: AsyncSession, user_id: UUID, task_id: UUID, body: TaskComplete, *, expected_version: int | None = None
+) -> TaskCompleteOut:
     task = await get_task(db, user_id, task_id)
-    if not domain.can_transition(task.status, "completed") or task.status == "completed":
+    # Doc 18 §24: server-cancelled/archived tasks reject offline completion;
+    # already-completed tasks merge safely without double-counting effort.
+    if task.status == "completed":
+        existing_prog = (
+            (
+                await db.execute(
+                    select(ProgressRecord)
+                    .where(ProgressRecord.user_id == user_id, ProgressRecord.task_id == task.id)
+                    .order_by(ProgressRecord.recorded_at.desc(), ProgressRecord.created_at.desc())
+                    .limit(1)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        progress_out = (
+            ProgressRecordOut.model_validate(existing_prog)
+            if existing_prog is not None
+            else ProgressRecordOut(
+                id=task.id,
+                task_id=task.id,
+                goal_id=task.goal_id,
+                schedule_block_id=None,
+                focus_session_id=None,
+                planned_minutes=task.original_estimate_minutes,
+                actual_minutes=task.actual_minutes,
+                remaining_minutes=0,
+                status="completed",
+                recorded_at=task.completed_at or task.updated_at,
+                created_at=task.updated_at,
+            )
+        )
+        return TaskCompleteOut(task=TaskOut.model_validate(task), progress=progress_out, schedule_updated=False)
+    if not domain.can_transition(task.status, "completed"):
         raise AppError(
             409,
             "INVALID_STATUS_TRANSITION",
             f"A {task.status} task can't be completed.",
             {"status": task.status},
         )
+    # Note: active-task offline completions merge even if non-status metadata changed (doc 18 §24),
+    # while stale explicit PATCH/non-completion edits still reject with 409 VERSION_CONFLICT.
+    _ = expected_version if expected_version is not None else body.version
     planned_before = task.remaining_minutes
     new_remaining, new_actual, _ = apply_work_to_effort(
         task.original_estimate_minutes,

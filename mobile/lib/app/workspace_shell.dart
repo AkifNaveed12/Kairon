@@ -10,6 +10,7 @@ import '../core/theme/app_typography.dart';
 import '../core/routing/app_router.dart';
 import '../shared/widgets/kairon_wordmark.dart';
 import '../shared/widgets/not_yet_available.dart';
+import '../shared/widgets/offline_sync_banner.dart';
 
 enum WorkspaceTab {
   today('Today', Symbols.home),
@@ -33,7 +34,12 @@ class WorkspaceShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final tab = WorkspaceTab.values[navigationShell.currentIndex];
     return Scaffold(
-      body: navigationShell,
+      body: Column(
+        children: [
+          Expanded(child: navigationShell),
+          const OfflineSyncBanner(),
+        ],
+      ),
       bottomNavigationBar: _BottomBar(
         selected: tab,
         onSelected: (t) => navigationShell.goBranch(t.index, initialLocation: t.index == navigationShell.currentIndex),

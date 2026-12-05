@@ -36,9 +36,20 @@ async def get_profile(db: AsyncSession, user_id: UUID) -> Profile:
     return (await db.execute(select(Profile).where(Profile.id == user_id))).scalar_one()
 
 
-async def update_profile(db: AsyncSession, user_id: UUID, changes: ProfileUpdate) -> Profile:
+async def update_profile(
+    db: AsyncSession, user_id: UUID, changes: ProfileUpdate, *, expected_version: int | None = None
+) -> Profile:
     values = changes.model_dump(exclude_unset=True, exclude_none=True)
+    body_version = values.pop("version", None)
+    effective_expected = expected_version if expected_version is not None else body_version
     profile = await get_profile(db, user_id)
+    if effective_expected is not None and effective_expected != profile.version:
+        raise AppError(
+            409,
+            "VERSION_CONFLICT",
+            "Your preferences changed elsewhere. Refresh and try again.",
+            {"server_version": str(profile.version)},
+        )
     prefs_changed = False
     if "preferences" in values:
         merged_raw = {**PlanningPreferences.from_raw(profile.preferences).to_dict(), **values["preferences"]}
@@ -49,6 +60,7 @@ async def update_profile(db: AsyncSession, user_id: UUID, changes: ProfileUpdate
         values["preferences"] = merged_prefs.to_dict()
         prefs_changed = values["preferences"] != PlanningPreferences.from_raw(profile.preferences).to_dict()
     if values:
+        values["version"] = profile.version + 1
         await db.execute(update(Profile).where(Profile.id == user_id).values(**values))
         await db.refresh(profile)
     if prefs_changed:

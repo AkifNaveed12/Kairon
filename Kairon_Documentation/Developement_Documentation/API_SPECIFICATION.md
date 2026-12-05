@@ -950,6 +950,17 @@ DELETE /api/v1/account          → 204; deletes the Supabase auth user, which c
   - Server computes `active_day_budget_minutes` and rejects conflicting settings or unknown fields (`extra="forbid"`) with `422 VALIDATION_ERROR`.
 - Updating `preferences` triggers selective future rescheduling if an active schedule exists. Soft preference scoring guides daily pacing, break spacing, session split size, cutoff preference, and emits `DAY_OVERLOAD` warnings when days exceed budget.
 
+## 31.3 Offline Cache & Sync Queue Support (planning.md Phase 11, `feature/offline-sync`)
+
+- **Optimistic concurrency (`If-Match` & `version`)**:
+  - `Profile` now exposes `version` (`>= 1`); `PATCH /api/v1/profile`, `PATCH /api/v1/tasks/{id}`, `PATCH /api/v1/focus-sessions/{id}`, and schedule block mutations (`/schedule/blocks/{id}*`) accept either body `version` or `If-Match` (`"3"`, `W/"3"`, `version-3`, `3`), returning `409 VERSION_CONFLICT` with `fields.server_version` on mismatch.
+- **Persistent mutation idempotency (`Idempotency-Key`)**:
+  - Backed by `public.idempotency_records` (owner RLS, SHA-256 request body hash check): `POST /tasks`, `PATCH /tasks/{id}`, `POST /tasks/{id}/complete`, `POST/PATCH /tasks/{id}/checklist*`, `PATCH /profile`, `POST/PATCH/finish /focus-sessions*`, and `PATCH/POST /schedule/blocks/{id}*` replay cached responses on duplicate retries and reject key reuse with mismatched payloads (`409 IDEMPOTENCY_KEY_CONFLICT`).
+- **Incremental pull cursors (`updated_since`) & `synced_at`**:
+  - `GET /api/v1/schedule`, `GET /api/v1/schedule/today` (user-timezone `[today, today+2d)` window), and `GET /api/v1/tasks` accept optional `updated_since` ISO-8601 cursors and return `synced_at` timestamps.
+- **Completion conflict safe merge (doc 18 §24)**:
+  - Duplicate/concurrent offline completions (`POST /tasks/{id}/complete` and `POST /schedule/blocks/{id}/complete`) on already-completed records return the authoritative completion snapshot without double-counting effort, while server-cancelled/archived tasks and missed/cancelled blocks reject with `409 INVALID_STATUS_TRANSITION`.
+
 `DELETE /account` returns `502 AUTH_PROVIDER_UNAVAILABLE` and deletes nothing if Supabase Auth can't be reached. Both use the `auth` rate-limit category; an `account.deleted` row is written to `audit_logs`.
 
 ## 31.2 Auth errors

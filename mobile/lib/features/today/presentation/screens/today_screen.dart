@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
@@ -43,7 +44,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.today),
       body: RefreshIndicator(
         color: AppColors.accent,
-        onRefresh: () => ref.refresh(todayPlanProvider.future),
+        onRefresh: () async {
+          await ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true);
+          return ref.refresh(todayPlanProvider.future);
+        },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, 96),
           children: [

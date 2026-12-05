@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../../app/session.dart';
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -64,6 +65,7 @@ class SettingsScreen extends ConsumerWidget {
     final user = ref.watch(authControllerProvider);
     final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
     final prefs = ref.watch(profileProvider).value?.preferences ?? const PlanningPreferences();
+    final syncState = ref.watch(syncControllerProvider);
     // shortcut: each destination below lands in the planning.md phase named on the row.
     void notYet(String what) => showNotYetAvailable(context, what);
 
@@ -103,6 +105,14 @@ class SettingsScreen extends ConsumerWidget {
                 title: 'Planning preferences',
                 value: prefs.summaryLabel,
                 onTap: () => showPlanningPreferencesSheet(context, ref, initial: prefs),
+              ),
+              _Row(
+                icon: syncState.isOffline ? Symbols.cloud_off : Symbols.sync,
+                title: 'Offline sync',
+                value: syncState.hasBanner
+                    ? syncState.bannerTitle()
+                    : 'Synced · ${syncState.lastSyncedLabel()}',
+                onTap: () => ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true),
               ),
             ],
           ),
