@@ -380,3 +380,21 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000008_youtube.sql, backend/app/{core/config.py,modules/integrations/{models,schemas,router,service,youtube_service}.py,modules/integrations/providers/youtube/adapter.py}, backend/tests/{unit/test_youtube_adapter.py,integration/test_youtube_api.py}, mobile/lib/features/{resources/presentation/youtube_sheet.dart,settings/{data/integrations_repository.dart,presentation/screens/settings_screen.dart},goals/presentation/screens/goal_detail_screen.dart}, mobile/test/{support/fakes.dart,features/settings/youtube_search_test.dart}, API_SPECIFICATION.md §114.1, database_schema.md §32.3, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.19.0-youtube}.md.
+
+## 2026-12-05 — Backend Phase 20: Notifications (`feature/notifications`)
+
+Changed:
+Migration `20261205000009_notifications.sql` (`notifications`, `notification_preferences`, Realtime). `app/modules/notifications/` (outbox `notify()`, feed, read/dismiss/read-all, preferences). Producers in `rescheduling/service.py` (`system` replans, and Google sync replans via `notify_user=True`) and the GitHub/Notion/Google reauth paths. Flutter `features/notifications/` (repository, Realtime, local reminders, bell, feed and preference sheets); Settings row wired; `main.dart` enables device features.
+
+Issue / Root Cause:
+- Manual calendar edits share the `calendar_changed` reason with Google sync, so notifying on the reason alone would notify users about their own edits. Replans now notify only for `system` or when the caller passes `notify_user=True`.
+- `flutter_local_notifications` 23 compiles against Android SDK 37 ("Failed to find target android-37" with AGP 9.0.1); pinned to ^21 (SDK 36).
+
+Decisions:
+- Outbox = insert in the producer's transaction, so a notice exists only if the change committed. No push (B7): Realtime while open, local reminders otherwise.
+- Clients can only read notifications; all writes go through the API.
+- Quiet hours delay visibility (`visible_at`) rather than dropping notices.
+- Notifications UI is a sheet from the bell, matching the existing sheet pattern, instead of a new route.
+
+Affected:
+supabase/migrations/20261205000009_notifications.sql, backend/app/{api/v1/router.py,modules/{notifications/*,rescheduling/service.py,profile/service.py,integrations/{service,github_service,notion_service}.py}}, backend/tests/{unit/test_notification_rules.py,integration/test_notifications_api.py}, mobile/{pubspec.yaml,pubspec.lock,android/app/{build.gradle.kts,src/main/AndroidManifest.xml},lib/{main.dart,app/workspace_shell.dart,features/notifications/*,features/settings/presentation/screens/settings_screen.dart}}, mobile/test/{support/fakes.dart,features/notifications/notifications_test.dart,+8 shell tests (fake override)}, API_SPECIFICATION.md §114.2, database_schema.md §32.4, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.20.0-notifications}.md.

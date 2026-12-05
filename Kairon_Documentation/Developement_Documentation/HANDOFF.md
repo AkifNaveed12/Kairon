@@ -213,7 +213,9 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 > **Phase 19 (`v0.19.0`):** YouTube search/metadata with the server key and a shared `youtube_cache`, create-or-get video/playlist resources, enrichment of existing links; search sheet from Settings and goal detail. Needs `YOUTUBE_API_KEY`.
 
-**Next step — Phase 20 (`feature/notifications`, `planning.md` §35):** `notifications` + `notification_preferences`, outbox with dedupe/frequency/quiet hours, `GET /notifications` + read/dismiss, Realtime while open, local reminders, bell + Notifications screen.
+> **Phase 20 (`v0.20.0`):** in-app notifications (`notify()` outbox with dedupe, 5/category/day, quiet hours in the profile timezone), `/notifications` feed + preferences, notices for weekly-review/calendar-sync replans and integrations needing reconnection, bell + feed sheet + Settings → Reminders & updates, Realtime while open, local session reminders (`flutter_local_notifications` ^21). Migrations through `20261205000009` applied on dev Supabase.
+
+**Next step — Phase 21 (`planning.md`):** personalization. Unwired notification producers (`missed_session`, `deadline_warning`) can ride on later phases.
 
 Still open externally: GitHub and Google OAuth apps (`GITHUB_OAUTH_*`, `GOOGLE_OAUTH_*`), live `GEMINI_API_KEY`/`GROQ_API_KEY` smoke test, GitHub branch protection.
 

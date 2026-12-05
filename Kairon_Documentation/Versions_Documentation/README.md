@@ -23,3 +23,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.17.0](v0.17.0-n8n.md) | 17 — n8n automation | `feature/n8n` | 2026-12-05 |
 | [v0.18.0](v0.18.0-notion.md) | 18 — Notion import | `feature/notion` | 2026-12-05 |
 | [v0.19.0](v0.19.0-youtube.md) | 19 — YouTube resources | `feature/youtube` | 2026-12-05 |
+| [v0.20.0](v0.20.0-notifications.md) | 20 — Notifications | `feature/notifications` | 2026-12-05 |

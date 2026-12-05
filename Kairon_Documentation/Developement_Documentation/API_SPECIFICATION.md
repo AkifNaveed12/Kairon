@@ -3162,6 +3162,16 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.2 Phase 20 Implemented Endpoints (Notifications)
+
+- `GET /api/v1/notifications?limit=1–100 (50)` → `{ items: [{ id, category, title, body, payload, deep_link, read_at, created_at, visible_at }], unread_count }`. Only visible (past quiet hours), not dismissed, not expired; newest first.
+- `POST /api/v1/notifications/{id}/read` and `/dismiss` → `204`; another user's id → `404`.
+- `POST /api/v1/notifications/read-all` → `{ updated }`.
+- `GET /api/v1/notifications/preferences` → `{ disabled_categories, quiet_hours_start, quiet_hours_end }` (defaults when never set). `PUT` same body (`"HH:MM"` local times, both or neither, start ≠ end; unknown category or extra field → `422`).
+- No create endpoint: notifications are produced server-side by `notify()` inside the producing transaction (dedupe key per user, 5 per category per 24 h, disabled categories dropped, quiet hours delay `visible_at`). Clients may subscribe to `public.notifications` via Supabase Realtime (RLS limits events to the owner).
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard
