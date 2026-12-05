@@ -1303,6 +1303,13 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.5 Phase 21 tables (`20261205000010_personalization.sql`)
+
+- `public.personalization_profiles (user_id pk ref auth.users cascade, enabled, preferred_window, window_confidence, effective_session_minutes 25..120, estimate_bias_ratio 0.50..2.00, completion_rate 0..1, sample_count, signals jsonb, last_computed_at, updated_at)` with owner-all RLS (`to authenticated`, `(select auth.uid()) = user_id`). In `/account/export`.
+- `public.personalization_proposals (id pk, user_id ref auth.users cascade, category in ('session_length','work_window','capacity','estimate_bias'), title, explanation, recommended_patch jsonb, evidence jsonb, status in ('pending','accepted','rejected','expired'), dedupe_key, created_at, decided_at)` unique `(user_id, dedupe_key)`, index `(user_id, status, created_at desc)`, owner-all RLS. In `/account/export`.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.

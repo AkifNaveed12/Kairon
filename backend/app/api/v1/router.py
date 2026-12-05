@@ -11,6 +11,7 @@ from app.modules.integrations.router import router as integrations_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.onboarding.router import router as onboarding_router
+from app.modules.personalization.router import router as personalization_router
 from app.modules.profile.router import router as profile_router
 from app.modules.progress.router import router as progress_router
 from app.modules.rescheduling.router import router as rescheduling_router
@@ -43,5 +44,6 @@ for module_router in (
     ai_router,
     automation_router,
     notifications_router,
+    personalization_router,
 ):
     api_router.include_router(module_router)

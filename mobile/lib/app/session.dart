@@ -5,6 +5,7 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/goals/data/goals_repository.dart';
 import '../features/goals/data/weekly_targets_repository.dart';
 import '../features/onboarding/presentation/controllers/onboarding_controller.dart';
+import '../features/personalization/data/personalization_repository.dart';
 import '../features/plan/data/plan_repository.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/settings/data/integrations_repository.dart';
@@ -19,6 +20,7 @@ Future<void> endSession(WidgetRef ref, {bool deleteAccount = false}) async {
   ref
     ..invalidate(onboardingControllerProvider)
     ..invalidate(profileProvider)
+    ..invalidate(personalizationProvider)
     ..invalidate(integrationsProvider)
     ..invalidate(goalsProvider)
     ..invalidate(weeklyTargetsProvider)

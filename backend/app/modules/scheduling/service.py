@@ -11,6 +11,7 @@ from app.modules.availability.domain import Rule, free_windows
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar import service as calendar_service
 from app.modules.goals.models import Goal
+from app.modules.personalization import service as personalization_service
 from app.modules.profile import service as profile_service
 from app.modules.profile.models import Profile
 from app.modules.profile.preferences import PlanningPreferences, sleep_rules_for_preferences
@@ -146,6 +147,8 @@ async def build_context(
     for d in dep_rows:
         deps_map.setdefault(d.task_id, set()).add(d.depends_on_task_id)
 
+    p_enabled, p_window, p_conf = await personalization_service.get_scheduler_bias(db, user_id)
+
     return PlanningContext(
         user_id=user_id,
         timezone=zone,
@@ -159,6 +162,9 @@ async def build_context(
         dependencies={k: frozenset(v) for k, v in deps_map.items()},
         completed_task_ids=completed_ids,
         preferences=prefs,
+        personalization_enabled=p_enabled,
+        personalization_window=p_window,
+        personalization_confidence=p_conf,
     )
 
 

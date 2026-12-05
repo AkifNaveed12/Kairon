@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:kairon/features/notifications/data/notifications_repository.dart';
+import 'package:kairon/features/personalization/data/personalization_repository.dart';
 import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
@@ -312,4 +313,74 @@ class FakeNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<NotificationPrefs> savePreferences(NotificationPrefs p) async => prefs = p;
+}
+
+class FakePersonalizationRepository implements PersonalizationRepository {
+  PersonalizationState state = const PersonalizationState(
+    enabled: true,
+    preferredWindow: 'evening',
+    sampleCount: 7,
+    signals: [
+      BehaviorSignal(
+        signalType: 'typical_work_time',
+        label: 'Preferred focus window',
+        summary: '72% of your completed sessions happened in the evening (5 sessions).',
+        confidence: 'medium',
+        sampleCount: 5,
+        windowDays: 90,
+        value: 'evening',
+      ),
+    ],
+    proposals: [
+      PersonalizationProposal(
+        id: 'prop-1',
+        category: 'session_length',
+        title: 'Adjust preferred block to 45m',
+        explanation: 'Across 7 completed sessions, your typical block lasts 45 minutes.',
+        status: 'pending',
+      ),
+    ],
+  );
+  int accepted = 0;
+  int rejected = 0;
+
+  @override
+  Future<PersonalizationState> fetch() async => state;
+
+  @override
+  Future<PersonalizationState> recompute() async => state;
+
+  @override
+  Future<PersonalizationState> setEnabled({required bool enabled}) async =>
+      state = PersonalizationState(
+        enabled: enabled,
+        preferredWindow: state.preferredWindow,
+        sampleCount: state.sampleCount,
+        signals: state.signals,
+        proposals: state.proposals,
+      );
+
+  @override
+  Future<void> acceptProposal(String id) async {
+    accepted++;
+    state = PersonalizationState(
+      enabled: state.enabled,
+      preferredWindow: state.preferredWindow,
+      sampleCount: state.sampleCount,
+      signals: state.signals,
+      proposals: state.proposals.where((p) => p.id != id).toList(),
+    );
+  }
+
+  @override
+  Future<void> rejectProposal(String id) async {
+    rejected++;
+    state = PersonalizationState(
+      enabled: state.enabled,
+      preferredWindow: state.preferredWindow,
+      sampleCount: state.sampleCount,
+      signals: state.signals,
+      proposals: state.proposals.where((p) => p.id != id).toList(),
+    );
+  }
 }
