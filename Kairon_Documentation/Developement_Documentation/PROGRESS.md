@@ -1,7 +1,7 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–20; `main` at `384157f` through Phase 14)
-**Current strategy:** **Backend Phases 1–20 complete (`feature/* → test → dev → main`).** Google Calendar OAuth, sync, outage/revocation handling, and Settings UI shipped behind `GoogleCalendarPort`; Phase 16+ integrations continue from `planning.md`.
+**As of:** 2026-12-05 · **Branches:** `main` (`945d14b`) / `dev` (`54647d4`) / `test` (`ce58e30`) — **Phases 1–25 complete (`v0.25.0`)**
+**Current strategy:** **Backend Phases 1–25 complete (`feature/* → test → dev → main`).** Ready for Phase 26 (Background Job Scaling) through Phase 29 (Production Release) per `planning.md` §41–§44.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
@@ -41,15 +41,12 @@
 | Phase 0 — Documentation | ✅ Done | idea, architecture, database_schema, API_SPECIFICATION, CODE_GUIDELINES, security (14), architecture docs 01–19 |
 | Design system (DESIGN.md v2) | ✅ Done | Derived from the 21 Stitch screens; tokens implemented in Flutter |
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
-| **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on fixtures |
-| Wave 2 UI screens (~10) | 🟡 3 built (email sign-in/up, Settings, Resources) | Not yet designed in Stitch (DESIGN.md §15) |
-| Backend (FastAPI, Supabase, scheduler, AI, Google Calendar) | ✅ Phases 1–15 built | Auth, schedule, goals, roadmaps, resources, targets, tasks/focus, scheduler/rescheduling, preferences, sync, voice, timetable import, roadmap AI, Google Calendar (`89` unit tests; `v0.15.0` live integration blocked by `*.supabase.co:443` network TLS reset) |
-| CI/CD, environments, `test`/`dev` branches | 🟡 `test` active on GitHub | `feature/* → test → main` active (`89` backend unit + `31` Flutter tests); GitHub Actions CI & branch protection open |
+| **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on live APIs + offline cache |
+| Wave 2 UI screens & sheets | ✅ Core Wave 2 shipped | Email auth, Settings, Resources, Timetable/Roadmap/Voice/Integration/Analytics/Personalization/Notification sheets |
+| Backend (FastAPI, Supabase, scheduler, AI, integrations, hardening) | ✅ Phases 1–25 built | `uv run mypy app` (`164` files clean), `pytest tests/unit tests/security` (`184 passed`), live `test_profile_api.py` (`6 passed`), `flutter test` (`53 passed`) |
+| CI/CD, environments, `test`/`dev`/`main` branches | 🟡 `test`, `dev`, `main` synced at `v0.25.0` | `feature/* → test → dev → main` active; automated GitHub Actions CI & Phase 27–29 release pipeline next |
 
-**Rough overall progress toward V1 (IDEA.md §74): ~25 %.**
-How that number is derived: frontend UI ≈ 35 % of V1 effort and is ~70 % done (all 21/21 Wave 1 screens + foundation, Wave 2 untouched) → ~25 %; documentation is done but small in effort; backend, scheduler, AI, integrations, offline sync and hardening (≈ 65 %) are at 0 %. Treat it as an order of magnitude, not a metric.
-
-**Frontend-only progress (the current target): ~68 %** (21 of ~31 screens incl. Wave 2, foundation done).
+**Overall progress toward V1 (planning.md Phases 1–29): 25 / 29 phases complete (~86 %).** Remaining: Phase 26 (job scaling), Phase 27 (full integration/CI on `test`), Phase 28 (manual validation on `dev`), Phase 29 (production release).
 
 ---
 
@@ -165,8 +162,12 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 18 (new) | **Notion**: OAuth, shared item listing, `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`, Settings → Notion sheet | ✅ `feature/notion` — 117 unit + live `test_notion_api.py` + 33 Flutter tests pass |
 | 19 (new) | **YouTube**: server-key search + metadata with shared cache, SSRF-safe URL parsing, create-or-get video/playlist resources, enrichment, search sheet (Settings + goal detail) | ✅ `feature/youtube` — 142 unit + live `test_youtube_api.py` + 34 Flutter tests pass |
 | 20 | **Notifications**: outbox with dedupe/daily cap/quiet hours, feed + read/dismiss + preferences, replan and reconnect notices, Realtime, local reminders, bell + sheets | ✅ `feature/notifications` — 152 unit + live `test_notifications_api.py` + 36 Flutter tests pass |
-| 21–27 | Personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
-| 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
+| 21 | **Personalization**: `personalization_profiles` + `personalization_proposals`, bounded signals, `+18` soft scheduler bias, Settings → Adaptive personalization | ✅ `feature/personalization` — `163` unit + live `test_personalization_api.py` + `49` Flutter tests pass |
+| 22 | **Analytics & Dashboard**: `daily_analytics_snapshots`, `analytics.aggregate` job, `/dashboard` + `/analytics/overview`, Settings → Progress & analytics | ✅ `feature/analytics` — `164` unit + live `test_analytics_api.py` + `50` Flutter tests pass |
+| 23 | **Caching & Performance**: 4 composite/partial indexes, `UserScopedCache`, batched onboarding starter tasks, bulk `GET /roadmaps/items` | ✅ `feature/performance` — `166` unit + live `test_performance_api.py` + `50` Flutter tests pass |
+| 24 | **Security Hardening**: atomic `oauth_consumed_states`, IP rate-limited callbacks, Storage cleanup on delete, Flutter 401 refresh lock & `SheetTextControllerScope`, `pip-audit` clean | ✅ `feature/security-hardening` — `181` unit+security + live OAuth/delete + `52` Flutter tests pass |
+| 25 | **Observability**: `request_id`/`job_id` log correlation & redaction, `/internal/metrics`, optional `SENTRY_DSN`, `8s` `/ready` cold-connect timeout | ✅ `feature/observability` — `184` unit+security + `6` live `test_profile_api.py` + `53` Flutter tests pass |
+| 26–29 | Background job scaling, full integration on `test`, manual validation on `dev`, production release | ⬜ Up next (in progress) |
 
 ### 4.3 Process gaps vs PLANNING.md
 - PLANNING.md flow is `feature/* → test → dev → main`. **`test` and `dev` don't exist yet**; feature branches are currently merged straight into `main` (team decision for the frontend phase). Create `test`/`dev` before backend work starts.
