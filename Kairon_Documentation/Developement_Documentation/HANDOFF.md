@@ -61,7 +61,7 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 | Area | Status |
 |---|---|
-| Product and architecture documentation | ✅ Complete + versioned through `v0.13.0` (`Versions_Documentation/`) |
+| Product and architecture documentation | ✅ Complete + versioned through `v0.25.0` (`Versions_Documentation/`) |
 | Design system (DESIGN.md v2, derived from 21 Stitch screens) | ✅ Complete and implemented as Flutter tokens |
 | Flutter app: all 21 Stitch screens (S01–S21) | ✅ Built and wired to live FastAPI/Supabase APIs with offline cache & sync |
 | Wave 2 screens & sheets built | ✅ Email sign-in/up, Settings (Planning preferences & Google Calendar), Resources tab, manual fixed-schedule entry, S05 Timetable import review, S07 Voice Draft capture/review, S07 AI roadmap proposal/import review, roadmap steps & link sheets, rescheduling sheet |
@@ -75,8 +75,8 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 ### 3.3 Verification state
 
-- **Backend (Phase 15):** `uv run ruff format --check app tests` (`168` files), `uv run ruff check app tests`, `uv run mypy app` (`131` source files, `0` issues), `uv run pytest -q tests/unit` (`89 passed`), and live DB migration/RLS verified (`PG_RLS_VERIFIED_OK`). Live HTTPS integration suite (`test_google_calendar_api.py`) hit `WinError 10054` TLS reset on `*.supabase.co:443` and awaits network recovery to confirm live Auth flow end-to-end.
-- **Mobile & Web (Phase 15):** `flutter analyze` (`0` issues), `flutter test` (`31` tests passing, including Google Calendar connect/sync/disconnect at `360dp @ 1.3x`), `flutter build web --dart-define-from-file=env/dev.json` (`Built build\web`).
+- **Backend (Phase 25, `v0.25.0`):** `uv run ruff check app tests` clean, `uv run mypy app` (`164` source files, `0` issues), `uv run pytest -q tests/unit tests/security` (`184 passed`), `uvx pip-audit` (`0` vulnerabilities), and live Supabase DB + Auth integration (`KAIRON_TEST_ENV=real uv run pytest -q tests/integration/test_profile_api.py` — `6 passed`).
+- **Mobile & Web (Phase 25):** `flutter analyze` (`0` issues) and `flutter test` (`53` tests passing across first-run, offline sync, OAuth integrations, adaptive personalization, analytics, concurrent 401 refresh hardening, and observability telemetry).
 
 ---
 
@@ -95,7 +95,7 @@ mobile/lib/
 ├── core/
 | `core/` | `config/app_config.dart` · `networking/api_client.dart` · `routing/app_router.dart` · `storage/offline_store*` · `sync/sync_controller.dart` · `theme/` · `utilities/` |
 | `shared/widgets/` | `kairon_wordmark` · `or_divider` · `adaptive_banner` · `checklist_item_card` · `resource_item_tile` · `offline_sync_banner` · `not_yet_available` |
-| `features/` | `auth` (Supabase Google/email S01–S03) · `profile` (`ProfileRepository` + planning preferences) · `onboarding` (S04–S11 + API submit/job poll) · `schedule` (manual & S05 timetable PDF/image import) · `plan` (S13/S21 `ApiPlanRepository` + offline cache/outbox + reschedule sheet) · `today` (S12/S20 live changes) · `goals` (S14–S16 goals, roadmaps, weekly targets) · `tasks` (S17 + checklist + offline sync) · `focus_session` (S18–S19 server-backed sessions) · `voice` (S07 Whisper draft capture/preview) · `roadmaps` (S07 AI extraction & proposal review) · `resources` (Resources tab) · `settings` (Settings + planning preferences sheet) |
+| `features/` | `auth` (Supabase Google/email S01–S03) · `profile` (`ProfileRepository` + planning preferences) · `onboarding` (S04–S11 + API submit/job poll) · `schedule` (manual & S05 timetable PDF/image import) · `plan` (S13/S21 `ApiPlanRepository` + offline cache/outbox + reschedule sheet) · `today` (S12/S20 live changes) · `goals` (S14–S16 goals, roadmaps, weekly targets) · `tasks` (S17 + checklist + offline sync) · `focus_session` (S18–S19 server-backed sessions) · `voice` (S07 Whisper draft capture/preview) · `roadmaps` (S07 AI extraction & proposal review) · `resources` (Resources tab + YouTube search) · `notifications` (bell feed + preferences + local reminders + Realtime) · `personalization` (adaptive personalization sheet) · `analytics` (progress & analytics sheet) · `settings` (Settings + Google/GitHub/Notion/YouTube integrations) |
 ```
 
 ### 4.3 Routes
@@ -116,9 +116,9 @@ mobile/lib/
 | `<tab>/tasks/:taskId` | S17 inside Today/Plan/Goals |
 | `/focus/:sessionId` · `/sessions/:sessionId/summary` | S18, S19 (full screen) |
 
-### 4.4 Live repositories (fixture transition complete for Phases 1–13)
+### 4.4 Live repositories (fixture transition complete)
 
-All shipped Phase 1–15 flows now run against real FastAPI/Supabase implementations behind provider interfaces (`authRepositoryProvider`, `profileRepositoryProvider`, `calendarRepositoryProvider`, `timetableImportRepositoryProvider`, `goalsRepositoryProvider`, `taskRepositoryProvider`, `planRepositoryProvider`, `focusSessionRepositoryProvider`, `voiceRepositoryProvider`, `roadmapAiRepositoryProvider`, `integrationsRepositoryProvider`), backed by `OfflineStore` + `SyncController` for tasks, schedule, and profile.
+All shipped Phase 1–25 flows now run against real FastAPI/Supabase implementations behind provider interfaces (`authRepositoryProvider`, `profileRepositoryProvider`, `calendarRepositoryProvider`, `timetableImportRepositoryProvider`, `goalsRepositoryProvider`, `taskRepositoryProvider`, `planRepositoryProvider`, `focusSessionRepositoryProvider`, `voiceRepositoryProvider`, `roadmapAiRepositoryProvider`, `integrationsRepositoryProvider`, `notificationsRepositoryProvider`, `personalizationRepositoryProvider`, `analyticsRepositoryProvider`), backed by `OfflineStore` + `SyncController` for tasks, schedule, and profile.
 
 Remaining unbuilt actions still use `// shortcut:` comments that show `"… isn't available yet."` (`Select-String -Path mobile/lib/**/*.dart -Pattern "shortcut:"` or `grep -rn "shortcut:" mobile/lib`). Remove each `shortcut:` as its phase (16+) ships.
 
@@ -135,24 +135,25 @@ Remaining unbuilt actions still use `// shortcut:` comments that show `"… isn'
 
 ## 5. Backend (`backend/`) — implemented architecture
 
-### 5.1 Active modules (Phases 1–15 implemented; remaining folders ready for Phases 16+)
+### 5.1 Active modules (Phases 1–25 implemented)
 
 ```text
 backend/
 ├── .env            ← user's real secrets (git-ignored). NEVER read, print or commit.
 ├── .env.example    ← required keys only (committed)
 ├── app/
-│   ├── main.py, core/{config,database,auth,errors,logging,rate_limit,middleware}.py
-│   ├── shared/sync.py (versioning, If-Match, Idempotency-Key), api/v1/router.py, workers/runner.py
+│   ├── main.py, core/{config,context,database,auth,cache,errors,logging,rate_limit,middleware,telemetry}.py
+│   ├── shared/{ownership,pagination,sync,time}.py, api/v1/{health,router}.py, workers/runner.py
 │   └── modules/
-│       ├── Implemented: profile · onboarding · goals · roadmaps · resources · tasks · availability ·
-│       │                calendar · weekly_targets · progress · focus_sessions · scheduling (/engine) ·
-│       │                rescheduling · ai/{providers,prompts,schemas,roadmap_service} · files ·
-│       │                timetable_import · integrations (google_calendar) · audit · jobs
-│       └── Pending:     notifications · integrations/providers/{github,notion,youtube} · dashboard
+│       └── Implemented: profile · onboarding · goals · roadmaps · resources · tasks · availability ·
+│                        calendar · weekly_targets · progress · focus_sessions · scheduling (/engine) ·
+│                        rescheduling · ai/{providers,prompts,schemas,roadmap_service} · files ·
+│                        timetable_import · integrations/{google_calendar,github,notion,youtube} ·
+│                        automation · notifications · personalization · analytics · audit · jobs
 ├── tests/{unit,integration,contract,security,e2e,fixtures}
 └── scripts/
-supabase/migrations/20261203000001..20261205000005.sql
+supabase/migrations/20261203000001..20261205000013.sql
+workflows/n8n/{calendar-sync,github-sync,weekly-review}.json
 ```
 
 ### 5.2 Decisions (planning.md §9)
@@ -199,23 +200,23 @@ Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is
 
 ---
 
-## 6. Current State & Next Step (Phase 20 — Notifications, `planning.md` §35)
+## 6. Current State & Next Step (Phase 26 — Background Job Scaling, `planning.md` §41)
 
-> **Status 2026-12-05 (Phase 16):** Phases 1–16 are built and merged into `test` (`v0.16.0`); migrations `20261203000001`–`20261205000006` applied on dev Supabase. Phase 16 verification: `ruff`, `mypy app` (136 files), `pytest tests/unit` (**97 passed**), live `test_github_api.py` + `test_google_calendar_api.py` pass, `flutter analyze` clean, `flutter test` (**32 passed**). The Phase 15 live test was fixed (wrong routes, not the network) and passes.
+> **Status 2026-12-05 (Phases 21–25):** Phases 1–25 are complete (`v0.25.0`) and merged across `test` (`ce58e30`), `dev` (`54647d4`), and `main` (`945d14b`); migrations `20261203000001`–`20261205000013` are applied on dev Supabase. Releases: `Versions_Documentation/v0.1.0`..`v0.25.0`.
 >
-> **Recent milestones:** Phase 16 (`feature/github`) — `read:user` GitHub OAuth, repo links per goal, `github.sync` job writing deduped `github_commit` activity records, Settings → GitHub sheet, live S19 chip. Releases: `Versions_Documentation/v0.1.0`..`v0.16.0`.
+> **Phase 21 (`v0.21.0`):** `personalization_profiles` & `personalization_proposals`, bounded signal engine (`>= 5` sessions, `5..240m`, recency weights), `+18` soft scheduler bias, Settings → Adaptive personalization sheet.
+>
+> **Phase 22 (`v0.22.0`):** `daily_analytics_snapshots`, `analytics.aggregate` worker job, bounded `GET /dashboard` & `GET /analytics/overview`, Settings → Progress & analytics sheet.
+>
+> **Phase 23 (`v0.23.0`):** composite/partial DB indexes (`20261205000012`), `UserScopedCache`, batched onboarding starter tasks, bulk `GET /roadmaps/items`.
+>
+> **Phase 24 (`v0.24.0`):** Postgres `oauth_consumed_states` atomic replay protection, IP rate-limited callbacks, Storage file cleanup on `delete_account`, Flutter concurrent `401` refresh guard & `SheetTextControllerScope`, `pip-audit` clean, `tests/security/test_security_audit.py`.
+>
+> **Phase 25 (`v0.25.0`):** `request_id`/`job_id` JSON log correlation & redaction, `GET /api/v1/internal/metrics`, optional `SENTRY_DSN` for API/worker/Flutter, `8s` `/ready` cold-connect timeout.
 
-> **Phase 17 (`v0.17.0`):** `/internal/triggers/{github-sync,calendar-sync,weekly-review}` behind `INTERNAL_API_TOKEN`; workflows in `workflows/n8n/` (see its README). Jobs need the worker running: `uv run python -m app.workers.runner`.
+**Next step — Phase 26 (`planning.md` §41):** background job scaling (worker pools per job category, provider concurrency limits, backpressure, lease/heartbeat stuck-job recovery, dead-letter review), followed by Phases 27–29 (full integration on `test`, manual validation on `dev`, production release).
 
-> **Phase 18 (`v0.18.0`):** Notion OAuth + `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`; Settings → Notion sheet. Needs a Notion public integration (`NOTION_OAUTH_*`).
-
-> **Phase 19 (`v0.19.0`):** YouTube search/metadata with the server key and a shared `youtube_cache`, create-or-get video/playlist resources, enrichment of existing links; search sheet from Settings and goal detail. Needs `YOUTUBE_API_KEY`.
-
-> **Phase 20 (`v0.20.0`):** in-app notifications (`notify()` outbox with dedupe, 5/category/day, quiet hours in the profile timezone), `/notifications` feed + preferences, notices for weekly-review/calendar-sync replans and integrations needing reconnection, bell + feed sheet + Settings → Reminders & updates, Realtime while open, local session reminders (`flutter_local_notifications` ^21). Migrations through `20261205000009` applied on dev Supabase.
-
-**Next step — Phase 21 (`planning.md`):** personalization. Unwired notification producers (`missed_session`, `deadline_warning`) can ride on later phases.
-
-Still open externally: GitHub and Google OAuth apps (`GITHUB_OAUTH_*`, `GOOGLE_OAUTH_*`), live `GEMINI_API_KEY`/`GROQ_API_KEY` smoke test, GitHub branch protection.
+Still open externally: staging/production Supabase projects, GitHub/Google/Notion OAuth credentials (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`), `GEMINI_API_KEY` / `GROQ_API_KEY` / `YOUTUBE_API_KEY` / `SENTRY_DSN` production secrets, Android release signing keystore & Play SHA-1, GitHub branch protection.
 
 ---
 
