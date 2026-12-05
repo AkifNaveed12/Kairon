@@ -30,3 +30,4 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.24.0](v0.24.0-security-hardening.md) | 24 — Production security hardening | `feature/security-hardening` | 2026-12-05 |
 | [v0.25.0](v0.25.0-observability.md) | 25 — Observability | `feature/observability` | 2026-12-05 |
 | [v0.26.0](v0.26.0-job-scaling.md) | 26 — Background job scaling | `feature/job-scaling` | 2026-12-05 |
+| [v0.27.0](v0.27.0-integration.md) | 27 — Full integration gate on `test` | `feature/integration-gate` | 2026-12-05 |

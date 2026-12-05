@@ -8,6 +8,8 @@
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
+> **2026-12-05 — Phase 27 Full Integration on `test` (`v0.27.0` → `dev`):** `.github/workflows/ci.yml` CI pipeline, `tests/contract/test_openapi_contract.py` (60+ routes verified for `401`/envelope compliance + `/internal/*` hidden), `tests/e2e/test_critical_flow.py` (planning loop + 500-task benchmark), `mobile/env/example.json` updated with `SENTRY_DSN`, `uvx pip-audit` clean, and live regression suites (`analytics`, `personalization`, `performance`, `rescheduling`) passing. See `Versions_Documentation/v0.27.0-integration.md`.
+>
 > **2026-12-05 — Phase 26 Background Job Scaling (`v0.26.0` on `test`):** migration `20261205000014_job_scaling.sql` (`pool`, `lease_expires_at`, `heartbeat_at` + partial indexes), dedicated pool workers (`ai`, `imports`, `sync`, `notifications`, `default`), per-provider concurrency caps, per-pool queue backpressure, lease heartbeat renewal & stale recovery, poison-job dead-lettering, and `/internal/jobs/{stats,dead,{id}/requeue}`. See `Versions_Documentation/v0.26.0-job-scaling.md`.
 >
 > **2026-12-05 — Phase 25 Observability (`v0.25.0` on `test` → `main`):** `request_id`/`job_id` JSON log correlation with secret redaction, `/internal/metrics` (HTTP/scheduler/jobs/provider failures), optional `SENTRY_DSN` hooks for API/worker/Flutter, 8s `/ready` cold-connect handling, and failure drills verified. See `Versions_Documentation/v0.25.0-observability.md`.
@@ -170,7 +172,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 24 | **Security Hardening**: atomic `oauth_consumed_states`, IP rate-limited callbacks, Storage cleanup on delete, Flutter 401 refresh lock & `SheetTextControllerScope`, `pip-audit` clean | ✅ `feature/security-hardening` — `181` unit+security + live OAuth/delete + `52` Flutter tests pass |
 | 25 | **Observability**: `request_id`/`job_id` log correlation & redaction, `/internal/metrics`, optional `SENTRY_DSN`, `8s` `/ready` cold-connect timeout | ✅ `feature/observability` — `184` unit+security + `6` live `test_profile_api.py` + `53` Flutter tests pass |
 | 26 | **Background Job Scaling**: job `pool` routing, lease/heartbeat stale recovery, provider concurrency caps, backpressure, dead-letter review/requeue | ✅ `feature/job-scaling` — `190` unit+security + `3` live integration (`internal_triggers` + `scheduler`) tests pass |
-| 27–29 | Full integration on `test`, manual validation on `dev`, production release | ⬜ Up next |
+| 27 | **Full Integration on `test`**: GitHub Actions CI, OpenAPI/auth contract suite, critical E2E + 500-task scale benchmark, live cross-phase regression, `test` → `dev` | ✅ `feature/integration-gate` — `194` unit/security/contract/E2E + `4` live cross-phase integration + `pip-audit` clean |
+| 28–29 | Manual validation on `dev`, production release | ⬜ Up next |
 
 ### 4.3 Process gaps vs PLANNING.md
 - PLANNING.md flow is `feature/* → test → dev → main`. **`test` and `dev` don't exist yet**; feature branches are currently merged straight into `main` (team decision for the frontend phase). Create `test`/`dev` before backend work starts.

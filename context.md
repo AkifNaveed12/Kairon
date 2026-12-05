@@ -480,3 +480,11 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000014_job_scaling.sql, backend/app/{core/{config,telemetry}.py,modules/{jobs/{domain,models,schemas,service}.py,automation/{router,service}.py,timetable_import/service.py},workers/runner.py}, backend/tests/unit/test_job_scaling.py, API_SPECIFICATION.md §114.8, database_schema.md §32.9, PROGRESS.md, Versions_Documentation/{README,v0.26.0-job-scaling}.md.
+
+## 2026-12-05 — Backend Phase 27: Full integration gate (`feature/integration-gate` → `test` → `dev`)
+
+Changed:
+Added GitHub Actions CI workflow (`.github/workflows/ci.yml`), live OpenAPI & route auth/envelope contract test (`backend/tests/contract/test_openapi_contract.py`), critical planning-loop E2E + 500-task synthetic benchmark (`backend/tests/e2e/test_critical_flow.py`), and `SENTRY_DSN` in `mobile/env/example.json`. Verified `194` unit/security/contract/E2E tests, `uvx pip-audit` (0 vulnerabilities), and live cross-phase Supabase integration (`analytics`, `personalization`, `performance`, `rescheduling`).
+
+Affected:
+.github/workflows/ci.yml, backend/tests/{contract/test_openapi_contract.py,e2e/test_critical_flow.py}, mobile/env/example.json, PROGRESS.md, Versions_Documentation/{README,v0.27.0-integration}.md, context.md.
