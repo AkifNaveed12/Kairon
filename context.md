@@ -436,3 +436,15 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000012_performance_indexes.sql, backend/app/{core/cache.py,modules/{analytics/service.py,onboarding/service.py,profile/service.py,progress/service.py,roadmaps/{router,service}.py}}, backend/tests/{unit/test_performance.py,integration/test_performance_api.py}, mobile/lib/features/goals/data/goals_repository.dart, API_SPECIFICATION.md §114.5, database_schema.md §32.7, PROGRESS.md, Versions_Documentation/{README,v0.23.0-performance}.md.
+
+## 2026-12-05 — Backend Phase 24: Production Security Hardening (`feature/security-hardening`)
+
+Changed:
+Migration `20261205000013_security_hardening.sql` (`oauth_consumed_states`). Replaced process-local OAuth replay guard on Google/GitHub/Notion callbacks with atomic Postgres `consume_oauth_state`, added per-IP rate limiting on OAuth callback routes, added private Storage object cleanup in `profile/service.py` `delete_account` + `files/storage.py`. Hardened Flutter `ApiClient` against concurrent `401` refresh races and non-string field errors, bounded job/import polling loops, and fixed modal sheet `TextEditingController` disposal via `SheetTextControllerScope` (`kairon_sheet.dart`).
+
+Decisions:
+- Disposing modal sheet controllers inside a `StatefulWidget` wrapper (`SheetTextControllerScope`) rather than `.whenComplete(...)` avoids use-after-dispose crashes during modal exit animations (`tasks_focus_flow_test.dart`).
+- Added automated cross-endpoint security suite (`backend/tests/security/test_security_audit.py`) and Flutter client refresh race tests (`security_hardening_test.dart`); verified `uvx pip-audit` reports zero known CVEs.
+
+Affected:
+supabase/migrations/20261205000013_security_hardening.sql, backend/app/modules/{integrations/{security,service,github_service,notion_service,router}.py,files/storage.py,profile/service.py}, backend/tests/security/test_security_audit.py, mobile/lib/{core/networking/api_client.dart,shared/widgets/kairon_sheet.dart,features/{plan/data/plan_repository,schedule/data/timetable_import_repository,roadmaps/data/roadmap_ai_repository,focus_session/presentation/screens/session_summary_screen,goals/presentation/screens/{goals,step_detail}_screen,tasks/presentation/screens/task_detail_screen}.dart}, mobile/test/features/auth/security_hardening_test.dart, API_SPECIFICATION.md §114.6, database_schema.md §32.8, PROGRESS.md, Versions_Documentation/{README,v0.24.0-security-hardening}.md.

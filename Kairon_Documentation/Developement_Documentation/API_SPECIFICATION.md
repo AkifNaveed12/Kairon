@@ -3196,6 +3196,14 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.6 Phase 24 Security Hardening Controls
+
+- OAuth callbacks (`/integrations/{google-calendar,github,notion}/callback`) consume signed state nonces atomically in Postgres (`consume_oauth_state`) and apply IP rate limiting (`auth` category) so replays fail even across multiple workers.
+- `DELETE /api/v1/account` deletes stored files in Supabase Storage best-effort (`user-uploads` bucket) alongside auth-user cascade deletion.
+- Flutter `ApiClient` deduplicates concurrent `401` token refreshes (reusing already-rotated bearer tokens), bounds long-poll job loops, and safely coerces list-valued `fields` errors.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard

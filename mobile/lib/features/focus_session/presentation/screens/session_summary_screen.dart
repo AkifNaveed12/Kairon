@@ -11,6 +11,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/async_states.dart';
+import '../../../../shared/widgets/kairon_sheet.dart';
 import '../../../../shared/widgets/open_link.dart';
 import '../../../plan/data/plan_repository.dart';
 import '../../../plan/domain/plan_models.dart';
@@ -31,56 +32,58 @@ class SessionSummaryScreen extends ConsumerWidget {
   final FocusFinishResult? finishResult;
 
   void _openEditNoteSheet(BuildContext context, WidgetRef ref, FocusSessionRecord session, String? currentNote) {
-    final controller = TextEditingController(text: currentNote ?? '');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+      builder: (_) => SheetTextControllerScope(
+        initialText: currentNote ?? '',
+        builder: (sheetCtx, controller) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text('Edit session note', style: AppTypography.headlineSm),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLines: 4,
-              decoration: const InputDecoration(hintText: 'Capture where to pick up next time…'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: () async {
-                final trimmed = controller.text.trim();
-                final ok = await runGuarded(sheetCtx, () async {
-                  await ref.read(focusRepositoryProvider).updateNote(session.id, trimmed);
-                  ref.invalidate(focusSessionProvider(session.id));
-                  if (session.taskId != null) {
-                    ref.invalidate(taskDetailProvider(session.taskId!));
-                    ref.invalidate(tasksProvider);
-                  }
-                });
-                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
-              },
-              child: const Text('Save note'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              Text('Edit session note', style: AppTypography.headlineSm),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 4,
+                decoration: const InputDecoration(hintText: 'Capture where to pick up next time…'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () async {
+                  final trimmed = controller.text.trim();
+                  final ok = await runGuarded(sheetCtx, () async {
+                    await ref.read(focusRepositoryProvider).updateNote(session.id, trimmed);
+                    ref.invalidate(focusSessionProvider(session.id));
+                    if (session.taskId != null) {
+                      ref.invalidate(taskDetailProvider(session.taskId!));
+                      ref.invalidate(tasksProvider);
+                    }
+                  });
+                  if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+                child: const Text('Save note'),
+              ),
+            ],
+          ),
         ),
       ),
     );

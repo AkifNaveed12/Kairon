@@ -31,10 +31,10 @@ from app.modules.integrations.schemas import (
     SyncQueuedOut,
 )
 from app.modules.integrations.security import (
+    consume_oauth_state,
     create_oauth_state,
     decrypt_token,
     generate_pkce_pair,
-    verify_oauth_state,
 )
 from app.modules.integrations.service import _get_or_create_integration, _store_tokens
 from app.modules.jobs import service as jobs_service
@@ -93,7 +93,7 @@ async def start_connect(db: AsyncSession, user_id: UUID, *, adapter: GitHubPort)
 
 
 async def complete_callback(db: AsyncSession, *, code: str, state: str, adapter: GitHubPort) -> IntegrationOut:
-    user_id, verifier = verify_oauth_state(state, PROVIDER)
+    user_id, verifier = await consume_oauth_state(db, state, PROVIDER)
     client_id, client_secret, redirect_uri = _config()
     integration = await _get_or_create_integration(db, user_id, PROVIDER)
     try:

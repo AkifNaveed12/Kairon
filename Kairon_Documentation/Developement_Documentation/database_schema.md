@@ -1322,6 +1322,12 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.8 Phase 24 security tables (`20261205000013_security_hardening.sql`)
+
+- `public.oauth_consumed_states (nonce text pk, expires_at timestamptz)` with index `(expires_at)` and RLS enabled with zero client policies (server-only atomic single-use OAuth `state` guard across workers).
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.
