@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     upload_max_bytes: int = 10 * 1024 * 1024
     signed_url_expires_seconds: int = 60
     storage_bucket_uploads: str = "user-uploads"
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = Field(default="", repr=False)
+    google_oauth_redirect_uri: str = ""
 
     @field_validator("database_url")
     @classmethod

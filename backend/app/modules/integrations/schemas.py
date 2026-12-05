@@ -1,0 +1,43 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class IntegrationOut(BaseModel):
+    provider: str
+    status: str
+    external_account_id: str | None = None
+    scopes: list[str] = Field(default_factory=list)
+    last_synced_at: datetime | None = None
+    last_error: str | None = None
+
+
+class IntegrationsListOut(BaseModel):
+    items: list[IntegrationOut]
+
+
+class OAuthConnectOut(BaseModel):
+    authorization_url: str
+    state: str
+
+
+class GoogleSyncIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start: datetime | None = None
+    end: datetime | None = None
+    export_block_ids: list[UUID] = Field(default_factory=list, max_length=50)
+
+
+class GoogleSyncOut(BaseModel):
+    status: str
+    created: int = 0
+    updated: int = 0
+    deleted: int = 0
+    exported: int = 0
+
+
+class DisconnectOut(BaseModel):
+    provider: str
+    status: str

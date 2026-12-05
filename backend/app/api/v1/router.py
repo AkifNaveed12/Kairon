@@ -6,6 +6,7 @@ from app.modules.calendar.router import router as calendar_router
 from app.modules.files.router import router as files_router
 from app.modules.focus_sessions.router import router as focus_sessions_router
 from app.modules.goals.router import router as goals_router
+from app.modules.integrations.router import router as integrations_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.profile.router import router as profile_router
@@ -26,6 +27,7 @@ for module_router in (
     files_router,
     timetable_router,
     goals_router,
+    integrations_router,
     roadmaps_router,
     resources_router,
     weekly_targets_router,
