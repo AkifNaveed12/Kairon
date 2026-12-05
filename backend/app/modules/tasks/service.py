@@ -96,7 +96,7 @@ async def get_task(db: AsyncSession, user_id: UUID, task_id: UUID) -> Task:
     return await get_owned(db, Task, task_id, user_id, TASK_NOT_FOUND)
 
 
-async def create_task(db: AsyncSession, user_id: UUID, body: TaskCreate) -> Task:
+async def create_task(db: AsyncSession, user_id: UUID, body: TaskCreate, *, replan: bool = True) -> Task:
     goal_id = await _validate_links(
         db,
         user_id,
@@ -118,7 +118,7 @@ async def create_task(db: AsyncSession, user_id: UUID, body: TaskCreate) -> Task
         goal_id=task.goal_id,
         metadata={"original_estimate_minutes": task.original_estimate_minutes},
     )
-    if task.status in {"todo", "in_progress"} and task.remaining_minutes > 0:
+    if replan and task.status in {"todo", "in_progress"} and task.remaining_minutes > 0:  # bulk imports replan once
         from app.modules.rescheduling import service as rescheduling_service
 
         await rescheduling_service.trigger_for_mutation(
