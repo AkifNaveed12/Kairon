@@ -1,0 +1,62 @@
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import ForeignKey, func, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import Text
+
+from app.core.database import Base
+
+
+class Integration(Base):
+    """Mirrors supabase/migrations/20261205000005_integrations.sql."""
+
+    __tablename__ = "integrations"
+
+    __mapper_args__: dict[str, Any] = {"eager_defaults": True}
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID]
+    provider: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="disconnected")
+    external_account_id: Mapped[str | None] = mapped_column(default=None)
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    sync_cursor: Mapped[str | None] = mapped_column(default=None)
+    last_sync_at: Mapped[datetime | None] = mapped_column(default=None)
+    last_error: Mapped[str | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class IntegrationToken(Base):
+    """Encrypted OAuth tokens (never exposed to clients or logs)."""
+
+    __tablename__ = "integration_tokens"
+
+    __mapper_args__: dict[str, Any] = {"eager_defaults": True}
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    integration_id: Mapped[UUID] = mapped_column(ForeignKey("integrations.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID]
+    encrypted_access_token: Mapped[str]
+    encrypted_refresh_token: Mapped[str | None] = mapped_column(default=None)
+    expires_at: Mapped[datetime | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CalendarExportMapping(Base):
+    """Maps internal schedule blocks to Google Calendar event IDs for idempotent export."""
+
+    __tablename__ = "calendar_export_mappings"
+
+    __mapper_args__: dict[str, Any] = {"eager_defaults": True}
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID]
+    provider: Mapped[str]
+    schedule_block_id: Mapped[UUID] = mapped_column(ForeignKey("schedule_blocks.id", ondelete="CASCADE"))
+    external_event_id: Mapped[str]
+    last_exported_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -15,6 +15,9 @@ from app.core.logging import configure_logging
 from app.modules.ai import roadmap_service
 from app.modules.ai.providers.router import ModelRouter, get_model_router
 from app.modules.files.storage import PrivateStorageClient, get_storage_client
+from app.modules.integrations import service as integrations_service
+from app.modules.integrations.providers.google_calendar.adapter import get_google_calendar_adapter
+from app.modules.integrations.schemas import GoogleSyncIn
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.domain import SCHEDULE_STAGES
 from app.modules.jobs.models import Job
@@ -50,6 +53,11 @@ async def _execute_job(
             storage=storage or get_storage_client(),
             router=ai_router or get_model_router(),
         )
+    if job.type == "calendar.sync":
+        out_sync = await integrations_service.sync_google_calendar(
+            db, job.user_id, GoogleSyncIn(), adapter=get_google_calendar_adapter()
+        )
+        return out_sync.model_dump(mode="json")
 
     start_raw = payload.get("start")
     end_raw = payload.get("end")

@@ -18,6 +18,7 @@ from app.modules.calendar.models import CalendarEvent
 from app.modules.files.models import StoredFile
 from app.modules.focus_sessions.models import FocusSession
 from app.modules.goals.models import Goal
+from app.modules.integrations.models import Integration
 from app.modules.jobs.models import Job
 from app.modules.profile.models import Profile
 from app.modules.profile.preferences import PlanningPreferences, validate_preferences
@@ -109,10 +110,20 @@ _EXPORTED = (
 async def export_account(db: AsyncSession, user_id: UUID) -> dict[str, Any]:
     profile = await get_profile(db, user_id)
     jobs = (await db.execute(select(Job).where(Job.user_id == user_id).order_by(Job.created_at))).scalars()
+    integrations = (await db.execute(select(Integration).where(Integration.user_id == user_id))).scalars()
     return {
         "profile": ProfileOut.model_validate(profile).model_dump(mode="json"),
         "jobs": [
             {"id": str(j.id), "type": j.type, "status": j.status, "created_at": j.created_at.isoformat()} for j in jobs
+        ],
+        "integrations": [
+            {
+                "provider": i.provider,
+                "status": i.status,
+                "external_account_id": i.external_account_id,
+                "last_sync_at": i.last_sync_at.isoformat() if i.last_sync_at else None,
+            }
+            for i in integrations
         ],
         **{model.__tablename__: await _rows(db, model, user_id) for model in _EXPORTED},
     }

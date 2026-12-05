@@ -1,14 +1,14 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–14; `main` at `a8727cc` through Phase 13)
-**Current strategy:** **Backend Phases 1–14 complete (`feature/* → test → main`).** All 21 Wave 1 UI screens and Wave 2 AI/schedule/voice/offline sheets are wired to live FastAPI/Supabase APIs; Phase 15+ integrations continue from `planning.md`.
+**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–15; `main` at `384157f` through Phase 14)
+**Current strategy:** **Backend Phases 1–15 complete (`feature/* → test → main`).** Google Calendar OAuth, sync, outage/revocation handling, and Settings UI shipped behind `GoogleCalendarPort`; Phase 16+ integrations continue from `planning.md`.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
-> **2026-12-05 — backend Phases 2–14 complete (`v0.14.0` on `test`):** Phases 2–13 released through `main` (`a8727cc`), and Phase 14 (`feature/roadmap-ai`) added migration `20261205000004_roadmap_ai_proposals.sql`, `POST /api/v1/files`, `POST /api/v1/ai/extract-roadmap` (`roadmap.extract` background job + circular dependency/duplicate/URL sanitization + atomic transactional confirm via Phase 3–5 services), `POST /api/v1/ai/assistant` (`reschedule`/structured suggestions with authoritative deterministic scheduler), and S07 AI Roadmap Proposal & Import review sheet (`115` backend tests + `30` Flutter tests + `flutter build web` passing). See `Versions_Documentation/v0.14.0-roadmap-ai.md`.
+> **2026-12-05 — backend Phases 2–15 complete (`v0.15.0` on `test`):** Phases 2–14 released through `main` (`384157f`), and Phase 15 (`feature/google-calendar`) added migration `20261205000005_integrations.sql` (`integrations`, encrypted server-only `integration_tokens`, `calendar_export_mappings`), `HttpxGoogleCalendarAdapter` behind `GoogleCalendarPort`, signed PKCE `state`, sync with `410` cursor recovery & 1-time refresh, idempotent export, outage/revocation isolation, and Settings → Google Calendar UI (`89` unit + `31` Flutter tests + `flutter build web` + live DB migration/RLS verified; live Auth HTTPS test blocked by local `*.supabase.co:443` `WinError 10054`). See `Versions_Documentation/v0.15.0-google-calendar.md`.
 
 > Read this first if you are joining. It says what exists, what is fake on purpose, what is next, and where secrets will go.
 
@@ -23,8 +23,8 @@
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
 | **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on fixtures |
 | Wave 2 UI screens (~10) | 🟡 3 built (email sign-in/up, Settings, Resources) | Not yet designed in Stitch (DESIGN.md §15) |
-| Backend (FastAPI, Supabase, scheduler, AI) | ✅ Phases 1–14 complete | Auth, schedule, goals, roadmaps, resources, weekly targets, tasks/focus, scheduler V1, rescheduling, preferences, offline sync, voice input, timetable import, AI roadmap extraction & assistant (`115` tests) |
-| CI/CD, environments, `test`/`dev` branches | 🟡 `test` active on GitHub | `feature/* → test → main` active (`115` backend + `30` Flutter tests); GitHub Actions CI & branch protection open |
+| Backend (FastAPI, Supabase, scheduler, AI, Google Calendar) | ✅ Phases 1–15 built | Auth, schedule, goals, roadmaps, resources, targets, tasks/focus, scheduler/rescheduling, preferences, sync, voice, timetable import, roadmap AI, Google Calendar (`89` unit tests; `v0.15.0` live integration blocked by `*.supabase.co:443` network TLS reset) |
+| CI/CD, environments, `test`/`dev` branches | 🟡 `test` active on GitHub | `feature/* → test → main` active (`89` backend unit + `31` Flutter tests); GitHub Actions CI & branch protection open |
 
 **Rough overall progress toward V1 (IDEA.md §74): ~25 %.**
 How that number is derived: frontend UI ≈ 35 % of V1 effort and is ~70 % done (all 21/21 Wave 1 screens + foundation, Wave 2 untouched) → ~25 %; documentation is done but small in effort; backend, scheduler, AI, integrations, offline sync and hardening (≈ 65 %) are at 0 %. Treat it as an order of magnitude, not a metric.
@@ -139,7 +139,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 12 (new) | **Voice input**: `GroqProvider` (Whisper STT + LLM) & `GeminiProvider` fallback, `ModelRouter`, daily budgets, prompt injection guard, `/ai/voice/{transcribe,parse}` & proposals, S07 Voice Draft sheet | ✅ `feature/voice-input` — 109 backend & 28 Flutter tests pass; web build verified |
 | 13 (new) | **Timetable image/PDF import**: `files` & `timetable_imports` tables, private storage signed URLs, PNG/PDF security checks, SHA-256 dedupe, `GeminiProvider.analyze_document` (`timetable.extract` job), conflict review, atomic confirm/reject, S05 Import sheet | ✅ `feature/timetable-import` — 111 backend & 29 Flutter tests pass; web build verified |
 | 14 (new) | **AI roadmap extraction & assistant**: `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL guards, atomic confirm), `POST /ai/assistant`, S07 Proposal Review sheet | ✅ `feature/roadmap-ai` — 115 backend & 30 Flutter tests pass; web build verified |
-| 15–19 | Google Calendar, GitHub, n8n, Notion, YouTube | ⬜ Next |
+| 15 (new) | **Google Calendar integration**: `integrations`, `integration_tokens` (Fernet), `calendar_export_mappings`, PKCE/signed `state`, cursor sync + 1-time refresh, idempotent export, Settings UI | 🟡 `feature/google-calendar` — DB migration/RLS + 89 unit + 31 Flutter + web build pass (`test_google_calendar_api.py` pending `*.supabase.co:443` connectivity) |
+| 16–19 | GitHub, n8n, Notion, YouTube | ⬜ Next |
 | 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 

@@ -1269,6 +1269,12 @@ Never return token values through normal API responses.
 
 Prefer platform-managed secret storage or encryption mechanisms where available.
 
+## 32.1 Phase 15 Implemented Tables (`20261205000005_integrations.sql`)
+
+- `public.integrations`: `(id, user_id, provider, status, external_account_id, scopes, sync_cursor, last_sync_at, last_error, created_at, updated_at)` unique `(user_id, provider)`, `(user_id, provider)` index, `integrations_set_updated_at` trigger, owner-all RLS `(select auth.uid()) = user_id` `TO authenticated`.
+- `public.integration_tokens`: `(id, integration_id unique FK, user_id, encrypted_access_token, encrypted_refresh_token, expires_at, created_at, updated_at)` with `TOKEN_ENCRYPTION_KEY` Fernet ciphertext at rest and RLS enabled with **zero Data API client policies** so ciphertexts are unreachable to `anon`/`authenticated` clients.
+- `public.calendar_export_mappings`: `(id, user_id, provider, schedule_block_id FK, external_event_id, last_exported_at)` unique `(user_id, provider, schedule_block_id)` with owner-all RLS for idempotent Kairon → Google Calendar writes.
+
 ---
 
 # 33. Notifications

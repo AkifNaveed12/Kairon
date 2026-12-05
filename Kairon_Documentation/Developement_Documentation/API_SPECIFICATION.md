@@ -3025,6 +3025,14 @@ revoke provider access where supported
 
 Do not expose token values.
 
+## 111.1 Phase 15 Implemented Endpoints (Google Calendar Integration)
+
+- `GET /api/v1/integrations` → returns per-provider status metadata (`provider`, `status`, `external_account_id`, `scopes`, `last_synced_at`, `last_error`) — never exposes tokens.
+- `POST /api/v1/integrations/google-calendar/connect` → generates PKCE `S256` challenge + HMAC/JWT-signed single-use `state` (`OAUTH_STATE_SIGNING_KEY`, bound to `user_id`), returning `{ authorization_url, state }` with minimum scope `https://www.googleapis.com/auth/calendar.events`.
+- `GET /api/v1/integrations/google-calendar/callback` → validates single-use `state`, exchanges `code` + `code_verifier`, stores Fernet-encrypted tokens in `integration_tokens` (`TOKEN_ENCRYPTION_KEY`), and marks `connected`.
+- `POST /api/v1/integrations/google-calendar/sync` (`{ start?, end?, export_block_ids? }`) → auto-refreshes expired access tokens, falls back cleanly on `410` syncToken expiry, upserts normalized blocked events into `calendar_events` (`source: "google"`, `<= 24h` clamp, cancelled events deleted), triggers deterministic rescheduling once on changes, optionally exports schedule blocks idempotently via `calendar_export_mappings`, and isolates provider outages (`status: "error"`) or revocations (`409 REAUTHORIZATION_REQUIRED`) without disrupting local schedules.
+- `POST /api/v1/integrations/google-calendar/disconnect` → revokes Google token best-effort, deletes `integration_tokens` & export mappings, clears `sync_cursor`, and marks `disconnected`.
+
 ---
 
 # 112. GitHub Integration
