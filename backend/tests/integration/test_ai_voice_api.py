@@ -44,6 +44,11 @@ class _StubSTT:
     ) -> StructuredResult:
         raise NotImplementedError
 
+    async def analyze_document(
+        self, *, data: bytes, mime_type: str, system_prompt: str, user_prompt: str, model: str, max_tokens: int = 1600
+    ) -> StructuredResult:
+        raise NotImplementedError
+
 
 class _StubLLM:
     name = "groq"
@@ -60,6 +65,11 @@ class _StubLLM:
         self, *, system_prompt: str, user_data: str, model: str, max_tokens: int = 800
     ) -> StructuredResult:
         return StructuredResult(raw_text=self.payload, provider="groq", model="llama-test")
+
+    async def analyze_document(
+        self, *, data: bytes, mime_type: str, system_prompt: str, user_prompt: str, model: str, max_tokens: int = 1600
+    ) -> StructuredResult:
+        raise NotImplementedError
 
 
 async def test_voice_transcribe_parse_proposals_safety_and_budget(

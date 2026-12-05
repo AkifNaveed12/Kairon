@@ -75,3 +75,7 @@ class AIProvider(Protocol):
     async def generate_structured(
         self, *, system_prompt: str, user_data: str, model: str, max_tokens: int = 800
     ) -> StructuredResult: ...
+
+    async def analyze_document(
+        self, *, data: bytes, mime_type: str, system_prompt: str, user_prompt: str, model: str, max_tokens: int = 1600
+    ) -> StructuredResult: ...

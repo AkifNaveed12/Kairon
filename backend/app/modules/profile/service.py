@@ -15,6 +15,7 @@ from app.modules.ai.models import AIInteraction, AIProposal
 from app.modules.audit.models import AuditLog
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar.models import CalendarEvent
+from app.modules.files.models import StoredFile
 from app.modules.focus_sessions.models import FocusSession
 from app.modules.goals.models import Goal
 from app.modules.jobs.models import Job
@@ -26,6 +27,7 @@ from app.modules.resources.models import Resource, ResourceLink
 from app.modules.roadmaps.models import Roadmap, RoadmapItem, RoadmapItemPrerequisite
 from app.modules.scheduling.models import ScheduleBlock, ScheduleChange, ScheduleRun
 from app.modules.tasks.models import Task, TaskChecklistItem, TaskDependency
+from app.modules.timetable_import.models import TimetableImport
 from app.modules.weekly_targets.models import WeeklyTarget
 
 log = logging.getLogger(__name__)
@@ -99,6 +101,8 @@ _EXPORTED = (
     Job,
     AIInteraction,
     AIProposal,
+    StoredFile,
+    TimetableImport,
 )
 
 

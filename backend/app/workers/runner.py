@@ -12,17 +12,36 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import get_settings
 from app.core.database import get_sessionmaker
 from app.core.logging import configure_logging
+from app.modules.ai.providers.router import ModelRouter, get_model_router
+from app.modules.files.storage import PrivateStorageClient, get_storage_client
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.domain import SCHEDULE_STAGES
 from app.modules.jobs.models import Job
 from app.modules.rescheduling import service as rescheduling_service
 from app.modules.scheduling import service as scheduling_service
+from app.modules.timetable_import import service as timetable_service
 
 log = logging.getLogger(__name__)
 
 
-async def _execute_job(db: AsyncSession, job: Job) -> dict[str, object]:
+async def _execute_job(
+    db: AsyncSession,
+    job: Job,
+    *,
+    storage: PrivateStorageClient | None = None,
+    ai_router: ModelRouter | None = None,
+) -> dict[str, object]:
     payload = job.payload or {}
+    if job.type == "timetable.extract":
+        import_id = UUID(str(payload["import_id"]))
+        return await timetable_service.extract_timetable_job(
+            db,
+            job.user_id,
+            import_id,
+            storage=storage or get_storage_client(),
+            router=ai_router or get_model_router(),
+        )
+
     start_raw = payload.get("start")
     end_raw = payload.get("end")
     start = datetime.fromisoformat(start_raw) if isinstance(start_raw, str) else None
@@ -62,6 +81,8 @@ async def process_one(
     worker_id: str,
     *,
     job_id: UUID | None = None,
+    storage: PrivateStorageClient | None = None,
+    ai_router: ModelRouter | None = None,
 ) -> bool:
     """Claim and run at most one due queued job. Returns True if a job was processed."""
     async with sessionmaker.begin() as db:
@@ -69,17 +90,19 @@ async def process_one(
         if job is None:
             return False
         claimed_id = job.id
+        job_type = job.type
 
     try:
-        # Step cleanly through UI generation stages so clients polling GET /jobs/{id} see progress.
-        for stage in SCHEDULE_STAGES[:-1]:
-            async with sessionmaker.begin() as db:
-                row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
-                await jobs_service.set_stage(db, row, stage)
+        if job_type == "schedule.generate":
+            # Step cleanly through UI generation stages so clients polling GET /jobs/{id} see progress.
+            for stage in SCHEDULE_STAGES[:-1]:
+                async with sessionmaker.begin() as db:
+                    row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
+                    await jobs_service.set_stage(db, row, stage)
 
         async with sessionmaker.begin() as db:
             row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
-            result = await _execute_job(db, row)
+            result = await _execute_job(db, row, storage=storage, ai_router=ai_router)
             await jobs_service.mark_succeeded(db, row, result)
     except Exception as exc:
         log.exception("job failed", extra={"fields": {"job_id": str(claimed_id), "worker": worker_id}})
@@ -90,9 +113,14 @@ async def process_one(
     return True
 
 
-async def process_job_in_background(job_id: UUID) -> None:
-    """In-process runner triggered after `POST /onboarding/complete` if no external worker claimed it first."""
-    await process_one(get_sessionmaker(), f"api-bg-{os.getpid()}", job_id=job_id)
+async def process_job_in_background(
+    job_id: UUID,
+    *,
+    storage: PrivateStorageClient | None = None,
+    ai_router: ModelRouter | None = None,
+) -> None:
+    """In-process runner triggered after `POST /onboarding/complete` or `/timetable/import`."""
+    await process_one(get_sessionmaker(), f"api-bg-{os.getpid()}", job_id=job_id, storage=storage, ai_router=ai_router)
 
 
 async def run_worker(poll_seconds: float = 2.0, max_iterations: int | None = None) -> None:

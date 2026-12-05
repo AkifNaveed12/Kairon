@@ -2514,6 +2514,42 @@ error_code
 
 The extracted calendar events become normal database records after validation/confirmation.
 
+## 71.1 Phase 13 Implemented Tables (`20261205000003_files_timetable_imports.sql`)
+
+```sql
+public.files (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  storage_path text not null check (char_length(storage_path) between 1 and 500),
+  mime text not null check (mime in ('application/pdf', 'image/png', 'image/jpeg')),
+  size integer not null check (size > 0 and size <= 10485760),
+  sha256 text not null check (char_length(sha256) = 64),
+  status text not null default 'pending_upload'
+    check (status in ('pending_upload', 'uploaded', 'processed', 'failed', 'deleted')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+)
+-- index: files_user_sha256_idx (user_id, sha256)
+-- RLS: files_owner_all FOR ALL TO authenticated USING ((select auth.uid()) = user_id)
+
+public.timetable_imports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  file_id uuid not null references public.files(id) on delete cascade,
+  job_id uuid references public.jobs(id) on delete set null,
+  status text not null default 'processing'
+    check (status in ('processing', 'review_required', 'confirmed', 'rejected', 'failed')),
+  events jsonb not null default '[]'::jsonb check (jsonb_typeof(events) = 'array'),
+  errors jsonb not null default '[]'::jsonb check (jsonb_typeof(errors) = 'array'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+)
+-- index: timetable_imports_user_created_idx (user_id, created_at desc)
+-- RLS: timetable_imports_owner_all FOR ALL TO authenticated USING ((select auth.uid()) = user_id)
+```
+
+- Confirmed classes persist into `public.calendar_events` with `source = 'import'`, deterministic `external_id = 'timetable:<import_id>:<event_ref>'` (satisfying `calendar_events` `source = 'manual'` vs `external_id` invariant), weekly `recurrence_rule`, and single batch rescheduling.
+
 ---
 
 # 72. Schedule Versioning

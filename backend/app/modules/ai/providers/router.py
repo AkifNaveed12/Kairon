@@ -5,7 +5,7 @@ from app.modules.ai.providers.groq import GroqProvider
 
 
 class ModelRouter:
-    """Routes STT and structured LLM calls with provider fallback configured strictly via Settings (B6)."""
+    """Routes STT, structured LLM, and vision extraction calls configured strictly via Settings (B6)."""
 
     def __init__(
         self,
@@ -15,12 +15,16 @@ class ModelRouter:
         fallback_llm: AIProvider | None,
         fast_model: str,
         fallback_model: str,
+        vision_provider: AIProvider | None = None,
+        vision_model: str | None = None,
     ) -> None:
         self._stt = stt_provider
         self._primary = primary_llm
         self._fallback = fallback_llm
         self._fast_model = fast_model
         self._fallback_model = fallback_model
+        self._vision = vision_provider or fallback_llm
+        self._vision_model = vision_model or fallback_model
 
     async def transcribe(
         self, audio: bytes, *, mime_type: str, filename: str, language: str | None = None
@@ -44,6 +48,20 @@ class ModelRouter:
             except ProviderError as exc:
                 last_err = exc
         raise last_err or ProviderError("AI_PROVIDER_UNAVAILABLE", "Voice parsing is not configured.", status_code=503)
+
+    async def analyze_document(
+        self, *, data: bytes, mime_type: str, system_prompt: str, user_prompt: str, max_tokens: int = 1600
+    ) -> StructuredResult:
+        if self._vision is None:
+            raise ProviderError("AI_PROVIDER_UNAVAILABLE", "Vision extraction is not configured.", status_code=503)
+        return await self._vision.analyze_document(
+            data=data,
+            mime_type=mime_type,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=self._vision_model,
+            max_tokens=max_tokens,
+        )
 
 
 def get_model_router() -> ModelRouter:

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.modules.ai.router import router as ai_router
 from app.modules.availability.router import router as availability_router
 from app.modules.calendar.router import router as calendar_router
+from app.modules.files.router import router as files_router
 from app.modules.focus_sessions.router import router as focus_sessions_router
 from app.modules.goals.router import router as goals_router
 from app.modules.jobs.router import router as jobs_router
@@ -14,6 +15,7 @@ from app.modules.resources.router import router as resources_router
 from app.modules.roadmaps.router import router as roadmaps_router
 from app.modules.scheduling.router import router as scheduling_router
 from app.modules.tasks.router import router as tasks_router
+from app.modules.timetable_import.router import router as timetable_router
 from app.modules.weekly_targets.router import router as weekly_targets_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -21,6 +23,8 @@ for module_router in (
     profile_router,
     availability_router,
     calendar_router,
+    files_router,
+    timetable_router,
     goals_router,
     roadmaps_router,
     resources_router,
