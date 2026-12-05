@@ -47,6 +47,20 @@ class IntegrationToken(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class GitHubRepoLink(Base):
+    """Public repository counted toward a goal (Phase 16, 20261205000006_github.sql)."""
+
+    __tablename__ = "github_repo_links"
+
+    __mapper_args__: dict[str, Any] = {"eager_defaults": True}
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID]
+    goal_id: Mapped[UUID] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"))
+    repo_full_name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class CalendarExportMapping(Base):
     """Maps internal schedule blocks to Google Calendar event IDs for idempotent export."""
 
