@@ -2578,6 +2578,12 @@ The assistant proposes.
 
 The scheduler/service layer decides whether a change is valid.
 
+## 95.1 Phase 14 Implemented Planning Assistant (`POST /api/v1/ai/assistant`)
+
+- Accepts `{ message (2..2000), goal_id? }` + optional `Idempotency-Key`.
+- Enforces `ai_daily_requests_per_user`, isolates input inside `<untrusted_message>...</untrusted_message>`, validates strict `ModelAssistantOutput` (`extra="forbid"`), and persists actionable suggestions as `public.ai_proposals` (`source: "assistant"`, `status: "pending_confirmation"`).
+- `action.type = "reschedule"` creates an unapplied proposal; confirming via `POST /api/v1/ai/proposals/{id}/confirm` executes deterministic `rescheduling_service.reschedule` (scheduler stays authoritative).
+
 ---
 
 # 96. AI Goal Extraction
@@ -2672,6 +2678,13 @@ Response:
 ```
 
 The client reviews before persistence.
+
+## 98.1 Phase 14 Implemented Roadmap Extraction (`POST /api/v1/ai/extract-roadmap`) & Direct Private File Upload (`POST /api/v1/files`)
+
+- `POST /api/v1/files` (multipart `file`) validates PDF/PNG/JPEG via Phase 13 magic-byte, decompression-bomb, and active-content checks (`<= 10 MB`) and stores privately in `user-uploads`, returning `FileOut`.
+- `POST /api/v1/ai/extract-roadmap` accepts `{ goal_id?, goal?, text?, context?, file_id?, source_url? }`, checks daily budget + `http(s)` URL validity (`resources/domain`), and returns `202 Accepted` with `{ job_id, status: "queued" }`.
+- Worker `roadmap.extract` calls `ModelRouter` (document vision for `file_id` or structured LLM for notes), rejects prompt injection & circular `parent_ref`/`depends_on` graphs via `roadmaps/domain`, deduplicates repeated item titles and unsafe links, and saves an `ai_proposals` row (`proposal_type: "roadmap"`, `source: "roadmap_ai"`).
+- Confirming via `POST /api/v1/ai/proposals/{proposal_id}/confirm` (`Idempotency-Key`, optional `title`, `description`, `selected_refs`) atomically creates `Roadmap`, ordered nested `RoadmapItem`s, acyclic `RoadmapItemPrerequisite`s, and deduplicated `Resource` links via Phase 3–5 services.
 
 ---
 

@@ -1,14 +1,14 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–13; `main` at `5ad2cfc` through Phase 12)
-**Current strategy:** **Backend Phases 1–13 complete (`feature/* → test → main`).** All 21 Wave 1 UI screens and implemented Wave 2 sheets are wired to live FastAPI/Supabase APIs with local offline cache/sync; Phases 14+ continue from `planning.md`.
+**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–14; `main` at `a8727cc` through Phase 13)
+**Current strategy:** **Backend Phases 1–14 complete (`feature/* → test → main`).** All 21 Wave 1 UI screens and Wave 2 AI/schedule/voice/offline sheets are wired to live FastAPI/Supabase APIs; Phase 15+ integrations continue from `planning.md`.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
-> **2026-12-05 — backend Phases 2–13 complete (`v0.13.0` on `test`):** Phases 2–12 released through `main` (`5ad2cfc`), and Phase 13 (`feature/timetable-import`) added migration `20261205000003_files_timetable_imports.sql`, private storage & upload security validation (`POST /files/upload-url`, `GET /files/{id}/signed-url`), Gemini Vision document extraction (`timetable.extract` job), SHA-256 deduplication, conflict detection, atomic batch confirm/reject endpoints (`/api/v1/timetable/*`), and S05 Timetable Import & Extraction Review sheet (`111` backend tests + `29` Flutter tests + `flutter build web` passing). See `Versions_Documentation/v0.13.0-timetable-import.md`.
+> **2026-12-05 — backend Phases 2–14 complete (`v0.14.0` on `test`):** Phases 2–13 released through `main` (`a8727cc`), and Phase 14 (`feature/roadmap-ai`) added migration `20261205000004_roadmap_ai_proposals.sql`, `POST /api/v1/files`, `POST /api/v1/ai/extract-roadmap` (`roadmap.extract` background job + circular dependency/duplicate/URL sanitization + atomic transactional confirm via Phase 3–5 services), `POST /api/v1/ai/assistant` (`reschedule`/structured suggestions with authoritative deterministic scheduler), and S07 AI Roadmap Proposal & Import review sheet (`115` backend tests + `30` Flutter tests + `flutter build web` passing). See `Versions_Documentation/v0.14.0-roadmap-ai.md`.
 
 > Read this first if you are joining. It says what exists, what is fake on purpose, what is next, and where secrets will go.
 
@@ -23,8 +23,8 @@
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
 | **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on fixtures |
 | Wave 2 UI screens (~10) | 🟡 3 built (email sign-in/up, Settings, Resources) | Not yet designed in Stitch (DESIGN.md §15) |
-| Backend (FastAPI, Supabase, scheduler, AI) | ✅ Phases 1–13 complete | Auth, schedule, goals, roadmaps, resources, weekly targets, tasks/focus, scheduler V1, rescheduling, preferences, offline sync, voice input, timetable import (`111` tests) |
-| CI/CD, environments, `test`/`dev` branches | 🟡 `test` active on GitHub | `feature/* → test → main` active (`111` backend + `29` Flutter tests); GitHub Actions CI & branch protection open |
+| Backend (FastAPI, Supabase, scheduler, AI) | ✅ Phases 1–14 complete | Auth, schedule, goals, roadmaps, resources, weekly targets, tasks/focus, scheduler V1, rescheduling, preferences, offline sync, voice input, timetable import, AI roadmap extraction & assistant (`115` tests) |
+| CI/CD, environments, `test`/`dev` branches | 🟡 `test` active on GitHub | `feature/* → test → main` active (`115` backend + `30` Flutter tests); GitHub Actions CI & branch protection open |
 
 **Rough overall progress toward V1 (IDEA.md §74): ~25 %.**
 How that number is derived: frontend UI ≈ 35 % of V1 effort and is ~70 % done (all 21/21 Wave 1 screens + foundation, Wave 2 untouched) → ~25 %; documentation is done but small in effort; backend, scheduler, AI, integrations, offline sync and hardening (≈ 65 %) are at 0 %. Treat it as an order of magnitude, not a metric.
@@ -75,7 +75,7 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | S04 | Onboarding 1 — Domains | `/onboarding/domains` | ✅ | Multi-select, Continue disabled until ≥ 1 | — |
 | S05 | Onboarding 2 — Timetable | `/onboarding/timetable` | ✅ | Live recurring/one-off schedule CRUD, manual entry sheet, AND PDF/image timetable import + extraction review (`showTimetableImportSheet`) | — |
 | S06 | Onboarding 3 — Goals | `/onboarding/goals` | ✅ | Add/remove goals, category, date picker, priority; validated + trimmed | — |
-| S07 | Onboarding 4 — Roadmap | `/onboarding/roadmap` | ✅ | Goal selector, description (≤ 400), Voice Draft sheet (Whisper STT + LLM proposal review), saves roadmap draft | AI roadmap generation (`Phase 14`), step-by-step builder |
+| S07 | Onboarding 4 — Roadmap | `/onboarding/roadmap` | ✅ | Goal selector, description (≤ 400), Voice Draft sheet, AI stage structuring (`AI arranges into stages`), syllabus PDF/image/link import + Proposal Review sheet | Step-by-step builder |
 | S08 | Onboarding 5 — Resources | `/onboarding/resources` | ✅ | Add/remove, type chips; only http(s) becomes a link | Bulk link import |
 | S09 | Review & Confirm | `/onboarding/review` | ✅ | Built from live draft + live fixed schedule commitments (`CalendarRepository`); Edit reopens steps and returns | Save as draft |
 | S10 | Plan Generation | `/onboarding/generating` | ✅ | Submits `POST /onboarding/complete`, polls `GET /jobs/{id}` across the 5 `GenerationStage`s → pushes S11 (`extra: WeekPlan`), back asks confirm | Real job progress & stages |
@@ -138,8 +138,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 11 (new) | **Offline cache + sync queue**: `profiles.version`, `idempotency_records`, `updated_since` cursors, `If-Match`/`Idempotency-Key`, completion conflict merge, Flutter `OfflineStore` + `SyncController` + `OfflineSyncBanner` | ✅ `feature/offline-sync` — 103 backend & 26 Flutter tests pass; web build verified |
 | 12 (new) | **Voice input**: `GroqProvider` (Whisper STT + LLM) & `GeminiProvider` fallback, `ModelRouter`, daily budgets, prompt injection guard, `/ai/voice/{transcribe,parse}` & proposals, S07 Voice Draft sheet | ✅ `feature/voice-input` — 109 backend & 28 Flutter tests pass; web build verified |
 | 13 (new) | **Timetable image/PDF import**: `files` & `timetable_imports` tables, private storage signed URLs, PNG/PDF security checks, SHA-256 dedupe, `GeminiProvider.analyze_document` (`timetable.extract` job), conflict review, atomic confirm/reject, S05 Import sheet | ✅ `feature/timetable-import` — 111 backend & 29 Flutter tests pass; web build verified |
-| 14 | Roadmap AI (URL/text → proposal → user confirmation) | ⬜ Next |
-| 15–19 | Google Calendar, GitHub, n8n, Notion, YouTube | ⬜ |
+| 14 (new) | **AI roadmap extraction & assistant**: `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL guards, atomic confirm), `POST /ai/assistant`, S07 Proposal Review sheet | ✅ `feature/roadmap-ai` — 115 backend & 30 Flutter tests pass; web build verified |
+| 15–19 | Google Calendar, GitHub, n8n, Notion, YouTube | ⬜ Next |
 | 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 
