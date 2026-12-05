@@ -7,6 +7,7 @@ import '../features/goals/data/weekly_targets_repository.dart';
 import '../features/onboarding/presentation/controllers/onboarding_controller.dart';
 import '../features/plan/data/plan_repository.dart';
 import '../features/profile/data/profile_repository.dart';
+import '../features/settings/data/integrations_repository.dart';
 import '../features/tasks/data/task_repository.dart';
 
 /// Ends the session and drops every piece of user data held in memory and local cache,
@@ -18,6 +19,7 @@ Future<void> endSession(WidgetRef ref, {bool deleteAccount = false}) async {
   ref
     ..invalidate(onboardingControllerProvider)
     ..invalidate(profileProvider)
+    ..invalidate(integrationsProvider)
     ..invalidate(goalsProvider)
     ..invalidate(weeklyTargetsProvider)
     ..invalidate(tasksProvider)

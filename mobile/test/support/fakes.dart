@@ -5,6 +5,7 @@ import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/auth/domain/auth_models.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/settings/data/integrations_repository.dart';
 
 /// In-memory auth: accepts any well-formed credentials.
 class FakeAuthRepository implements AuthRepository {
@@ -147,4 +148,40 @@ class FakeWeeklyTargetsRepository implements WeeklyTargetsRepository {
         percent: 0,
         version: version,
       );
+}
+
+class FakeIntegrationsRepository implements IntegrationsRepository {
+  IntegrationStatusItem google = const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+  int syncCalls = 0;
+
+  @override
+  Future<List<IntegrationStatusItem>> fetchIntegrations() async => [
+    google,
+    const IntegrationStatusItem(provider: 'github', status: 'disconnected'),
+    const IntegrationStatusItem(provider: 'notion', status: 'disconnected'),
+    const IntegrationStatusItem(provider: 'youtube', status: 'disconnected'),
+  ];
+
+  @override
+  Future<String> connectGoogleCalendar() async {
+    google = const IntegrationStatusItem(provider: 'google_calendar', status: 'pending');
+    return 'https://accounts.google.com/o/oauth2/v2/auth?state=test-state';
+  }
+
+  @override
+  Future<GoogleSyncSummary> syncGoogleCalendar() async {
+    syncCalls++;
+    google = IntegrationStatusItem(
+      provider: 'google_calendar',
+      status: 'connected',
+      externalAccountId: 'google-user-123',
+      lastSyncedAt: DateTime.now(),
+    );
+    return const GoogleSyncSummary(status: 'completed', created: 2, updated: 1);
+  }
+
+  @override
+  Future<void> disconnectGoogleCalendar() async {
+    google = const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+  }
 }

@@ -8,6 +8,7 @@ import 'package:kairon/features/goals/data/goals_repository.dart';
 import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/settings/data/integrations_repository.dart';
 import 'package:kairon/features/tasks/data/task_repository.dart';
 
 import '../../support/fakes.dart';
@@ -26,6 +27,7 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
           profileRepositoryProvider.overrideWithValue(profileRepo),
+          integrationsRepositoryProvider.overrideWithValue(FakeIntegrationsRepository()),
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
           weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
