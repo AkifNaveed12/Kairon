@@ -484,12 +484,15 @@ class _PlanUpdatedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = changesAsync.isLoading && changesAsync.value == null;
     final allChanges = changesAsync.value ?? const <ScheduleChangeItem>[];
     final relevant = allChanges.where((c) => c.action != 'created').take(3).toList();
     final rows = relevant.isNotEmpty ? relevant : allChanges.take(3).toList();
-    final summaryText = rows.isNotEmpty
-        ? rows.first.reason
-        : 'Your remaining work stays balanced across open study slots while protecting fixed events and locked blocks.';
+    final summaryText = isLoading
+        ? 'Checking recent schedule adjustments…'
+        : rows.isNotEmpty
+            ? rows.first.reason
+            : 'Your remaining work stays balanced across open study slots while protecting fixed events and locked blocks.';
 
     Widget slotRow(ScheduleChangeItem item) {
       final start = item.afterStart ?? item.beforeStart;

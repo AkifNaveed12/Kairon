@@ -74,6 +74,7 @@ class _PlanningPreferencesFormState extends State<_PlanningPreferencesForm> {
     text: widget.initial.deepWorkDayMinutes.toString(),
   );
   String? _validationError;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -191,42 +192,51 @@ class _PlanningPreferencesFormState extends State<_PlanningPreferencesForm> {
         ),
         const SizedBox(height: AppSpacing.lg),
         const FieldLabel('Cutoff & sleep window'),
-        Row(
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: () => _pickTime(
-                  _draft.latestWorkTime,
-                  (v) => _draft = _draft.copyWith(latestWorkTime: v),
-                ),
-                icon: const Icon(Symbols.schedule, size: 18),
-                label: Text('Stop ${_draft.latestWorkTime}'),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               ),
+              onPressed: _submitting
+                  ? null
+                  : () => _pickTime(
+                      _draft.latestWorkTime,
+                      (v) => _draft = _draft.copyWith(latestWorkTime: v),
+                    ),
+              icon: const Icon(Symbols.schedule, size: 18),
+              label: Text('Stop work ${_draft.latestWorkTime}'),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: () => _pickTime(
-                  _draft.sleepStart,
-                  (v) => _draft = _draft.copyWith(sleepStart: v),
-                ),
-                icon: const Icon(Symbols.bedtime, size: 18),
-                label: Text('Sleep ${_draft.sleepStart}'),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               ),
+              onPressed: _submitting
+                  ? null
+                  : () => _pickTime(
+                      _draft.sleepStart,
+                      (v) => _draft = _draft.copyWith(sleepStart: v),
+                    ),
+              icon: const Icon(Symbols.bedtime, size: 18),
+              label: Text('Sleep ${_draft.sleepStart}'),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: () => _pickTime(
-                  _draft.sleepEnd,
-                  (v) => _draft = _draft.copyWith(sleepEnd: v),
-                ),
-                icon: const Icon(Symbols.wb_sunny, size: 18),
-                label: Text('Wake ${_draft.sleepEnd}'),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               ),
+              onPressed: _submitting
+                  ? null
+                  : () => _pickTime(
+                      _draft.sleepEnd,
+                      (v) => _draft = _draft.copyWith(sleepEnd: v),
+                    ),
+              icon: const Icon(Symbols.wb_sunny, size: 18),
+              label: Text('Wake ${_draft.sleepEnd}'),
             ),
           ],
         ),
@@ -251,16 +261,23 @@ class _PlanningPreferencesFormState extends State<_PlanningPreferencesForm> {
         ],
         const SizedBox(height: AppSpacing.lg),
         FilledButton(
-          onPressed: () async {
-            final candidate = _buildCandidate();
-            final err = candidate.validate();
-            if (err != null) {
-              setState(() => _validationError = err);
-              return;
-            }
-            await widget.onSaved(candidate);
-          },
-          child: const Text('Save preferences'),
+          onPressed: _submitting
+              ? null
+              : () async {
+                  final candidate = _buildCandidate();
+                  final err = candidate.validate();
+                  if (err != null) {
+                    setState(() => _validationError = err);
+                    return;
+                  }
+                  setState(() => _submitting = true);
+                  try {
+                    await widget.onSaved(candidate);
+                  } finally {
+                    if (mounted) setState(() => _submitting = false);
+                  }
+                },
+          child: Text(_submitting ? 'Saving…' : 'Save preferences'),
         ),
       ],
     );
