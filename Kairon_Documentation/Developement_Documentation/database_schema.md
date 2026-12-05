@@ -1310,6 +1310,12 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.6 Phase 22 tables (`20261205000011_analytics.sql`)
+
+- `public.daily_analytics_snapshots (user_id ref auth.users cascade, metric_date, timezone, planned_minutes, actual_minutes, available_minutes, completed_sessions, missed_sessions, rescheduled_sessions, computed_at)` composite primary key `(user_id, metric_date)`, descending index `(user_id, metric_date desc)`, owner-all RLS (`to authenticated`, `(select auth.uid()) = user_id`). In `/account/export`.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.

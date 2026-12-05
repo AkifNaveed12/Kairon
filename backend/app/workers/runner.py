@@ -14,6 +14,7 @@ from app.core.database import get_sessionmaker
 from app.core.logging import configure_logging
 from app.modules.ai import roadmap_service
 from app.modules.ai.providers.router import ModelRouter, get_model_router
+from app.modules.analytics import service as analytics_service
 from app.modules.files.storage import PrivateStorageClient, get_storage_client
 from app.modules.integrations import github_service, notion_service
 from app.modules.integrations import service as integrations_service
@@ -66,6 +67,9 @@ async def _execute_job(
     if job.type == notion_service.JOB_TYPE:
         out_import = await notion_service.run_import(db, job.user_id, dict(payload), adapter=get_notion_adapter())
         return out_import.model_dump(mode="json")
+    if job.type == analytics_service.JOB_TYPE:
+        days_updated = await analytics_service.aggregate_snapshots(db, job.user_id)
+        return {"days_updated": days_updated}
 
     start_raw = payload.get("start")
     end_raw = payload.get("end")

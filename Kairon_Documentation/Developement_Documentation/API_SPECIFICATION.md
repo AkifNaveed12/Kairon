@@ -3181,6 +3181,14 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.4 Phase 22 Implemented Endpoints (Analytics & Dashboard)
+
+- `GET /api/v1/dashboard?date=YYYY-MM-DD` → `{ date, timezone, schedule, next_tasks, active_goals, weekly_targets, progress, notifications }` in bounded queries (no N+1).
+- `GET /api/v1/analytics/overview?days=1–90&end_date=YYYY-MM-DD` → `{ start_date, end_date, timezone, planned_minutes, actual_minutes, available_minutes, completion_rate, schedule_adherence, utilization_rate, completed_sessions, missed_sessions, rescheduled_sessions, actual_minutes_trend_percent, daily, goals }` read from `daily_analytics_snapshots`.
+- `POST /api/v1/analytics/refresh?async=false|true` → synchronously recomputes 30-day snapshots or enqueues an idempotent `analytics.aggregate` background job.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard

@@ -411,3 +411,16 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000010_personalization.sql, backend/app/{api/v1/router.py,modules/{personalization/*,scheduling/{service.py,engine/{types,allocator}.py},profile/service.py}}, backend/tests/{unit/test_personalization.py,integration/test_personalization_api.py}, mobile/{lib/{app/session.dart,features/{personalization/*,settings/presentation/screens/settings_screen.dart}},test/{support/fakes.dart,features/personalization/personalization_test.dart}}, API_SPECIFICATION.md §114.3, database_schema.md §32.5, PROGRESS.md, Versions_Documentation/{README,v0.21.0-personalization}.md.
+
+## 2026-12-05 — Backend Phase 22: Analytics & Dashboard (`feature/analytics`)
+
+Changed:
+Migration `20261205000011_analytics.sql` (`daily_analytics_snapshots` keyed by `(user_id, metric_date)` with owner RLS). New `app/modules/analytics/` (`domain.py` local-date bucketing + trend math, `service.py` bounded snapshot aggregator + `get_dashboard` / `get_overview`, `router.py`), worker `analytics.aggregate` job (`workers/runner.py`), `/account/export` integration. Flutter `features/analytics/` + Settings → Progress & analytics sheet (`analytics_sheet.dart`) + `session.dart` invalidation.
+
+Decisions:
+- Pre-aggregate daily planned/actual/available minutes and session counts into `daily_analytics_snapshots` with 5-minute freshness fallback and worker job support instead of recomputing full history per request.
+- Bucket dates in the user's configured IANA timezone (`local_date`) and return `None` for trend percentage when previous baseline is zero (`doc 17 §21`).
+- Keep `GET /progress/summary` contract untouched while serving rich snapshots via `GET /dashboard` and `GET /analytics/overview`.
+
+Affected:
+supabase/migrations/20261205000011_analytics.sql, backend/app/{api/v1/router.py,workers/runner.py,modules/{analytics/*,profile/service.py}}, backend/tests/{unit/test_analytics.py,integration/test_analytics_api.py}, mobile/{lib/{app/session.dart,features/{analytics/*,settings/presentation/screens/settings_screen.dart}},test/{support/fakes.dart,features/analytics/analytics_test.dart,features/settings/google_calendar_integration_test.dart}}, API_SPECIFICATION.md §114.4, database_schema.md §32.6, PROGRESS.md, Versions_Documentation/{README,v0.22.0-analytics}.md.

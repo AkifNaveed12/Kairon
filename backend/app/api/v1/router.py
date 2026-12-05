@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.modules.ai.router import router as ai_router
+from app.modules.analytics.router import router as analytics_router
 from app.modules.automation.router import router as automation_router
 from app.modules.availability.router import router as availability_router
 from app.modules.calendar.router import router as calendar_router
@@ -45,5 +46,6 @@ for module_router in (
     automation_router,
     notifications_router,
     personalization_router,
+    analytics_router,
 ):
     api_router.include_router(module_router)
