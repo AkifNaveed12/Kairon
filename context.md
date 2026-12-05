@@ -460,3 +460,11 @@ Decisions:
 
 Affected:
 backend/app/{core/{config,context,logging,middleware,telemetry}.py,main.py,api/v1/health.py,workers/runner.py,modules/{automation/router.py,scheduling/service.py,ai/providers/router.py}}, backend/tests/unit/test_observability.py, mobile/{lib/{main.dart,core/{config/env.dart,telemetry/app_telemetry.dart}},test/core/observability_test.dart}, API_SPECIFICATION.md §114.7, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.25.0-observability}.md.
+
+## 2026-12-05 — Pre-Phase-26 handoff & status synchronization (`docs/pre-phase-26-handoff`)
+
+Changed:
+Synchronized `HANDOFF.md`, `PROGRESS.md`, and `context.md` ahead of Phases 26–29 so verification counts (`184` backend unit+security tests, `164` mypy files, `6` live `test_profile_api.py` tests, `53` Flutter tests), active backend modules (`1..25`), migrations (`20261203000001..20261205000013`), Flutter feature modules, and next-step status (`Phase 26`) match the code on `main`. Note: `planning.md` defines Phases 1–29 (no Phase 30).
+
+Affected:
+Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md, context.md.
