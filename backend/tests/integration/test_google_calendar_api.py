@@ -12,15 +12,17 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from app.core.config import get_settings
+from app.modules.integrations.providers.errors import (
+    ProviderUnavailableError,
+    ReauthRequiredError,
+    SyncCursorExpiredError,
+)
 from app.modules.integrations.providers.google_calendar.adapter import (
     GOOGLE_CALENDAR_SCOPE,
     GoogleSyncPage,
     HttpxGoogleCalendarAdapter,
     NormalizedGoogleEvent,
     OAuthTokenBundle,
-    ProviderUnavailableError,
-    ReauthRequiredError,
-    SyncCursorExpiredError,
 )
 from app.modules.integrations.router import get_google_calendar_adapter
 from tests.conftest import REAL_ENV

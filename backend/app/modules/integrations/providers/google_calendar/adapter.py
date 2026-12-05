@@ -6,27 +6,17 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.modules.integrations.providers.errors import (
+    ProviderUnavailableError,
+    ReauthRequiredError,
+    SyncCursorExpiredError,
+)
+
 GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 _AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 _OAUTH_EXCHANGE_URL = "https://oauth2.googleapis.com/token"  # noqa: S105
 _REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
 _EVENTS_ENDPOINT = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
-
-
-class IntegrationProviderError(Exception):
-    """Base error for external integration failures."""
-
-
-class ReauthRequiredError(IntegrationProviderError):
-    """Raised when Google rejects/revokes credentials (401/invalid_grant)."""
-
-
-class SyncCursorExpiredError(IntegrationProviderError):
-    """Raised when Google returns 410 Gone for an obsolete syncToken."""
-
-
-class ProviderUnavailableError(IntegrationProviderError):
-    """Raised on upstream 429/5xx/timeouts so local planning stays isolated."""
 
 
 @dataclass(frozen=True)

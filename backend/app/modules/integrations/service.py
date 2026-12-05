@@ -8,13 +8,15 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.calendar.models import CalendarEvent
 from app.modules.integrations.models import CalendarExportMapping, Integration, IntegrationToken
+from app.modules.integrations.providers.errors import (
+    ProviderUnavailableError,
+    ReauthRequiredError,
+    SyncCursorExpiredError,
+)
 from app.modules.integrations.providers.google_calendar.adapter import (
     GOOGLE_CALENDAR_SCOPE,
     GoogleCalendarPort,
     OAuthTokenBundle,
-    ProviderUnavailableError,
-    ReauthRequiredError,
-    SyncCursorExpiredError,
 )
 from app.modules.integrations.schemas import (
     DisconnectOut,
