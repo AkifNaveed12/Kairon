@@ -12,6 +12,7 @@ import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/goals/presentation/screens/step_detail_screen.dart';
 import 'package:kairon/features/plan/data/plan_repository.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/settings/data/integrations_repository.dart';
 import 'package:kairon/features/tasks/data/task_repository.dart';
 import 'package:kairon/features/tasks/presentation/screens/task_detail_screen.dart';
 import 'package:kairon/shared/widgets/checklist_item_card.dart';
@@ -36,6 +37,13 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(412, 915));
     final tasksRepo = FixtureTaskRepository();
     final focusRepo = FixtureFocusRepository(tasksRepo);
+    final integrations = FakeIntegrationsRepository()
+      ..github = const IntegrationStatusItem(provider: 'github', status: 'connected')
+      ..githubActivity = GitHubActivity(
+        commitCount: 2,
+        repos: const ['octo/kairon'],
+        recent: [GitHubCommitItem(repo: 'octo/kairon', message: 'Add AVL rotate', occurredAt: DateTime.now())],
+      );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -45,6 +53,7 @@ void main() {
           weeklyTargetsRepositoryProvider.overrideWithValue(FakeWeeklyTargetsRepository()),
           taskRepositoryProvider.overrideWithValue(tasksRepo),
           focusRepositoryProvider.overrideWithValue(focusRepo),
+          integrationsRepositoryProvider.overrideWithValue(integrations),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
         ],
@@ -101,6 +110,12 @@ void main() {
     // S19 summary reads finished session and persists edited session note.
     expect(find.byType(SessionSummaryScreen), findsOneWidget);
     expect(focusRepo.sessions.values.single.status, 'finished');
+    await tester.scrollUntilVisible(
+      find.text('GitHub activity · 2 commits pushed'),
+      250,
+      scrollable: find.descendant(of: find.byType(SessionSummaryScreen), matching: find.byType(Scrollable)).first,
+    );
+    expect(find.text('to octo/kairon · just now'), findsOneWidget);
     await scrollAndTap<SessionSummaryScreen>(tester, find.text('Edit'));
     await tester.enterText(find.byType(TextField), 'Pick up with AVL balance factor tomorrow.');
     await tester.tap(find.widgetWithText(FilledButton, 'Save note'));

@@ -152,12 +152,15 @@ class FakeWeeklyTargetsRepository implements WeeklyTargetsRepository {
 
 class FakeIntegrationsRepository implements IntegrationsRepository {
   IntegrationStatusItem google = const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+  IntegrationStatusItem github = const IntegrationStatusItem(provider: 'github', status: 'disconnected');
   int syncCalls = 0;
+  List<GitHubRepoLink> githubLinks = [];
+  GitHubActivity githubActivity = const GitHubActivity(commitCount: 0, repos: [], recent: []);
 
   @override
   Future<List<IntegrationStatusItem>> fetchIntegrations() async => [
     google,
-    const IntegrationStatusItem(provider: 'github', status: 'disconnected'),
+    github,
     const IntegrationStatusItem(provider: 'notion', status: 'disconnected'),
     const IntegrationStatusItem(provider: 'youtube', status: 'disconnected'),
   ];
@@ -183,5 +186,38 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
   @override
   Future<void> disconnectGoogleCalendar() async {
     google = const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+  }
+
+  @override
+  Future<String> connectGitHub() async {
+    github = const IntegrationStatusItem(provider: 'github', status: 'pending');
+    return 'https://github.com/login/oauth/authorize?state=test-state';
+  }
+
+  @override
+  Future<GitHubSyncSummary> syncGitHub() async {
+    syncCalls++;
+    return const GitHubSyncSummary(status: 'completed', imported: 3, missingRepos: ['octo/old']);
+  }
+
+  @override
+  Future<List<String>> fetchGitHubRepos() async => ['octo/kairon', 'octo/old'];
+
+  @override
+  Future<List<GitHubRepoLink>> fetchGitHubLinks() async => githubLinks;
+
+  @override
+  Future<List<GitHubRepoLink>> setGitHubLinks(String goalId, List<String> repos) async {
+    githubLinks = [...githubLinks.where((l) => l.goalId != goalId), for (final r in repos) (goalId: goalId, repo: r)];
+    return githubLinks;
+  }
+
+  @override
+  Future<GitHubActivity> fetchGitHubActivity({required DateTime since}) async => githubActivity;
+
+  @override
+  Future<void> disconnectGitHub() async {
+    github = const IntegrationStatusItem(provider: 'github', status: 'disconnected');
+    githubLinks = [];
   }
 }
