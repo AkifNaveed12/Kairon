@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/networking/api_client.dart';
+import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
 import '../../goals/data/goals_repository.dart';
 import '../../goals/domain/goal_models.dart';
@@ -39,20 +40,30 @@ abstract interface class PlanRepository {
   });
 }
 
-final planRepositoryProvider = Provider<PlanRepository>((ref) => ApiPlanRepository(ref.watch(apiClientProvider)));
+final planRepositoryProvider = Provider<PlanRepository>(
+  (ref) => ApiPlanRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
+);
 
-final todayPlanProvider = FutureProvider.autoDispose<TodayPlan>((ref) => ref.watch(planRepositoryProvider).today());
-final weekPlanProvider = FutureProvider.family.autoDispose<WeekPlan, DateTime>(
-  (ref, weekStart) => ref.watch(planRepositoryProvider).week(weekStart),
-);
-final scheduleChangesProvider = FutureProvider.autoDispose<List<ScheduleChangeItem>>(
-  (ref) => ref.watch(planRepositoryProvider).changes(),
-);
+final todayPlanProvider = FutureProvider.autoDispose<TodayPlan>((ref) {
+  ref.watch(syncControllerProvider.select((s) => s.syncRevision));
+  return ref.watch(planRepositoryProvider).today();
+});
+final weekPlanProvider = FutureProvider.family.autoDispose<WeekPlan, DateTime>((ref, weekStart) {
+  ref.watch(syncControllerProvider.select((s) => s.syncRevision));
+  return ref.watch(planRepositoryProvider).week(weekStart);
+});
+final scheduleChangesProvider = FutureProvider.autoDispose<List<ScheduleChangeItem>>((ref) {
+  ref.watch(syncControllerProvider.select((s) => s.syncRevision));
+  return ref.watch(planRepositoryProvider).changes();
+});
 
 class ApiPlanRepository implements PlanRepository {
-  ApiPlanRepository(this._api);
+  ApiPlanRepository(this._api, [this._sync]);
 
   final Dio _api;
+  final SyncController? _sync;
+
+  static const _todayCacheKey = 'today_plan';
 
   @override
   Stream<GenerationProgress> generate(OnboardingDraft draft) async* {
@@ -98,35 +109,67 @@ class ApiPlanRepository implements PlanRepository {
   }
 
   @override
-  Future<TodayPlan> today() => _guard(() async {
+  Future<TodayPlan> today() async {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final tomorrowEnd = todayStart.add(const Duration(days: 2));
-    final (schedRes, changesRes) = await (
-      _api.get<Map<String, dynamic>>(
-        '/schedule',
-        queryParameters: {'start': todayStart.toUtc().toIso8601String(), 'end': tomorrowEnd.toUtc().toIso8601String()},
-      ),
-      _api.get<Map<String, dynamic>>('/schedule/changes', queryParameters: {'limit': 15}),
-    ).wait;
+    try {
+      final responses = await Future.wait<Response<Map<String, dynamic>>>([
+        _api.get<Map<String, dynamic>>(
+          '/schedule',
+          queryParameters: {'start': todayStart.toUtc().toIso8601String(), 'end': tomorrowEnd.toUtc().toIso8601String()},
+        ),
+        _api.get<Map<String, dynamic>>('/schedule/changes', queryParameters: {'limit': 15}),
+      ]);
+      final schedRes = responses[0];
+      final changesRes = responses[1];
 
-    final parsedChanges = _parseChanges(changesRes.data!);
+      final schedData = schedRes.data!;
+      final changesData = changesRes.data!;
+      final syncedAt = schedData['synced_at'] != null
+          ? DateTime.parse(schedData['synced_at'] as String).toUtc()
+          : DateTime.now().toUtc();
+      await _sync?.writeCache(
+        _todayCacheKey,
+        {'sched': schedData, 'changes': changesData},
+        serverSyncedAt: syncedAt,
+      );
+      _sync?.recordOnlineSuccess(serverSyncedAt: syncedAt);
+      return _todayFromRaw(todayStart, now, schedData, changesData);
+    } on DioException catch (dioErr) {
+      if (isNetworkDioError(dioErr)) {
+        _sync?.recordNetworkFailure();
+        final cached = await _sync?.readCache(_todayCacheKey);
+        if (cached != null) {
+          return _todayFromRaw(
+            todayStart,
+            now,
+            Map<String, dynamic>.from(cached.payload['sched'] as Map),
+            Map<String, dynamic>.from(cached.payload['changes'] as Map),
+          );
+        }
+      }
+      throw ApiException.fromDio(dioErr);
+    }
+  }
+
+  static TodayPlan _todayFromRaw(
+    DateTime todayStart,
+    DateTime now,
+    Map<String, dynamic> sched,
+    Map<String, dynamic> changes,
+  ) {
+    final parsedChanges = _parseChanges(changes);
     final adaptiveChanges = parsedChanges.where((c) => c.action != 'created').toList();
     final highlightChanges = adaptiveChanges.isNotEmpty ? adaptiveChanges : parsedChanges;
     final movedBlockIds = {
       for (final c in parsedChanges)
         if ((c.action == 'moved' || c.action == 'resized') && c.blockId != null) c.blockId!,
     };
-    final latestRun = schedRes.data!['latest_run'] as Map<String, dynamic>?;
+    final latestRun = sched['latest_run'] as Map<String, dynamic>?;
     final warnings = (latestRun?['warnings'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
 
-    final days = _buildDays(
-      todayStart,
-      2,
-      schedRes.data!,
-      markCurrentNow: now,
-      movedBlockIds: movedBlockIds,
-    );
+    final days = _buildDays(todayStart, 2, sched, markCurrentNow: now, movedBlockIds: movedBlockIds);
     final leadReason = highlightChanges.isNotEmpty
         ? highlightChanges.first.reason
         : (warnings.isNotEmpty ? warnings.first['message'] as String? : null);
@@ -145,33 +188,74 @@ class ApiPlanRepository implements PlanRepository {
             durationLabel: c.duration != null ? formatDuration(c.duration!) : 'Updated',
           ),
       ],
-      planningVersion: schedRes.data!['planning_version'] as int?,
+      planningVersion: sched['planning_version'] as int?,
     );
-  });
+  }
 
   @override
-  Future<WeekPlan> week(DateTime weekStart) => _guard(() async {
+  Future<WeekPlan> week(DateTime weekStart) async {
     final mon = startOfWeek(weekStart);
     final end = mon.add(const Duration(days: 7));
-    final (schedRes, goalsRes, changesRes) = await (
-      _api.get<Map<String, dynamic>>(
-        '/schedule',
-        queryParameters: {'start': mon.toUtc().toIso8601String(), 'end': end.toUtc().toIso8601String()},
-      ),
-      _api.get<Map<String, dynamic>>('/goals', queryParameters: {'limit': 100}),
-      _api.get<Map<String, dynamic>>('/schedule/changes', queryParameters: {'limit': 10}),
-    ).wait;
+    final weekKey = 'week_plan:${mon.toIso8601String().substring(0, 10)}';
+    try {
+      final responses = await Future.wait<Response<Map<String, dynamic>>>([
+        _api.get<Map<String, dynamic>>(
+          '/schedule',
+          queryParameters: {'start': mon.toUtc().toIso8601String(), 'end': end.toUtc().toIso8601String()},
+        ),
+        _api.get<Map<String, dynamic>>('/goals', queryParameters: {'limit': 100}),
+        _api.get<Map<String, dynamic>>('/schedule/changes', queryParameters: {'limit': 10}),
+      ]);
+      final schedRes = responses[0];
+      final goalsRes = responses[1];
+      final changesRes = responses[2];
 
-    final goals = [for (final g in (goalsRes.data!['items'] as List).cast<Map<String, dynamic>>()) goalFromApi(g)];
+      final schedData = schedRes.data!;
+      final goalsData = goalsRes.data!;
+      final changesData = changesRes.data!;
+      final syncedAt = schedData['synced_at'] != null
+          ? DateTime.parse(schedData['synced_at'] as String).toUtc()
+          : DateTime.now().toUtc();
+      await _sync?.writeCache(
+        weekKey,
+        {'sched': schedData, 'goals': goalsData, 'changes': changesData},
+        serverSyncedAt: syncedAt,
+      );
+      _sync?.recordOnlineSuccess(serverSyncedAt: syncedAt);
+      return _weekFromRaw(mon, schedData, goalsData, changesData);
+    } on DioException catch (dioErr) {
+      if (isNetworkDioError(dioErr)) {
+        _sync?.recordNetworkFailure();
+        final cached = await _sync?.readCache(weekKey);
+        if (cached != null) {
+          return _weekFromRaw(
+            mon,
+            Map<String, dynamic>.from(cached.payload['sched'] as Map),
+            Map<String, dynamic>.from(cached.payload['goals'] as Map),
+            Map<String, dynamic>.from(cached.payload['changes'] as Map),
+          );
+        }
+      }
+      throw ApiException.fromDio(dioErr);
+    }
+  }
+
+  static WeekPlan _weekFromRaw(
+    DateTime mon,
+    Map<String, dynamic> sched,
+    Map<String, dynamic> goalsBody,
+    Map<String, dynamic> changesBody,
+  ) {
+    final goals = [for (final g in (goalsBody['items'] as List).cast<Map<String, dynamic>>()) goalFromApi(g)];
     final activeGoals = goals.where((g) => g.status == GoalStatus.active).length;
-    final parsedChanges = _parseChanges(changesRes.data!);
+    final parsedChanges = _parseChanges(changesBody);
     final movedBlockIds = {
       for (final c in parsedChanges)
         if ((c.action == 'moved' || c.action == 'resized') && c.blockId != null) c.blockId!,
     };
-    final days = _buildDays(mon, 7, schedRes.data!, markCurrentNow: DateTime.now(), movedBlockIds: movedBlockIds);
+    final days = _buildDays(mon, 7, sched, markCurrentNow: DateTime.now(), movedBlockIds: movedBlockIds);
     final primaryGoal = goals.firstOrNull;
-    final latestRun = schedRes.data!['latest_run'] as Map<String, dynamic>?;
+    final latestRun = sched['latest_run'] as Map<String, dynamic>?;
     final warnings = (latestRun?['warnings'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final nonCreate = parsedChanges.where((c) => c.action != 'created').firstOrNull;
 
@@ -183,9 +267,9 @@ class ApiPlanRepository implements PlanRepository {
       roadmapMeta: primaryGoal?.targetLabel,
       primaryGoalId: primaryGoal?.id,
       updatedJustNow: latestRun != null || parsedChanges.isNotEmpty,
-      planningVersion: schedRes.data!['planning_version'] as int?,
+      planningVersion: sched['planning_version'] as int?,
     );
-  });
+  }
 
   @override
   Future<List<ScheduleChangeItem>> changes({DateTime? since, int limit = 20}) => _guard(() async {
@@ -230,16 +314,61 @@ class ApiPlanRepository implements PlanRepository {
   );
 
   @override
-  Future<void> completeBlock(String blockId, {int? actualMinutes, int? version, int? planningVersion}) => _guard(
-    () => _api.post<void>(
-      '/schedule/blocks/$blockId/complete',
-      data: {
-        'actual_minutes': ?actualMinutes,
-        'version': ?version,
-        'expected_planning_version': ?planningVersion,
-      },
-    ),
-  );
+  Future<void> completeBlock(String blockId, {int? actualMinutes, int? version, int? planningVersion}) async {
+    final key = _idempotencyKey();
+    final body = {
+      'actual_minutes': ?actualMinutes,
+      'version': ?version,
+      'expected_planning_version': ?planningVersion,
+    };
+    try {
+      await _api.post<void>(
+        '/schedule/blocks/$blockId/complete',
+        options: Options(headers: {'Idempotency-Key': key, if (version != null) 'If-Match': '"$version"'}),
+        data: body,
+      );
+      _sync?.recordOnlineSuccess();
+    } on DioException catch (e) {
+      if (isNetworkDioError(e) && _sync != null) {
+        await _sync.enqueue(
+          operation: 'block.complete',
+          method: 'POST',
+          path: '/schedule/blocks/$blockId/complete',
+          body: body,
+          entityVersion: version,
+          planningVersion: planningVersion,
+        );
+        await _patchCachedScheduleBlockStatus(blockId, 'completed');
+        return;
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<void> _patchCachedScheduleBlockStatus(String blockId, String status) async {
+    final sync = _sync;
+    if (sync == null) return;
+    final keys = [
+      _todayCacheKey,
+      'week_plan:${startOfWeek(DateTime.now()).toIso8601String().substring(0, 10)}',
+    ];
+    for (final key in keys) {
+      final cached = await sync.readCache(key);
+      if (cached == null) continue;
+      final sched = Map<String, dynamic>.from(cached.payload['sched'] as Map);
+      final items = [
+        for (final raw in (sched['items'] as List? ?? const []).cast<Map<String, dynamic>>())
+          if (raw['id'] == blockId) {...raw, 'status': status} else raw,
+      ];
+      sched['items'] = items;
+      await sync.writeCache(
+        key,
+        {...cached.payload, 'sched': sched},
+        serverSyncedAt: cached.serverSyncedAt,
+        markOnline: false,
+      );
+    }
+  }
 
   @override
   Future<void> partialBlock(
@@ -439,6 +568,7 @@ class ApiPlanRepository implements PlanRepository {
     try {
       return await request();
     } on DioException catch (e) {
+      if (isNetworkDioError(e)) _sync?.recordNetworkFailure();
       throw ApiException.fromDio(e);
     }
   }
