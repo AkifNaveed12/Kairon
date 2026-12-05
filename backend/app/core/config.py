@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     )
     token_encryption_key: str = Field(min_length=1, repr=False)
     oauth_state_signing_key: str = Field(min_length=1, repr=False)
+    gemini_api_key: str = Field(default="", repr=False)
+    groq_api_key: str = Field(default="", repr=False)
 
     # Defaults — override through env only when an environment needs it.
     log_level: str = "INFO"
@@ -31,6 +33,14 @@ class Settings(BaseSettings):
     db_max_overflow: int = 5
     rate_limit_window_seconds: int = 60
     rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10}
+    ai_stt_model: str = "whisper-large-v3-turbo"
+    ai_fast_model: str = "llama-3.3-70b-versatile"
+    ai_gemini_model: str = "gemini-2.5-flash"
+    ai_timeout_seconds: float = 20.0
+    ai_max_retries: int = 2
+    ai_daily_requests_per_user: int = 40
+    ai_max_audio_bytes: int = 10 * 1024 * 1024
+    ai_max_audio_seconds: int = 120
 
     @field_validator("database_url")
     @classmethod

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.context import request_id_var
 from app.core.errors import AppError
+from app.modules.ai.models import AIInteraction, AIProposal
 from app.modules.audit.models import AuditLog
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar.models import CalendarEvent
@@ -96,6 +97,8 @@ _EXPORTED = (
     ScheduleBlock,
     ScheduleChange,
     Job,
+    AIInteraction,
+    AIProposal,
 )
 
 
