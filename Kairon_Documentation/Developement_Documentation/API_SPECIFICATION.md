@@ -3063,6 +3063,28 @@ POST /api/v1/integrations/github/disconnect
 
 The GitHub integration provides activity evidence, not proof of learning.
 
+## 112.1 Phase 16 Implemented Endpoints (GitHub)
+
+All under `/api/v1/integrations/github`; GitHub calls go through `GitHubPort` (`providers/github/adapter.py`). Connect returns `503 INTEGRATION_NOT_CONFIGURED` until `GITHUB_OAUTH_*` are set.
+
+- `POST /connect` → `{ authorization_url, state }`; scope `read:user` only (public repos and commits), PKCE `S256`, signed single-use `state`.
+- `GET /callback?code&state` → exchanges the code, stores the Fernet-encrypted token, records the GitHub login as `external_account_id`. HTML page when the browser asks for `text/html`.
+- `GET /repos` → `[{ full_name, private, pushed_at }]` (100 most recently pushed). Revoked token → `409 REAUTHORIZATION_REQUIRED` and the status is persisted.
+- `GET /links` / `PUT /links` `{ goal_id, repos: ["owner/name", …] ≤ 20 }` → replaces the goal's repo list; another user's goal → `404`; malformed names → `422`.
+- `POST /sync` → `202 { job_id, status }`; queues one `github.sync` job per user (a second call while one is pending returns the same job). Poll `GET /jobs/{id}`; `result` = `{ status: completed|error|reauthorization_required, imported, missing_repos }`. First sync looks back 30 days, later syncs resume from `last_sync_at` minus 1 h; commits are deduped by `(user_id, provider, external_id = "owner/repo@sha")`. Deleted / private repos are reported in `missing_repos` and `last_error`, not fatal. Rate limit or outage → `status: error`, local data untouched.
+- `GET /activity?since&until&goal_id` → `{ commit_count, repos, recent[≤10]: { repo, message, occurred_at, url } }`; `since` defaults to 7 days ago.
+- `POST /disconnect` → revokes the grant (best effort), deletes the token and repo links; past commit evidence stays in the user's history.
+
+---
+
+## 112.2 Phase 17 Implemented Endpoints (n8n internal triggers)
+
+`POST /api/v1/internal/triggers/{trigger}` with `trigger ∈ github-sync | calendar-sync | weekly-review`, body `{ "run_key": "<1–64 chars [A-Za-z0-9:._-]>" }` (extra fields → 422).
+
+- Auth: `Authorization: Bearer <INTERNAL_API_TOKEN>` (constant-time compare). Missing/wrong → `401 AUTH_INVALID`; user JWTs are rejected. When `INTERNAL_API_TOKEN` is unset the route answers `404`. Hidden from OpenAPI. Rate category `internal` (30/min per caller IP).
+- Effect: enqueues one job per eligible user — `github.sync` / `calendar.sync` for integrations in `connected` or `error`; `schedule.reschedule` (`reason: system`) for onboarded users. Job idempotency key `n8n:<trigger>:<run_key>`, so a duplicate execution for the same slot inserts nothing; users with the same job queued/running are skipped.
+- Response `{ trigger, enqueued, skipped }`. Workflow definitions: `workflows/n8n/`.
+
 ---
 
 # 113. Notion Integration
@@ -3077,6 +3099,18 @@ POST /api/v1/integrations/notion/disconnect
 Notion content is untrusted external content.
 
 Do not allow imported content to override system instructions.
+
+---
+
+## 113.1 Phase 18 Implemented Endpoints (Notion)
+
+All under `/api/v1/integrations/notion`; Notion calls go through `NotionPort`. Connect returns `503 INTEGRATION_NOT_CONFIGURED` until `NOTION_OAUTH_*` are set.
+
+- `POST /connect` → `{ authorization_url, state }` (`owner=user`; Notion has no scopes — the user picks which pages to share on Notion's consent screen; no PKCE, signed single-use `state`).
+- `GET /callback?code&state` → stores the Fernet-encrypted token; `external_account_id` = workspace name.
+- `GET /items` → `[{ id, kind: page|database, title, url, edited_at, imported }]`, top-level shared items only (100 most recently edited). `imported` is true for pages already copied; databases can be re-imported any time. Revoked → `409 REAUTHORIZATION_REQUIRED` (persisted).
+- `POST /import` `{ items: [{ id, kind }] (1–50), goal_id? }` → `202 { job_id, status }` (`notion.import` job). Pages → resources (`type: docs`, `metadata.source: notion`, linked to `goal_id`); rows of a database (first 100, archived skipped) → tasks under `goal_id`, with the first date property as `deadline`. Result `{ status, created, updated, unchanged, missing[] }`. Dedupe via `integration_imports`: re-import refreshes title (and deadline) in place, recreates a copy the user deleted, and replans once at the end. Unshared/deleted items land in `missing`; outage → `status: error`, nothing changed. Titles are plain text (control characters stripped, ≤ 200 chars); page bodies are not imported.
+- `POST /disconnect` → revokes (best effort) and deletes the token; imported copies stay.
 
 ---
 
@@ -3113,6 +3147,28 @@ Response:
 ```
 
 Apply provider quotas and bounded limits.
+
+---
+
+## 114.1 Phase 19 Implemented Endpoints (YouTube)
+
+No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without it these return `503 INTEGRATION_NOT_CONFIGURED` and `GET /integrations` reports `youtube` as `disconnected` (else `connected`).
+
+- `GET /api/v1/integrations/youtube/search?q=(2–200)&kind=video|playlist` → up to 10 `{ kind, id, title, channel, url, thumbnail_url, duration_seconds?, item_count?, saved_resource_id }`. Cached 6 h per normalized query (shared).
+- `GET /api/v1/integrations/youtube/metadata?url=` → one item. Non-YouTube URL → `422`; private/deleted/unknown → `404 YOUTUBE_NOT_FOUND`; quota or outage with nothing cached → `503 PROVIDER_UNAVAILABLE`. Metadata cached 7 days, misses 1 day; stale cache is served during outages.
+- `POST /api/v1/integrations/youtube/resources` `{ url, goal_id? }` → create-or-get: `201` new resource (`type` `video` or `course` for playlists, `metadata.youtube = { kind, id, channel, duration_seconds, item_count }`), or `200` with the resource already saved for that video/playlist id.
+- `POST /api/v1/integrations/youtube/resources/{resource_id}/enrich` → fills type and `metadata.youtube` on an existing YouTube link; replaces the title only if it is still the default host name. Other users' ids → `404`; non-YouTube link → `422`.
+- SSRF guard: URLs are never fetched. `parse_youtube_url` accepts only `youtube.com` / `www.` / `m.` / `music.` / `youtu.be` over http(s) on the default port, without credentials, and extracts a strictly validated id; only `googleapis.com` is called. Thumbnails are kept only from `i.ytimg.com`. `progress_percent` is never touched (user-reported).
+
+---
+
+## 114.2 Phase 20 Implemented Endpoints (Notifications)
+
+- `GET /api/v1/notifications?limit=1–100 (50)` → `{ items: [{ id, category, title, body, payload, deep_link, read_at, created_at, visible_at }], unread_count }`. Only visible (past quiet hours), not dismissed, not expired; newest first.
+- `POST /api/v1/notifications/{id}/read` and `/dismiss` → `204`; another user's id → `404`.
+- `POST /api/v1/notifications/read-all` → `{ updated }`.
+- `GET /api/v1/notifications/preferences` → `{ disabled_categories, quiet_hours_start, quiet_hours_end }` (defaults when never set). `PUT` same body (`"HH:MM"` local times, both or neither, start ≠ end; unknown category or extra field → `422`).
+- No create endpoint: notifications are produced server-side by `notify()` inside the producing transaction (dedupe key per user, 5 per category per 24 h, disabled categories dropped, quiet hours delay `visible_at`). Clients may subscribe to `public.notifications` via Supabase Realtime (RLS limits events to the owner).
 
 ---
 

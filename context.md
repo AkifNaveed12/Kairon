@@ -315,3 +315,86 @@ Committed `integrations` error/reauth states explicitly before returning error/4
 
 Affected:
 supabase/migrations/20261205000005_integrations.sql, backend/app/{core/config.py,api/v1/router.py,workers/runner.py,modules/{profile/service.py,integrations/**}}, backend/tests/{unit/test_google_calendar_integration.py,integration/test_google_calendar_api.py}, mobile/{lib/{app/session.dart,features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/google_calendar_sheet.dart}}},test/{support/fakes.dart,features/settings/{planning_preferences_test.dart,google_calendar_integration_test.dart}}}, API_SPECIFICATION.md §111.1, database_schema.md §32.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.15.0-google-calendar}.md.
+
+## 2026-12-05 — Phase 15 live test fix (`fix/google-calendar-live-test`)
+
+Changed:
+`test_google_calendar_api.py` used routes and params that don't exist (`/calendar-events`, `GET /schedule` without a window, `blocks` key). Now uses `/calendar/events`, a 14-day `start`/`end` window and `items`. The live test passes; the earlier `WinError 10054` was the network, not the code.
+
+## 2026-12-05 — Backend Phase 16: GitHub activity evidence (`feature/github`)
+
+Changed:
+Migration `20261205000006_github.sql` extends `activity_records` (`provider`, `external_id`, `occurred_at`, `github_commit`, partial unique dedupe index) and adds `github_repo_links`. Provider error types moved to `integrations/providers/errors.py` (shared by every adapter). New `GitHubPort`/`HttpxGitHubAdapter` (`read:user`, PKCE), `github_service.py`, `/integrations/github/*`, `github.sync` job. Flutter: Settings → GitHub sheet, shared `IntegrationStatusCard`, live S19 chip.
+
+Decisions:
+- Commits reuse `activity_records` instead of a new table: they are activity evidence like session events, and the unique `(user_id, provider, external_id)` index makes re-syncs harmless (`on conflict do nothing`).
+- Scope `read:user` only (public repos). Private repos would need `repo`, which grants write access — not worth it for evidence.
+- Sync is a job (`POST /sync` → 202 + job id) so n8n (Phase 17) can enqueue the same thing. One pending job per user.
+- A repo linked to several goals counts for the first-linked goal only, so a commit is never double-counted.
+- Disconnect deletes the token and links but keeps past commit evidence (it is the user's history; account deletion still cascades).
+
+Affected:
+supabase/migrations/20261205000006_github.sql, backend/app/{core/config.py,workers/runner.py,modules/{progress/models.py,profile/service.py,integrations/{models,schemas,router,service,github_service}.py,integrations/providers/{errors.py,github/adapter.py,google_calendar/adapter.py}}}, backend/.env.example, backend/tests/{unit/test_github_adapter.py,integration/test_github_api.py,integration/test_google_calendar_api.py}, mobile/lib/features/{settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/{github_sheet,integration_status_card,google_calendar_sheet}.dart}},focus_session/presentation/screens/session_summary_screen.dart}, mobile/test/{support/fakes.dart,features/{settings/github_integration_test.dart,tasks/tasks_focus_flow_test.dart}}, API_SPECIFICATION.md §112.1, database_schema.md §30.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.16.0-github}.md.
+
+## 2026-12-05 — Backend Phase 17: n8n automation (`feature/n8n`)
+
+Changed:
+New `app/modules/automation/` with `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` (bearer `INTERNAL_API_TOKEN`, rate category `internal`, hidden from OpenAPI). Workflows in `workflows/n8n/`. Removed a duplicate GitHub block I had added to `.env.example` in Phase 16.
+
+Decisions:
+- One generic trigger route instead of one route per workflow: n8n only says *when*; the triggers map to job types the app already runs. Weekly review = `schedule.reschedule` (reason `system`), so no new business logic.
+- Idempotency comes from the existing `jobs (user_id, idempotency_key)` unique key: `n8n:<trigger>:<run_key>`, with `run_key` = the hour or ISO week. Duplicate n8n executions are no-ops; concurrent duplicates can't 409 because the insert uses `on conflict do nothing`.
+- Route answers 404 when no token is configured, so an unconfigured deployment exposes nothing.
+
+Affected:
+backend/app/{core/config.py,api/v1/router.py,modules/automation/**}, backend/.env.example, backend/tests/{unit/test_internal_auth.py,integration/test_internal_triggers_api.py}, workflows/n8n/**, API_SPECIFICATION.md §112.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.17.0-n8n}.md.
+
+## 2026-12-05 — Backend Phase 18: Notion import (`feature/notion`)
+
+Changed:
+Migration `20261205000007_notion.sql` (`integration_imports`). `providers/notion/adapter.py`, `notion_service.py`, `/integrations/notion/*`, `notion.import` job, Settings → Notion sheet. `tasks.create_task` gained `replan=False` for bulk callers.
+
+Issue / Root Cause:
+The live test caught that database rows were imported as resources: rows are Notion *pages*, and `_upsert` picked the target from the item's kind. The target now follows what the user selected (page → resource, database → its rows as tasks).
+
+Decisions:
+- One mapping table (`integration_imports`) instead of `external_id` columns on `resources` and `tasks`: imports stay copies the user fully owns, and the dedupe key lives in one place.
+- Only titles (plus a row's first date as deadline) are imported. Page bodies would need block parsing and sanitizing for little planning value.
+- Re-import refreshes the title in place, recreates a copy the user deleted (they explicitly picked it again), and replans once at the end instead of per row.
+
+Affected:
+supabase/migrations/20261205000007_notion.sql, backend/app/{core/config.py,workers/runner.py,modules/{tasks/service.py,profile/service.py,integrations/{models,schemas,router,notion_service}.py,integrations/providers/notion/adapter.py}}, backend/tests/{unit/test_notion_adapter.py,integration/test_notion_api.py}, mobile/lib/features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/notion_sheet.dart}}, mobile/test/{support/fakes.dart,features/settings/notion_integration_test.dart}, API_SPECIFICATION.md §113.1, database_schema.md §32.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.18.0-notion}.md.
+
+## 2026-12-05 — Backend Phase 19: YouTube resources (`feature/youtube`)
+
+Changed:
+Migration `20261205000008_youtube.sql` (`youtube_cache`). `providers/youtube/adapter.py`, `youtube_service.py`, `/integrations/youtube/*`, YouTube status in `GET /integrations`. Flutter "Find on YouTube" sheet in `features/resources/presentation/`, opened from Settings and goal detail.
+
+Issue / Root Cause:
+The live test caught that a cached "missing" marker for a deleted video never persisted: it was written in the request transaction and the 404 rolled it back. Cache writes now use their own short transaction.
+
+Decisions:
+- SSRF guard = never fetch user URLs. A strict parser extracts a validated id from a short host allow-list; only googleapis.com is called.
+- One shared cache (not per user): the data is public and the quota is the server's. Stale data is served during outages or quota exhaustion.
+- Save is create-or-get by video/playlist id (`metadata.youtube.id`), so different URL forms of the same video don't duplicate. Progress is never set.
+
+Affected:
+supabase/migrations/20261205000008_youtube.sql, backend/app/{core/config.py,modules/integrations/{models,schemas,router,service,youtube_service}.py,modules/integrations/providers/youtube/adapter.py}, backend/tests/{unit/test_youtube_adapter.py,integration/test_youtube_api.py}, mobile/lib/features/{resources/presentation/youtube_sheet.dart,settings/{data/integrations_repository.dart,presentation/screens/settings_screen.dart},goals/presentation/screens/goal_detail_screen.dart}, mobile/test/{support/fakes.dart,features/settings/youtube_search_test.dart}, API_SPECIFICATION.md §114.1, database_schema.md §32.3, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.19.0-youtube}.md.
+
+## 2026-12-05 — Backend Phase 20: Notifications (`feature/notifications`)
+
+Changed:
+Migration `20261205000009_notifications.sql` (`notifications`, `notification_preferences`, Realtime). `app/modules/notifications/` (outbox `notify()`, feed, read/dismiss/read-all, preferences). Producers in `rescheduling/service.py` (`system` replans, and Google sync replans via `notify_user=True`) and the GitHub/Notion/Google reauth paths. Flutter `features/notifications/` (repository, Realtime, local reminders, bell, feed and preference sheets); Settings row wired; `main.dart` enables device features.
+
+Issue / Root Cause:
+- Manual calendar edits share the `calendar_changed` reason with Google sync, so notifying on the reason alone would notify users about their own edits. Replans now notify only for `system` or when the caller passes `notify_user=True`.
+- `flutter_local_notifications` 23 compiles against Android SDK 37 ("Failed to find target android-37" with AGP 9.0.1); pinned to ^21 (SDK 36).
+
+Decisions:
+- Outbox = insert in the producer's transaction, so a notice exists only if the change committed. No push (B7): Realtime while open, local reminders otherwise.
+- Clients can only read notifications; all writes go through the API.
+- Quiet hours delay visibility (`visible_at`) rather than dropping notices.
+- Notifications UI is a sheet from the bell, matching the existing sheet pattern, instead of a new route.
+
+Affected:
+supabase/migrations/20261205000009_notifications.sql, backend/app/{api/v1/router.py,modules/{notifications/*,rescheduling/service.py,profile/service.py,integrations/{service,github_service,notion_service}.py}}, backend/tests/{unit/test_notification_rules.py,integration/test_notifications_api.py}, mobile/{pubspec.yaml,pubspec.lock,android/app/{build.gradle.kts,src/main/AndroidManifest.xml},lib/{main.dart,app/workspace_shell.dart,features/notifications/*,features/settings/presentation/screens/settings_screen.dart}}, mobile/test/{support/fakes.dart,features/notifications/notifications_test.dart,+8 shell tests (fake override)}, API_SPECIFICATION.md §114.2, database_schema.md §32.4, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.20.0-notifications}.md.

@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     db_pool_size: int = 5
     db_max_overflow: int = 5
     rate_limit_window_seconds: int = 60
-    rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10}
+    rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10, "internal": 30}
     ai_stt_model: str = "whisper-large-v3-turbo"
     ai_fast_model: str = "llama-3.3-70b-versatile"
     ai_gemini_model: str = "gemini-2.5-flash"
@@ -47,6 +47,18 @@ class Settings(BaseSettings):
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = Field(default="", repr=False)
     google_oauth_redirect_uri: str = ""
+    # Phase 16 GitHub OAuth app (optional; connect returns 503 INTEGRATION_NOT_CONFIGURED when unset).
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = Field(default="", repr=False)
+    github_oauth_redirect_uri: str = ""
+    # Phase 18 Notion public integration (optional; connect returns 503 when unset).
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: str = Field(default="", repr=False)
+    notion_oauth_redirect_uri: str = ""
+    # Phase 19 YouTube Data API v3 key (server-side only; search/metadata return 503 when unset).
+    youtube_api_key: str = Field(default="", repr=False)
+    # Phase 17 n8n → /internal/* bearer token; unset disables those routes (404).
+    internal_api_token: str = Field(default="", repr=False)
 
     @field_validator("database_url")
     @classmethod

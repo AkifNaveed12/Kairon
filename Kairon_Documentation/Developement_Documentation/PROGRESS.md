@@ -1,12 +1,22 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–15; `main` at `384157f` through Phase 14)
-**Current strategy:** **Backend Phases 1–15 complete (`feature/* → test → main`).** Google Calendar OAuth, sync, outage/revocation handling, and Settings UI shipped behind `GoogleCalendarPort`; Phase 16+ integrations continue from `planning.md`.
+**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–20; `main` at `384157f` through Phase 14)
+**Current strategy:** **Backend Phases 1–20 complete (`feature/* → test → dev → main`).** Google Calendar OAuth, sync, outage/revocation handling, and Settings UI shipped behind `GoogleCalendarPort`; Phase 16+ integrations continue from `planning.md`.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
+>
+> **2026-12-05 — Phase 20 Notifications (`v0.20.0` on `test`):** migration `20261205000009_notifications.sql`, `notify()` outbox (dedupe, daily cap, quiet hours), `/notifications` feed + preferences, notices for system replans and integrations needing reconnection, bell + feed sheet + preferences, Realtime, local session reminders. See `Versions_Documentation/v0.20.0-notifications.md`.
+>
+> **2026-12-05 — Phase 19 YouTube (`v0.19.0` on `test`):** migration `20261205000008_youtube.sql` (`youtube_cache`), `YouTubePort` adapter + `parse_youtube_url` guard, `/integrations/youtube/{search,metadata,resources,resources/{id}/enrich}`, YouTube search sheet. See `Versions_Documentation/v0.19.0-youtube.md`.
+>
+> **2026-12-05 — Phase 18 Notion (`v0.18.0` on `test`):** migration `20261205000007_notion.sql` (`integration_imports`), `NotionPort` adapter, `/integrations/notion/{connect,callback,items,import,disconnect}`, Settings → Notion sheet. See `Versions_Documentation/v0.18.0-notion.md`.
+>
+> **2026-12-05 — Phase 17 n8n (`v0.17.0` on `test`):** `/internal/triggers/*` (bearer `INTERNAL_API_TOKEN`, rate-limited, idempotent per `run_key`) enqueue `github.sync`, `calendar.sync` and weekly `schedule.reschedule` jobs; three importable workflows in `workflows/n8n/`. See `Versions_Documentation/v0.17.0-n8n.md`.
+>
+> **2026-12-05 — Phase 16 GitHub (`v0.16.0` on `test`):** migration `20261205000006_github.sql`, `GitHubPort` adapter, `/integrations/github/*` (connect, callback, repos, links, sync job, activity, disconnect), shared provider errors, Settings → GitHub sheet and live S19 chip. Phase 15's live test now passes too. See `Versions_Documentation/v0.16.0-github.md`.
 >
 > **2026-12-05 — backend Phases 2–15 complete (`v0.15.0` on `test`):** Phases 2–14 released through `main` (`384157f`), and Phase 15 (`feature/google-calendar`) added migration `20261205000005_integrations.sql` (`integrations`, encrypted server-only `integration_tokens`, `calendar_export_mappings`), `HttpxGoogleCalendarAdapter` behind `GoogleCalendarPort`, signed PKCE `state`, sync with `410` cursor recovery & 1-time refresh, idempotent export, outage/revocation isolation, and Settings → Google Calendar UI (`89` unit + `31` Flutter tests + `flutter build web` + live DB migration/RLS verified; live Auth HTTPS test blocked by local `*.supabase.co:443` `WinError 10054`). See `Versions_Documentation/v0.15.0-google-calendar.md`.
 
@@ -140,8 +150,12 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 13 (new) | **Timetable image/PDF import**: `files` & `timetable_imports` tables, private storage signed URLs, PNG/PDF security checks, SHA-256 dedupe, `GeminiProvider.analyze_document` (`timetable.extract` job), conflict review, atomic confirm/reject, S05 Import sheet | ✅ `feature/timetable-import` — 111 backend & 29 Flutter tests pass; web build verified |
 | 14 (new) | **AI roadmap extraction & assistant**: `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL guards, atomic confirm), `POST /ai/assistant`, S07 Proposal Review sheet | ✅ `feature/roadmap-ai` — 115 backend & 30 Flutter tests pass; web build verified |
 | 15 (new) | **Google Calendar integration**: `integrations`, `integration_tokens` (Fernet), `calendar_export_mappings`, PKCE/signed `state`, cursor sync + 1-time refresh, idempotent export, Settings UI | 🟡 `feature/google-calendar` — DB migration/RLS + 89 unit + 31 Flutter + web build pass (`test_google_calendar_api.py` pending `*.supabase.co:443` connectivity) |
-| 16–19 | GitHub, n8n, Notion, YouTube | ⬜ Next |
-| 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
+| 16 (new) | **GitHub**: `read:user` OAuth, repo links per goal, `github.sync` job → deduped `github_commit` activity records, Settings → GitHub sheet, S19 activity chip | ✅ `feature/github` — 97 unit + live `test_github_api.py` + 32 Flutter tests pass |
+| 17 (new) | **n8n automation**: `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` behind `INTERNAL_API_TOKEN`, idempotent per run slot, workflows in `workflows/n8n/` | ✅ `feature/n8n` — 107 unit + live `test_internal_triggers_api.py` pass |
+| 18 (new) | **Notion**: OAuth, shared item listing, `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`, Settings → Notion sheet | ✅ `feature/notion` — 117 unit + live `test_notion_api.py` + 33 Flutter tests pass |
+| 19 (new) | **YouTube**: server-key search + metadata with shared cache, SSRF-safe URL parsing, create-or-get video/playlist resources, enrichment, search sheet (Settings + goal detail) | ✅ `feature/youtube` — 142 unit + live `test_youtube_api.py` + 34 Flutter tests pass |
+| 20 | **Notifications**: outbox with dedupe/daily cap/quiet hours, feed + read/dismiss + preferences, replan and reconnect notices, Realtime, local reminders, bell + sheets | ✅ `feature/notifications` — 152 unit + live `test_notifications_api.py` + 36 Flutter tests pass |
+| 21–27 | Personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 
 ### 4.3 Process gaps vs PLANNING.md

@@ -17,7 +17,11 @@ import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
 import '../../../profile/data/profile_repository.dart';
 import '../../data/integrations_repository.dart';
+import '../../../resources/presentation/youtube_sheet.dart';
+import '../widgets/github_sheet.dart';
 import '../widgets/google_calendar_sheet.dart';
+import '../../../notifications/presentation/notifications_sheet.dart';
+import '../widgets/notion_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 
 /// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
@@ -68,9 +72,11 @@ class SettingsScreen extends ConsumerWidget {
     final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
     final prefs = ref.watch(profileProvider).value?.preferences ?? const PlanningPreferences();
     final syncState = ref.watch(syncControllerProvider);
-    final googleCal =
-        ref.watch(integrationsProvider).value?.where((i) => i.provider == 'google_calendar').firstOrNull ??
-        const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+    final integrations = ref.watch(integrationsProvider).value ?? const <IntegrationStatusItem>[];
+    IntegrationStatusItem integration(String provider) =>
+        integrations.where((i) => i.provider == provider).firstOrNull ??
+        IntegrationStatusItem(provider: provider, status: 'disconnected');
+    final googleCal = integration('google_calendar');
     // shortcut: each destination below lands in the planning.md phase named on the row.
     void notYet(String what) => showNotYetAvailable(context, what);
 
@@ -128,7 +134,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Symbols.notifications,
                 title: 'Reminders & updates',
                 value: 'Sessions, deadlines, plan changes',
-                onTap: () => notYet('Notification preferences'),
+                onTap: () => showNotificationPrefsSheet(context),
               ),
             ],
           ),
@@ -142,12 +148,24 @@ class SettingsScreen extends ConsumerWidget {
                 value: googleCal.statusLabel,
                 onTap: () => showGoogleCalendarSheet(context),
               ),
-              for (final (icon, name) in const [
-                (Symbols.code, 'GitHub'),
-                (Symbols.description, 'Notion'),
-                (Symbols.smart_display, 'YouTube'),
-              ])
-                _Row(icon: icon, title: name, value: 'Not connected', onTap: () => notYet('$name connection')),
+              _Row(
+                icon: Symbols.code,
+                title: 'GitHub',
+                value: integration('github').statusLabel,
+                onTap: () => showGitHubSheet(context),
+              ),
+              _Row(
+                icon: Symbols.description,
+                title: 'Notion',
+                value: integration('notion').statusLabel,
+                onTap: () => showNotionSheet(context),
+              ),
+              _Row(
+                icon: Symbols.smart_display,
+                title: 'YouTube',
+                value: integration('youtube').isConnected ? 'Search videos' : 'Not available',
+                onTap: () => showYouTubeSheet(context),
+              ),
             ],
           ),
           _Section(

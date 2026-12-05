@@ -19,3 +19,8 @@ One file per backend phase that reaches `test`. Each lists what shipped, the API
 | [v0.13.0](v0.13.0-timetable-import.md) | 13 — Timetable image / PDF import | `feature/timetable-import` | 2026-12-05 |
 | [v0.14.0](v0.14.0-roadmap-ai.md) | 14 — AI roadmap extraction & planning assistant | `feature/roadmap-ai` | 2026-12-05 |
 | [v0.15.0](v0.15.0-google-calendar.md) | 15 — Google Calendar integration | `feature/google-calendar` | 2026-12-05 |
+| [v0.16.0](v0.16.0-github.md) | 16 — GitHub activity evidence | `feature/github` | 2026-12-05 |
+| [v0.17.0](v0.17.0-n8n.md) | 17 — n8n automation | `feature/n8n` | 2026-12-05 |
+| [v0.18.0](v0.18.0-notion.md) | 18 — Notion import | `feature/notion` | 2026-12-05 |
+| [v0.19.0](v0.19.0-youtube.md) | 19 — YouTube resources | `feature/youtube` | 2026-12-05 |
+| [v0.20.0](v0.20.0-notifications.md) | 20 — Notifications | `feature/notifications` | 2026-12-05 |

@@ -1224,6 +1224,13 @@ Avoid recording unnecessary sensitive content.
 
 ---
 
+## 30.1 Phase 16 changes (`20261205000006_github.sql`)
+
+- `activity_records` gains `provider` (`'github'` or null), `external_id` (≤ 200), `occurred_at`; `activity_type` adds `github_commit` (constraint `activity_records_activity_type_v3_check`). Partial unique index `(user_id, provider, external_id) where external_id is not null` dedupes provider evidence; index `(user_id, provider, occurred_at desc)`.
+- `public.github_repo_links (id, user_id, goal_id → goals on delete cascade, repo_full_name check '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$', created_at)` unique `(user_id, goal_id, repo_full_name)`, owner-all RLS. Included in `/account/export`.
+
+---
+
 # 31. Integrations
 
 An integration represents a connected external provider.
@@ -1274,6 +1281,25 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 - `public.integrations`: `(id, user_id, provider, status, external_account_id, scopes, sync_cursor, last_sync_at, last_error, created_at, updated_at)` unique `(user_id, provider)`, `(user_id, provider)` index, `integrations_set_updated_at` trigger, owner-all RLS `(select auth.uid()) = user_id` `TO authenticated`.
 - `public.integration_tokens`: `(id, integration_id unique FK, user_id, encrypted_access_token, encrypted_refresh_token, expires_at, created_at, updated_at)` with `TOKEN_ENCRYPTION_KEY` Fernet ciphertext at rest and RLS enabled with **zero Data API client policies** so ciphertexts are unreachable to `anon`/`authenticated` clients.
 - `public.calendar_export_mappings`: `(id, user_id, provider, schedule_block_id FK, external_event_id, last_exported_at)` unique `(user_id, provider, schedule_block_id)` with owner-all RLS for idempotent Kairon → Google Calendar writes.
+
+---
+
+## 32.2 Phase 18 table (`20261205000007_notion.sql`)
+
+- `public.integration_imports (id, user_id, provider check in ('notion'), external_id ≤ 100, target_type check in ('resource','task'), target_id, external_edited_at, created_at, updated_at)` unique `(user_id, provider, external_id)`, `set_updated_at` trigger, owner-all RLS. `target_id` has no FK (it points at `resources` or `tasks`); the service checks the target still exists and recreates it if the user deleted it. Included in `/account/export`.
+
+---
+
+## 32.3 Phase 19 table (`20261205000008_youtube.sql`)
+
+- `public.youtube_cache (key text primary key ≤ 200, data jsonb, fetched_at)` — shared cache of public YouTube metadata (`video:<id>`, `playlist:<id>`) and searches (`search:<kind>:<sha256(query)>`); `{ "missing": true }` marks private/deleted items. RLS enabled with no policies: server-only. Not user data, so not in account export.
+
+---
+
+## 32.4 Phase 20 tables (`20261205000009_notifications.sql`)
+
+- `public.notifications (id, user_id, category check in ('schedule_change','weekly_review','missed_session','deadline_warning','session_reminder','integration'), title 1–120, body ≤ 500, payload jsonb ≤ 2 kB (ids only, never secrets), deep_link (app path), dedupe_key, visible_at, read_at, dismissed_at, expires_at default +14 d, created_at)` unique `(user_id, dedupe_key)`, feed index `(user_id, visible_at desc) where dismissed_at is null`. RLS: owner **select only**; writes go through the API. Added to the `supabase_realtime` publication. In `/account/export`.
+- `public.notification_preferences (user_id pk, disabled_categories text[] ⊆ categories, quiet_hours_start time, quiet_hours_end time — both or neither, updated_at)` with `set_updated_at` trigger and owner-all RLS. Quiet hours are local times in `profiles.timezone`. In `/account/export`.
 
 ---
 

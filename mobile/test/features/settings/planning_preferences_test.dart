@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/core/routing/app_router.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
@@ -25,6 +26,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          notificationsRepositoryProvider.overrideWithValue(FakeNotificationsRepository()),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
           profileRepositoryProvider.overrideWithValue(profileRepo),
           integrationsRepositoryProvider.overrideWithValue(FakeIntegrationsRepository()),

@@ -4,10 +4,10 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/networking/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../data/integrations_repository.dart';
+import 'integration_status_card.dart';
 
 /// Opens the Google Calendar connection & sync management bottom sheet from Settings (planning.md §30).
 Future<void> showGoogleCalendarSheet(BuildContext context) => showModalBottomSheet<void>(
@@ -125,12 +125,6 @@ class _GoogleCalendarSheetState extends ConsumerState<_GoogleCalendarSheet> {
         asyncList.value?.where((i) => i.provider == 'google_calendar').firstOrNull ??
         const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
 
-    final (bgColor, fgColor) = switch (item.status) {
-      'connected' || 'syncing' => (AppColors.successSubtle, AppColors.textPrimary),
-      'error' || 'reauthorization_required' => (AppColors.errorSubtle, AppColors.error),
-      _ => (AppColors.surfaceElevated, AppColors.textSecondary),
-    };
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
       child: Column(
@@ -148,32 +142,7 @@ class _GoogleCalendarSheetState extends ConsumerState<_GoogleCalendarSheet> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-            decoration: BoxDecoration(color: bgColor, borderRadius: AppRadii.md),
-            child: Row(
-              children: [
-                Icon(
-                  item.isConnected ? Symbols.check_circle : Symbols.calendar_month,
-                  size: 20,
-                  color: fgColor,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.statusLabel, style: AppTypography.labelLg.copyWith(color: fgColor)),
-                      if (item.externalAccountId != null)
-                        Text(item.externalAccountId!, style: AppTypography.bodySm.copyWith(color: fgColor)),
-                      if (item.lastError != null && (item.hasError || item.needsReauth))
-                        Text(item.lastError!, style: AppTypography.bodySm.copyWith(color: AppColors.error)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          IntegrationStatusCard(item: item, icon: Symbols.calendar_month),
           const SizedBox(height: AppSpacing.md),
           Text(
             'Optional. Imports busy calendar commitments into Kairon while keeping PostgreSQL as the source of truth for your schedule.',
@@ -181,17 +150,7 @@ class _GoogleCalendarSheetState extends ConsumerState<_GoogleCalendarSheet> {
           ),
           if (_message != null) ...[
             const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: _isError ? AppColors.errorSubtle : AppColors.accentSubtle,
-                borderRadius: AppRadii.sm,
-              ),
-              child: Text(
-                _message!,
-                style: AppTypography.bodySm.copyWith(color: _isError ? AppColors.error : AppColors.textPrimary),
-              ),
-            ),
+            IntegrationMessage(_message!, isError: _isError),
           ],
           const SizedBox(height: AppSpacing.lg),
           if (item.isConnected || item.hasError) ...[
