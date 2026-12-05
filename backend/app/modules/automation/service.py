@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.integrations.github_service import JOB_TYPE as GITHUB_SYNC
 from app.modules.integrations.models import Integration
+from app.modules.jobs.domain import pool_for_job_type
 from app.modules.jobs.models import Job
 from app.modules.profile.models import Profile
 
@@ -63,6 +64,7 @@ async def run_trigger(db: AsyncSession, trigger: Trigger, run_key: str) -> tuple
                     {
                         "user_id": u,
                         "type": job_type,
+                        "pool": pool_for_job_type(job_type),
                         "status": "queued",
                         "payload": payload,
                         "idempotency_key": f"n8n:{trigger}:{run_key}",

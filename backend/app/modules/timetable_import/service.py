@@ -23,7 +23,7 @@ from app.modules.calendar.schemas import CalendarEventOut
 from app.modules.files import service as files_service
 from app.modules.files.models import StoredFile
 from app.modules.files.storage import PrivateStorageClient
-from app.modules.jobs.models import Job
+from app.modules.jobs import service as jobs_service
 from app.modules.profile import service as profile_service
 from app.modules.timetable_import.models import TimetableImport
 from app.modules.timetable_import.schemas import (
@@ -140,15 +140,13 @@ async def start_import_from_upload(
     db.add(imp)
     await db.flush()
 
-    job = Job(
-        user_id=user_id,
-        type="timetable.extract",
-        status="queued",
+    job = await jobs_service.enqueue(
+        db,
+        user_id,
+        "timetable.extract",
+        {"import_id": str(imp.id)},
         stage="extract",
-        payload={"import_id": str(imp.id)},
     )
-    db.add(job)
-    await db.flush()
     imp.job_id = job.id
     await db.flush()
     return _to_out(imp)

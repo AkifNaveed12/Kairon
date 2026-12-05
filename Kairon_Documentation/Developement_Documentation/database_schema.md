@@ -1328,6 +1328,13 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.9 Phase 26 job scaling (`20261205000014_job_scaling.sql`)
+
+- Extends `public.jobs` with `pool text not null default 'default'` (`'default'`, `'ai'`, `'imports'`, `'sync'`, `'notifications'`), `lease_expires_at timestamptz`, and `heartbeat_at timestamptz`.
+- Partial indexes: `jobs_claim_pool_idx (pool, run_after, created_at) where status = 'queued'`, `jobs_lease_expiry_idx (lease_expires_at) where status = 'running' and lease_expires_at is not null`, `jobs_dead_created_idx (created_at desc) where status = 'dead'`. Owner-select RLS on `public.jobs` (`(select auth.uid()) = user_id`) remains enforced.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.

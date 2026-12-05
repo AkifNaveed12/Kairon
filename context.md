@@ -468,3 +468,15 @@ Synchronized `HANDOFF.md`, `PROGRESS.md`, and `context.md` ahead of Phases 26–
 
 Affected:
 Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md, context.md.
+
+## 2026-12-05 — Backend Phase 26: Background job scaling (`feature/job-scaling`)
+
+Changed:
+Migration `20261205000014_job_scaling.sql` (`jobs.{pool,lease_expires_at,heartbeat_at}` + `jobs_claim_pool_idx`, `jobs_lease_expiry_idx`, `jobs_dead_created_idx`). Added pool routing & permanent-failure classification (`jobs/domain.py`), per-pool queue backpressure (`503 QUEUE_OVERLOADED` bypassing idempotent replays), lease acquisition/heartbeat/recovery & dead-letter operator helpers (`jobs/service.py`), `--pool`/`--concurrency` worker pools with per-provider semaphores (`workers/runner.py`), `automation/router.py` `/internal/jobs/{stats,dead,{id}/requeue}`, and `test_job_scaling.py`.
+
+Decisions:
+- Keep Postgres `FOR UPDATE SKIP LOCKED` as the single durable queue (decision B4) with partial pool index `(pool, run_after, created_at)` instead of adding Redis.
+- Check idempotency key before queue depth backpressure so client/webhook retries under load still deduplicate cleanly instead of failing.
+
+Affected:
+supabase/migrations/20261205000014_job_scaling.sql, backend/app/{core/{config,telemetry}.py,modules/{jobs/{domain,models,schemas,service}.py,automation/{router,service}.py,timetable_import/service.py},workers/runner.py}, backend/tests/unit/test_job_scaling.py, API_SPECIFICATION.md §114.8, database_schema.md §32.9, PROGRESS.md, Versions_Documentation/{README,v0.26.0-job-scaling}.md.
