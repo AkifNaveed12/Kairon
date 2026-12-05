@@ -17,6 +17,7 @@ import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
 import '../../../profile/data/profile_repository.dart';
 import '../../data/integrations_repository.dart';
+import '../widgets/github_sheet.dart';
 import '../widgets/google_calendar_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 
@@ -68,9 +69,11 @@ class SettingsScreen extends ConsumerWidget {
     final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
     final prefs = ref.watch(profileProvider).value?.preferences ?? const PlanningPreferences();
     final syncState = ref.watch(syncControllerProvider);
-    final googleCal =
-        ref.watch(integrationsProvider).value?.where((i) => i.provider == 'google_calendar').firstOrNull ??
-        const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+    final integrations = ref.watch(integrationsProvider).value ?? const <IntegrationStatusItem>[];
+    IntegrationStatusItem integration(String provider) =>
+        integrations.where((i) => i.provider == provider).firstOrNull ??
+        IntegrationStatusItem(provider: provider, status: 'disconnected');
+    final googleCal = integration('google_calendar');
     // shortcut: each destination below lands in the planning.md phase named on the row.
     void notYet(String what) => showNotYetAvailable(context, what);
 
@@ -142,11 +145,13 @@ class SettingsScreen extends ConsumerWidget {
                 value: googleCal.statusLabel,
                 onTap: () => showGoogleCalendarSheet(context),
               ),
-              for (final (icon, name) in const [
-                (Symbols.code, 'GitHub'),
-                (Symbols.description, 'Notion'),
-                (Symbols.smart_display, 'YouTube'),
-              ])
+              _Row(
+                icon: Symbols.code,
+                title: 'GitHub',
+                value: integration('github').statusLabel,
+                onTap: () => showGitHubSheet(context),
+              ),
+              for (final (icon, name) in const [(Symbols.description, 'Notion'), (Symbols.smart_display, 'YouTube')])
                 _Row(icon: icon, title: name, value: 'Not connected', onTap: () => notYet('$name connection')),
             ],
           ),
