@@ -39,6 +39,7 @@ from app.modules.integrations.security import (
 from app.modules.integrations.service import _get_or_create_integration, _store_tokens
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.models import Job
+from app.modules.notifications import service as notifications_service
 from app.modules.progress.models import ActivityRecord
 
 PROVIDER = "github"
@@ -129,6 +130,8 @@ async def _mark(db: AsyncSession, integration: Integration, status: str, error: 
     integration.status = status
     integration.last_error = error[:500]
     await db.flush()
+    if status == "reauthorization_required":
+        await notifications_service.notify_reauth(db, integration.user_id, PROVIDER, "GitHub")
 
 
 async def list_repos(db: AsyncSession, user_id: UUID, *, adapter: GitHubPort) -> list[GitHubRepoOut]:

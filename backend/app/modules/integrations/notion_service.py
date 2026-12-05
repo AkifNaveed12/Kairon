@@ -34,6 +34,7 @@ from app.modules.integrations.schemas import (
 from app.modules.integrations.security import create_oauth_state, decrypt_token, verify_oauth_state
 from app.modules.integrations.service import _get_or_create_integration, _store_tokens
 from app.modules.jobs import service as jobs_service
+from app.modules.notifications import service as notifications_service
 from app.modules.resources import service as resources_service
 from app.modules.resources.models import Resource
 from app.modules.resources.schemas import ResourceCreate
@@ -74,6 +75,8 @@ async def _mark(db: AsyncSession, integration: Integration, status: str, error: 
     integration.status = status
     integration.last_error = error[:500] if error else None
     await db.flush()
+    if status == "reauthorization_required":
+        await notifications_service.notify_reauth(db, integration.user_id, PROVIDER, "Notion")
 
 
 async def start_connect(db: AsyncSession, user_id: UUID, *, adapter: NotionPort) -> OAuthConnectOut:

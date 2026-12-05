@@ -33,6 +33,7 @@ from app.modules.integrations.security import (
     generate_pkce_pair,
     verify_oauth_state,
 )
+from app.modules.notifications import service as notifications_service
 from app.modules.profile import service as profile_service
 from app.modules.rescheduling import service as rescheduling_service
 from app.modules.scheduling.models import ScheduleBlock
@@ -256,6 +257,7 @@ async def sync_google_calendar(
         integration.status = "reauthorization_required"
         integration.last_error = str(exc)[:500]
         await db.flush()
+        await notifications_service.notify_reauth(db, user_id, _GOOGLE, "Google Calendar")
         return GoogleSyncOut(status="reauthorization_required")
     except ProviderUnavailableError as exc:
         integration.status = "error"
@@ -370,6 +372,8 @@ async def sync_google_calendar(
             integration.status = "error" if isinstance(exc, ProviderUnavailableError) else "reauthorization_required"
             integration.last_error = str(exc)[:500]
             await db.flush()
+            if integration.status == "reauthorization_required":
+                await notifications_service.notify_reauth(db, user_id, _GOOGLE, "Google Calendar")
             return GoogleSyncOut(status=integration.status, created=created, updated=updated, deleted=deleted)
 
     integration.status = "connected"
@@ -384,6 +388,7 @@ async def sync_google_calendar(
             user_id,
             reason="calendar_changed",
             trigger_label="synced Google Calendar events",
+            notify_user=True,
         )
 
     return GoogleSyncOut(
