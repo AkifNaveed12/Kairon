@@ -155,13 +155,15 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
   IntegrationStatusItem github = const IntegrationStatusItem(provider: 'github', status: 'disconnected');
   int syncCalls = 0;
   List<GitHubRepoLink> githubLinks = [];
+  IntegrationStatusItem notion = const IntegrationStatusItem(provider: 'notion', status: 'disconnected');
+  final notionImports = <(List<String>, String?)>[];
   GitHubActivity githubActivity = const GitHubActivity(commitCount: 0, repos: [], recent: []);
 
   @override
   Future<List<IntegrationStatusItem>> fetchIntegrations() async => [
     google,
     github,
-    const IntegrationStatusItem(provider: 'notion', status: 'disconnected'),
+    notion,
     const IntegrationStatusItem(provider: 'youtube', status: 'disconnected'),
   ];
 
@@ -214,6 +216,29 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
 
   @override
   Future<GitHubActivity> fetchGitHubActivity({required DateTime since}) async => githubActivity;
+
+  @override
+  Future<String> connectNotion() async {
+    notion = const IntegrationStatusItem(provider: 'notion', status: 'pending');
+    return 'https://api.notion.com/v1/oauth/authorize?state=test-state';
+  }
+
+  @override
+  Future<List<NotionItem>> fetchNotionItems() async => [
+    NotionItem(id: 'page-1', kind: 'page', title: 'Graph notes', imported: notionImports.isNotEmpty),
+    const NotionItem(id: 'db-1', kind: 'database', title: 'Assignments'),
+  ];
+
+  @override
+  Future<NotionImportSummary> importNotion(List<NotionItem> items, {String? goalId}) async {
+    notionImports.add(([for (final i in items) i.id], goalId));
+    return const NotionImportSummary(status: 'completed', created: 3, missing: 1);
+  }
+
+  @override
+  Future<void> disconnectNotion() async {
+    notion = const IntegrationStatusItem(provider: 'notion', status: 'disconnected');
+  }
 
   @override
   Future<void> disconnectGitHub() async {

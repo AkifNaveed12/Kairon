@@ -8,6 +8,8 @@
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
+> **2026-12-05 — Phase 18 Notion (`v0.18.0` on `test`):** migration `20261205000007_notion.sql` (`integration_imports`), `NotionPort` adapter, `/integrations/notion/{connect,callback,items,import,disconnect}`, Settings → Notion sheet. See `Versions_Documentation/v0.18.0-notion.md`.
+>
 > **2026-12-05 — Phase 17 n8n (`v0.17.0` on `test`):** `/internal/triggers/*` (bearer `INTERNAL_API_TOKEN`, rate-limited, idempotent per `run_key`) enqueue `github.sync`, `calendar.sync` and weekly `schedule.reschedule` jobs; three importable workflows in `workflows/n8n/`. See `Versions_Documentation/v0.17.0-n8n.md`.
 >
 > **2026-12-05 — Phase 16 GitHub (`v0.16.0` on `test`):** migration `20261205000006_github.sql`, `GitHubPort` adapter, `/integrations/github/*` (connect, callback, repos, links, sync job, activity, disconnect), shared provider errors, Settings → GitHub sheet and live S19 chip. Phase 15's live test now passes too. See `Versions_Documentation/v0.16.0-github.md`.
@@ -146,7 +148,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 15 (new) | **Google Calendar integration**: `integrations`, `integration_tokens` (Fernet), `calendar_export_mappings`, PKCE/signed `state`, cursor sync + 1-time refresh, idempotent export, Settings UI | 🟡 `feature/google-calendar` — DB migration/RLS + 89 unit + 31 Flutter + web build pass (`test_google_calendar_api.py` pending `*.supabase.co:443` connectivity) |
 | 16 (new) | **GitHub**: `read:user` OAuth, repo links per goal, `github.sync` job → deduped `github_commit` activity records, Settings → GitHub sheet, S19 activity chip | ✅ `feature/github` — 97 unit + live `test_github_api.py` + 32 Flutter tests pass |
 | 17 (new) | **n8n automation**: `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` behind `INTERNAL_API_TOKEN`, idempotent per run slot, workflows in `workflows/n8n/` | ✅ `feature/n8n` — 107 unit + live `test_internal_triggers_api.py` pass |
-| 18–19 | Notion, YouTube | ⬜ Next |
+| 18 (new) | **Notion**: OAuth, shared item listing, `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`, Settings → Notion sheet | ✅ `feature/notion` — 117 unit + live `test_notion_api.py` + 33 Flutter tests pass |
+| 19 | YouTube | ⬜ Next |
 | 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 

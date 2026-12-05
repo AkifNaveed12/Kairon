@@ -19,6 +19,7 @@ import '../../../profile/data/profile_repository.dart';
 import '../../data/integrations_repository.dart';
 import '../widgets/github_sheet.dart';
 import '../widgets/google_calendar_sheet.dart';
+import '../widgets/notion_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 
 /// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
@@ -151,8 +152,18 @@ class SettingsScreen extends ConsumerWidget {
                 value: integration('github').statusLabel,
                 onTap: () => showGitHubSheet(context),
               ),
-              for (final (icon, name) in const [(Symbols.description, 'Notion'), (Symbols.smart_display, 'YouTube')])
-                _Row(icon: icon, title: name, value: 'Not connected', onTap: () => notYet('$name connection')),
+              _Row(
+                icon: Symbols.description,
+                title: 'Notion',
+                value: integration('notion').statusLabel,
+                onTap: () => showNotionSheet(context),
+              ),
+              _Row(
+                icon: Symbols.smart_display,
+                title: 'YouTube',
+                value: 'Not connected',
+                onTap: () => notYet('YouTube connection'),
+              ),
             ],
           ),
           _Section(

@@ -348,3 +348,19 @@ Decisions:
 
 Affected:
 backend/app/{core/config.py,api/v1/router.py,modules/automation/**}, backend/.env.example, backend/tests/{unit/test_internal_auth.py,integration/test_internal_triggers_api.py}, workflows/n8n/**, API_SPECIFICATION.md §112.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.17.0-n8n}.md.
+
+## 2026-12-05 — Backend Phase 18: Notion import (`feature/notion`)
+
+Changed:
+Migration `20261205000007_notion.sql` (`integration_imports`). `providers/notion/adapter.py`, `notion_service.py`, `/integrations/notion/*`, `notion.import` job, Settings → Notion sheet. `tasks.create_task` gained `replan=False` for bulk callers.
+
+Issue / Root Cause:
+The live test caught that database rows were imported as resources: rows are Notion *pages*, and `_upsert` picked the target from the item's kind. The target now follows what the user selected (page → resource, database → its rows as tasks).
+
+Decisions:
+- One mapping table (`integration_imports`) instead of `external_id` columns on `resources` and `tasks`: imports stay copies the user fully owns, and the dedupe key lives in one place.
+- Only titles (plus a row's first date as deadline) are imported. Page bodies would need block parsing and sanitizing for little planning value.
+- Re-import refreshes the title in place, recreates a copy the user deleted (they explicitly picked it again), and replans once at the end instead of per row.
+
+Affected:
+supabase/migrations/20261205000007_notion.sql, backend/app/{core/config.py,workers/runner.py,modules/{tasks/service.py,profile/service.py,integrations/{models,schemas,router,notion_service}.py,integrations/providers/notion/adapter.py}}, backend/tests/{unit/test_notion_adapter.py,integration/test_notion_api.py}, mobile/lib/features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/notion_sheet.dart}}, mobile/test/{support/fakes.dart,features/settings/notion_integration_test.dart}, API_SPECIFICATION.md §113.1, database_schema.md §32.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.18.0-notion}.md.

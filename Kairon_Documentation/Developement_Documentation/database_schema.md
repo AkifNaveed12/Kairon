@@ -1284,6 +1284,12 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.2 Phase 18 table (`20261205000007_notion.sql`)
+
+- `public.integration_imports (id, user_id, provider check in ('notion'), external_id ≤ 100, target_type check in ('resource','task'), target_id, external_edited_at, created_at, updated_at)` unique `(user_id, provider, external_id)`, `set_updated_at` trigger, owner-all RLS. `target_id` has no FK (it points at `resources` or `tasks`); the service checks the target still exists and recreates it if the user deleted it. Included in `/account/export`.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.
