@@ -255,3 +255,18 @@ Switched parallel repository fetches from record `.wait` to `Future.wait([...])`
 
 Affected:
 supabase/migrations/20261205000001_offline_sync.sql, backend/app/{shared/sync.py,modules/{profile,tasks,scheduling,rescheduling,focus_sessions}/*}, backend/tests/{unit/test_sync.py,integration/test_offline_sync_api.py}, mobile/{pubspec.yaml,pubspec.lock,lib/{app/{session,workspace_shell}.dart,core/{networking/api_client,storage/offline_store*,sync/sync_controller}.dart,shared/widgets/offline_sync_banner.dart,features/{plan,tasks,profile,settings,today}/**},test/core/offline_sync_test.dart}, API_SPECIFICATION.md §31.3, database_schema.md §11.2, PROGRESS.md, Versions_Documentation/{README,v0.11.0-offline-sync}.md.
+
+## 2026-12-05 — Backend Phase 12: Voice input (`feature/voice-input`)
+
+Changed:
+Migration `20261205000002_ai_voice_proposals.sql` adding `public.ai_interactions` (privacy-minimized metadata + budget ledger, owner-select RLS) and `public.ai_proposals` (`pending_confirmation -> applied | rejected | expired`, owner-all RLS, `updated_at` trigger). Implemented `backend/app/modules/ai/` (`providers/{base,groq,gemini,router}.py`, `prompts/voice.py`, `schemas/voice.py`, `models.py`, `service.py`, `router.py`), configured AI defaults/budgets in `core/config.py`, mounted `/api/v1/ai/voice/{transcribe,parse}` and `/api/v1/ai/proposals/{id}[/{confirm,reject}]`, and added `ai_interactions`/`ai_proposals` to `/account/export`. Flutter: added `record`, `RECORD_AUDIO`/`NSMicrophoneUsageDescription`, `RecordAudioRecorder` (PCM-16 in-memory WAV encoder) & `ApiVoiceRepository`, built `showVoiceDraftSheet` (`Idle → Listening → Processing → Preview → Confirm` + mic permission recovery + typing fallback), and wired S07 `"Voice draft"`.
+
+Issue / Root Cause:
+1. Initial FastAPI `confirm_proposal` handler used `Depends(ProposalConfirmIn)` instead of `Body(default_factory=ProposalConfirmIn)`, treating body fields as query parameters, and integration tests overrode `app.main.app` instead of the fresh `create_app()` instance inside the `api` fixture.
+2. Calling `Notifier` state mutators inside the widget test before `ProviderScope` ran `build()` raised Riverpod uninitialized-notifier errors.
+
+Resolution:
+Switched `confirm_proposal` to `Body(default_factory=ProposalConfirmIn)`, overrode `api._transport.app.dependency_overrides` cleanly in integration tests, and seeded test state with a `_SeededOnboardingController` `Notifier` subclass. Verified with `ruff format --check` (144 files), `ruff check`, `mypy app` (113 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (109 passed incl. budget, prompt injection & RLS), `flutter analyze` (0 issues), `flutter test` (28 passed), and `flutter build web`.
+
+Affected:
+supabase/migrations/20261205000002_ai_voice_proposals.sql, backend/{pyproject.toml,uv.lock,app/{core/config.py,api/v1/router.py,modules/{ai/**,profile/service.py}},tests/{unit/test_ai_voice.py,integration/test_ai_voice_api.py}}, mobile/{pubspec.yaml,pubspec.lock,android/app/src/main/AndroidManifest.xml,ios/Runner/Info.plist,lib/features/{voice/**,onboarding/presentation/screens/roadmap_screen.dart},test/features/voice/voice_draft_flow_test.dart}, API_SPECIFICATION.md §100.1, database_schema.md §35.1, PROGRESS.md, Versions_Documentation/{README,v0.12.0-voice-input}.md.
