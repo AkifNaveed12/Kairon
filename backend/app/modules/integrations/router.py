@@ -1,5 +1,6 @@
 import html
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Query, Request, Response
@@ -10,10 +11,11 @@ from app.core.auth import CurrentUser
 from app.core.database import get_session, get_sessionmaker
 from app.core.errors import AppError
 from app.core.rate_limit import limited
-from app.modules.integrations import github_service, notion_service, service
+from app.modules.integrations import github_service, notion_service, service, youtube_service
 from app.modules.integrations.providers.github.adapter import GitHubPort, get_github_adapter
 from app.modules.integrations.providers.google_calendar.adapter import GoogleCalendarPort, get_google_calendar_adapter
 from app.modules.integrations.providers.notion.adapter import NotionPort, get_notion_adapter
+from app.modules.integrations.providers.youtube.adapter import YouTubePort, get_youtube_adapter
 from app.modules.integrations.schemas import (
     DisconnectOut,
     GitHubActivityOut,
@@ -27,7 +29,10 @@ from app.modules.integrations.schemas import (
     NotionItemOut,
     OAuthConnectOut,
     SyncQueuedOut,
+    YouTubeItemOut,
+    YouTubeSaveIn,
 )
+from app.modules.resources.schemas import ResourceOut
 from app.workers.runner import process_job_in_background
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -37,6 +42,7 @@ Db = Depends(get_session)
 GoogleDep = Depends(get_google_calendar_adapter)
 GitHubDep = Depends(get_github_adapter)
 NotionDep = Depends(get_notion_adapter)
+YouTubeDep = Depends(get_youtube_adapter)
 
 
 @router.get("", response_model=IntegrationsListOut)
@@ -226,3 +232,46 @@ async def disconnect_notion(
     user: CurrentUser = Writes, db: AsyncSession = Db, adapter: NotionPort = NotionDep
 ) -> DisconnectOut:
     return await notion_service.disconnect(db, user.id, adapter=adapter)
+
+
+@router.get("/youtube/search", response_model=list[YouTubeItemOut])
+async def youtube_search(
+    q: str = Query(min_length=2, max_length=200),
+    kind: Literal["video", "playlist"] | None = None,
+    user: CurrentUser = Reads,
+    db: AsyncSession = Db,
+    adapter: YouTubePort = YouTubeDep,
+) -> list[YouTubeItemOut]:
+    return await youtube_service.search(db, user.id, q, kind, adapter=adapter)
+
+
+@router.get("/youtube/metadata", response_model=YouTubeItemOut)
+async def youtube_metadata(
+    url: str = Query(min_length=1, max_length=2100),
+    user: CurrentUser = Reads,
+    db: AsyncSession = Db,
+    adapter: YouTubePort = YouTubeDep,
+) -> YouTubeItemOut:
+    meta = await youtube_service.metadata(db, url, adapter=adapter)
+    return YouTubeItemOut(**meta.to_json(), url=meta.url)
+
+
+@router.post("/youtube/resources", response_model=ResourceOut)
+async def save_youtube_resource(
+    body: YouTubeSaveIn,
+    response: Response,
+    user: CurrentUser = Writes,
+    db: AsyncSession = Db,
+    adapter: YouTubePort = YouTubeDep,
+) -> ResourceOut:
+    """201 with the new resource, or 200 with the one already saved for this video/playlist."""
+    out, created = await youtube_service.save(db, user.id, body, adapter=adapter)
+    response.status_code = 201 if created else 200
+    return out
+
+
+@router.post("/youtube/resources/{resource_id}/enrich", response_model=ResourceOut)
+async def enrich_youtube_resource(
+    resource_id: UUID, user: CurrentUser = Writes, db: AsyncSession = Db, adapter: YouTubePort = YouTubeDep
+) -> ResourceOut:
+    return await youtube_service.enrich(db, user.id, resource_id, adapter=adapter)

@@ -70,10 +70,13 @@ async def list_integrations(db: AsyncSession, user_id: UUID) -> IntegrationsList
     items = []
     for p in PROVIDERS:
         r = rows.get(p)
+        status = r.status if r else "disconnected"
+        if p == "youtube":  # no per-user account: available whenever the server has an API key
+            status = "connected" if get_settings().youtube_api_key else "disconnected"
         items.append(
             IntegrationOut(
                 provider=p,
-                status=r.status if r else "disconnected",
+                status=status,
                 external_account_id=r.external_account_id if r else None,
                 scopes=list(r.scopes) if r else [],
                 last_synced_at=r.last_sync_at if r else None,

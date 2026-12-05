@@ -122,6 +122,25 @@ class NotionImportOut(BaseModel):
     missing: list[str] = Field(default_factory=list)
 
 
+class YouTubeItemOut(BaseModel):
+    kind: Literal["video", "playlist"]
+    id: str
+    title: str
+    channel: str
+    url: str
+    thumbnail_url: str | None = None
+    duration_seconds: int | None = None
+    item_count: int | None = None
+    saved_resource_id: UUID | None = None  # already in the user's resources
+
+
+class YouTubeSaveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=2100)
+    goal_id: UUID | None = None
+
+
 class DisconnectOut(BaseModel):
     provider: str
     status: str
