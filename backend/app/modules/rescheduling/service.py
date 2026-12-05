@@ -15,6 +15,7 @@ from app.modules.profile.models import Profile
 from app.modules.profile.preferences import PlanningPreferences
 from app.modules.progress import service as progress_service
 from app.modules.progress.domain import apply_work_to_effort
+from app.modules.progress.models import ProgressRecord
 from app.modules.progress.schemas import ProgressRecordOut
 from app.modules.rescheduling.domain import (
     BlockSnapshot,
@@ -375,10 +376,13 @@ async def update_block(
     user_id: UUID,
     block_id: UUID,
     body: ScheduleBlockUpdate,
+    *,
+    expected_version: int | None = None,
 ) -> ScheduleBlock:
     profile = await scheduling_service.lock_profile(db, user_id)
     block = await get_owned(db, ScheduleBlock, block_id, user_id, scheduling_service.BLOCK_NOT_FOUND)
-    _check_stale(profile, block, body.version, body.expected_planning_version)
+    effective_version = expected_version if expected_version is not None else body.version
+    _check_stale(profile, block, effective_version, body.expected_planning_version)
 
     if block.kind != "session" or block.status not in {"planned", "partially_completed"}:
         raise AppError(
@@ -506,10 +510,55 @@ async def complete_block(
     user_id: UUID,
     block_id: UUID,
     body: BlockCompleteIn,
+    *,
+    expected_version: int | None = None,
 ) -> BlockCompleteOut:
     profile = await scheduling_service.lock_profile(db, user_id)
     block = await get_owned(db, ScheduleBlock, block_id, user_id, scheduling_service.BLOCK_NOT_FOUND)
-    _check_stale(profile, block, body.version, body.expected_planning_version)
+    # Doc 18 §24 completion conflict: if already completed, safely return server-authoritative completion
+    # without double-counting effort; still reject missed/cancelled blocks.
+    if block.kind == "session" and block.status == "completed":
+        existing_prog = (
+            (
+                await db.execute(
+                    select(ProgressRecord)
+                    .where(ProgressRecord.user_id == user_id, ProgressRecord.schedule_block_id == block.id)
+                    .order_by(ProgressRecord.recorded_at.desc(), ProgressRecord.created_at.desc())
+                    .limit(1)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        task = await _task_for(db, user_id, block.task_id)
+        planned_mins = _block_minutes(block)
+        progress_out = (
+            ProgressRecordOut.model_validate(existing_prog)
+            if existing_prog is not None
+            else ProgressRecordOut(
+                id=block.id,
+                task_id=block.task_id,
+                goal_id=task.goal_id if task else None,
+                schedule_block_id=block.id,
+                focus_session_id=None,
+                planned_minutes=planned_mins,
+                actual_minutes=planned_mins,
+                remaining_minutes=task.remaining_minutes if task else 0,
+                status="completed",
+                recorded_at=block.updated_at,
+                created_at=block.updated_at,
+            )
+        )
+        return BlockCompleteOut(
+            block=ScheduleBlockOut.model_validate(block),
+            progress=progress_out,
+            task=TaskOut.model_validate(task) if task else None,
+            schedule_updated=False,
+            schedule_run_id=None,
+            planning_version=profile.planning_version,
+        )
+    effective_version = expected_version if expected_version is not None else body.version
+    _check_stale(profile, block, effective_version, body.expected_planning_version)
     if block.kind != "session" or block.status not in {"planned", "partially_completed"}:
         raise AppError(409, "INVALID_STATUS_TRANSITION", f"A {block.status} block can't be completed.")
 
@@ -600,10 +649,13 @@ async def miss_block(
     user_id: UUID,
     block_id: UUID,
     body: BlockMissIn,
+    *,
+    expected_version: int | None = None,
 ) -> BlockMissOut:
     profile = await scheduling_service.lock_profile(db, user_id)
     block = await get_owned(db, ScheduleBlock, block_id, user_id, scheduling_service.BLOCK_NOT_FOUND)
-    _check_stale(profile, block, body.version, body.expected_planning_version)
+    effective_version = expected_version if expected_version is not None else body.version
+    _check_stale(profile, block, effective_version, body.expected_planning_version)
     if block.kind != "session" or block.status not in {"planned", "partially_completed"}:
         raise AppError(409, "INVALID_STATUS_TRANSITION", f"A {block.status} block can't be marked missed.")
 
@@ -702,10 +754,13 @@ async def partial_block(
     user_id: UUID,
     block_id: UUID,
     body: BlockPartialIn,
+    *,
+    expected_version: int | None = None,
 ) -> BlockPartialOut:
     profile = await scheduling_service.lock_profile(db, user_id)
     block = await get_owned(db, ScheduleBlock, block_id, user_id, scheduling_service.BLOCK_NOT_FOUND)
-    _check_stale(profile, block, body.version, body.expected_planning_version)
+    effective_version = expected_version if expected_version is not None else body.version
+    _check_stale(profile, block, effective_version, body.expected_planning_version)
     if block.kind != "session" or block.status not in {"planned", "partially_completed"}:
         raise AppError(409, "INVALID_STATUS_TRANSITION", f"A {block.status} block can't record partial progress.")
 

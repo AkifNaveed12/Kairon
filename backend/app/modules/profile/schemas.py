@@ -43,6 +43,7 @@ class ProfileOut(BaseModel):
     onboarding_completed: bool
     preferences: dict[str, Any]
     planning_version: int = 1
+    version: int = 1
     created_at: datetime
     updated_at: datetime
 
@@ -60,6 +61,7 @@ class ProfileUpdate(BaseModel):
     domains: list[LifeDomain] | None = Field(default=None, max_length=6)
     onboarding_completed: bool | None = None
     preferences: PlanningPreferencesPatch | None = None
+    version: int | None = Field(default=None, ge=1)
 
     @field_validator("display_name")
     @classmethod

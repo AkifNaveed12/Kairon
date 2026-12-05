@@ -228,8 +228,18 @@ async def finish_session(db: AsyncSession, user_id: UUID, session_id: UUID, body
     )
 
 
-async def update_note(db: AsyncSession, user_id: UUID, session_id: UUID, body: FocusNoteUpdate) -> FocusSession:
+async def update_note(
+    db: AsyncSession, user_id: UUID, session_id: UUID, body: FocusNoteUpdate, *, expected_version: int | None = None
+) -> FocusSession:
     session = await get_session_row(db, user_id, session_id)
+    effective_version = expected_version if expected_version is not None else body.version
+    if effective_version is not None and effective_version != session.version:
+        raise AppError(
+            409,
+            "VERSION_CONFLICT",
+            "This focus session changed elsewhere. Refresh and try again.",
+            {"server_version": str(session.version)},
+        )
     session.note = body.note
     session.version += 1
     task = await _task_for(db, user_id, session.task_id)
