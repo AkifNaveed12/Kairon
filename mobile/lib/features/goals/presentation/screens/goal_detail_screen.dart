@@ -21,6 +21,7 @@ import '../widgets/step_sheet.dart';
 import '../widgets/weekly_target_sheet.dart';
 import '../../data/weekly_targets_repository.dart';
 import '../../../resources/presentation/link_sheet.dart';
+import '../../../resources/presentation/youtube_sheet.dart';
 import '../../../../shared/widgets/open_link.dart';
 
 /// S15 — Goal detail & Roadmap progression (DESIGN.md §14 S15).
@@ -135,6 +136,12 @@ class GoalDetailScreen extends ConsumerWidget {
                   ),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   child: const Text('Add link'),
+                ),
+                IconButton(
+                  tooltip: 'Find on YouTube',
+                  onPressed: () => showYouTubeSheet(context, goalId: goal.id),
+                  color: AppColors.accent,
+                  icon: const Icon(Symbols.smart_display),
                 ),
               ],
             ),
