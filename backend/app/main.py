@@ -7,11 +7,13 @@ from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.telemetry import init_sentry
 
 
 def create_app() -> FastAPI:
     settings = get_settings()  # fails fast on missing secrets
     configure_logging(settings.log_level)
+    init_sentry(settings.sentry_dsn, settings.app_env)
     docs = settings.app_env == "development"
     app = FastAPI(
         title="Kairon API",

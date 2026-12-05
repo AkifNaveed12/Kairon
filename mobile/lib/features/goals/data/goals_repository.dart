@@ -291,12 +291,14 @@ class ApiGoalsRepository implements GoalsRepository {
     for (final r in (roadmaps.data!['items'] as List).cast<Map<String, dynamic>>()) {
       roadmapByGoal.putIfAbsent(r['goal_id'] as String, () => r); // oldest roadmap per goal
     }
-    final items = await Future.wait([
-      for (final r in roadmapByGoal.values) _api.get<List<dynamic>>('/roadmaps/${r['id']}/items'),
-    ]);
-    final itemsByRoadmap = {
-      for (final (i, r) in roadmapByGoal.values.indexed) r['id'] as String: items[i].data!.cast<Map<String, dynamic>>(),
-    };
+    final itemsByRoadmap = <String, List<Map<String, dynamic>>>{};
+    if (roadmapByGoal.isNotEmpty) {
+      final allItemsRes = await _api.get<List<dynamic>>('/roadmaps/items');
+      for (final raw in allItemsRes.data!.cast<Map<String, dynamic>>()) {
+        final rId = raw['roadmap_id'] as String?;
+        if (rId != null) itemsByRoadmap.putIfAbsent(rId, () => []).add(raw);
+      }
+    }
     return [
       for (final g in (goals.data!['items'] as List).cast<Map<String, dynamic>>())
         _withTasksAndResources(

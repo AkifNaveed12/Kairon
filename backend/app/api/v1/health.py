@@ -20,7 +20,7 @@ async def health() -> dict[str, str]:
 async def ready() -> dict[str, str]:
     """Read-only DB check; also the Supabase keep-alive target (B11)."""
     try:
-        async with asyncio.timeout(3):
+        async with asyncio.timeout(8):
             async with get_engine().connect() as conn:
                 await conn.execute(text("select 1"))
     except Exception:

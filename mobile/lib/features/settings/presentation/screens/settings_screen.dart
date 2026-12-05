@@ -20,7 +20,9 @@ import '../../data/integrations_repository.dart';
 import '../../../resources/presentation/youtube_sheet.dart';
 import '../widgets/github_sheet.dart';
 import '../widgets/google_calendar_sheet.dart';
+import '../../../analytics/presentation/analytics_sheet.dart';
 import '../../../notifications/presentation/notifications_sheet.dart';
+import '../../../personalization/presentation/personalization_sheet.dart';
 import '../widgets/notion_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 
@@ -116,6 +118,18 @@ class SettingsScreen extends ConsumerWidget {
                 title: 'Planning preferences',
                 value: prefs.summaryLabel,
                 onTap: () => showPlanningPreferencesSheet(context, ref, initial: prefs),
+              ),
+              _Row(
+                icon: Symbols.insights,
+                title: 'Adaptive personalization',
+                value: 'Session pace & preferred windows',
+                onTap: () => showPersonalizationSheet(context),
+              ),
+              _Row(
+                icon: Symbols.bar_chart,
+                title: 'Progress & analytics',
+                value: 'Planned vs completed · adherence',
+                onTap: () => showAnalyticsSheet(context),
               ),
               _Row(
                 icon: syncState.isOffline ? Symbols.cloud_off : Symbols.sync,

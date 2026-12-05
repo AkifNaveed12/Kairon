@@ -13,6 +13,7 @@ import '../../../../shared/widgets/open_link.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/checklist_item_card.dart';
+import '../../../../shared/widgets/kairon_sheet.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../../focus_session/data/focus_repository.dart';
 import '../../../plan/data/plan_repository.dart';
@@ -29,103 +30,106 @@ class TaskDetailScreen extends ConsumerWidget {
   final String taskId;
 
   void _openAddChecklistSheet(BuildContext context, WidgetRef ref, TaskDetail task) {
-    final controller = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+      builder: (_) => SheetTextControllerScope(
+        builder: (sheetCtx, controller) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text('Add checklist item', style: AppTypography.headlineSm),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(hintText: 'What small sub-step do you need?'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: () async {
-                if (controller.text.trim().isEmpty) return;
-                final ok = await runGuarded(
-                  sheetCtx,
-                  () => ref.read(tasksProvider.notifier).addChecklistItem(task.id, controller.text),
-                );
-                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
-              },
-              child: const Text('Add item'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              Text('Add checklist item', style: AppTypography.headlineSm),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(hintText: 'What small sub-step do you need?'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () async {
+                  if (controller.text.trim().isEmpty) return;
+                  final ok = await runGuarded(
+                    sheetCtx,
+                    () => ref.read(tasksProvider.notifier).addChecklistItem(task.id, controller.text),
+                  );
+                  if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+                child: const Text('Add item'),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   void _openNoteSheet(BuildContext context, WidgetRef ref, TaskDetail task) {
-    final controller = TextEditingController(text: task.note ?? '');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+      builder: (_) => SheetTextControllerScope(
+        initialText: task.note ?? '',
+        builder: (sheetCtx, controller) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text('Scratchpad note', style: AppTypography.headlineSm),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLines: 4,
-              decoration: const InputDecoration(hintText: 'Capture context, edge cases, or thoughts…'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: () async {
-                final ok = await runGuarded(
-                  sheetCtx,
-                  () => ref.read(tasksProvider.notifier).saveNote(task.id, controller.text),
-                );
-                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
-              },
-              child: const Text('Save note'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              Text('Scratchpad note', style: AppTypography.headlineSm),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 4,
+                decoration: const InputDecoration(hintText: 'Capture context, edge cases, or thoughts…'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () async {
+                  final ok = await runGuarded(
+                    sheetCtx,
+                    () => ref.read(tasksProvider.notifier).saveNote(task.id, controller.text),
+                  );
+                  if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+                child: const Text('Save note'),
+              ),
+            ],
+          ),
         ),
       ),
     );

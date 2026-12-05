@@ -398,3 +398,65 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000009_notifications.sql, backend/app/{api/v1/router.py,modules/{notifications/*,rescheduling/service.py,profile/service.py,integrations/{service,github_service,notion_service}.py}}, backend/tests/{unit/test_notification_rules.py,integration/test_notifications_api.py}, mobile/{pubspec.yaml,pubspec.lock,android/app/{build.gradle.kts,src/main/AndroidManifest.xml},lib/{main.dart,app/workspace_shell.dart,features/notifications/*,features/settings/presentation/screens/settings_screen.dart}}, mobile/test/{support/fakes.dart,features/notifications/notifications_test.dart,+8 shell tests (fake override)}, API_SPECIFICATION.md §114.2, database_schema.md §32.4, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.20.0-notifications}.md.
+
+## 2026-12-05 — Backend Phase 21: Adaptive personalization (`feature/personalization`)
+
+Changed:
+Migration `20261205000010_personalization.sql` (`personalization_profiles`, `personalization_proposals` with owner RLS). New `app/modules/personalization/` (`domain.py` pure engine + `service.py` + `router.py`), `/personalization*` endpoints, soft bounded scheduler window bias (`scheduling/engine/types.py`, `allocator.py`, `service.py`), export support in `profile/service.py`. Flutter `features/personalization/` + Settings → Adaptive personalization sheet (`personalization_sheet.dart`), cache clear in `session.dart`.
+
+Decisions:
+- Pure signal engine enforces `MIN_EVIDENCE_SESSIONS = 5`, excludes abnormal `<5m` or `>240m` completed sessions, weights <=28d at 2x vs 29..90d at 1x, and never stores raw private titles in signals.
+- Soft scheduler bonus (`personalization_slot_bonus`) is capped at `+18` (vs priority `+300` and deadlines `+500..+1000`) and turns off immediately when `enabled = false`.
+- Proposals require explicit `accept` before patching `profile.preferences` (never silently rewrites settings).
+
+Affected:
+supabase/migrations/20261205000010_personalization.sql, backend/app/{api/v1/router.py,modules/{personalization/*,scheduling/{service.py,engine/{types,allocator}.py},profile/service.py}}, backend/tests/{unit/test_personalization.py,integration/test_personalization_api.py}, mobile/{lib/{app/session.dart,features/{personalization/*,settings/presentation/screens/settings_screen.dart}},test/{support/fakes.dart,features/personalization/personalization_test.dart}}, API_SPECIFICATION.md §114.3, database_schema.md §32.5, PROGRESS.md, Versions_Documentation/{README,v0.21.0-personalization}.md.
+
+## 2026-12-05 — Backend Phase 22: Analytics & Dashboard (`feature/analytics`)
+
+Changed:
+Migration `20261205000011_analytics.sql` (`daily_analytics_snapshots` keyed by `(user_id, metric_date)` with owner RLS). New `app/modules/analytics/` (`domain.py` local-date bucketing + trend math, `service.py` bounded snapshot aggregator + `get_dashboard` / `get_overview`, `router.py`), worker `analytics.aggregate` job (`workers/runner.py`), `/account/export` integration. Flutter `features/analytics/` + Settings → Progress & analytics sheet (`analytics_sheet.dart`) + `session.dart` invalidation.
+
+Decisions:
+- Pre-aggregate daily planned/actual/available minutes and session counts into `daily_analytics_snapshots` with 5-minute freshness fallback and worker job support instead of recomputing full history per request.
+- Bucket dates in the user's configured IANA timezone (`local_date`) and return `None` for trend percentage when previous baseline is zero (`doc 17 §21`).
+- Keep `GET /progress/summary` contract untouched while serving rich snapshots via `GET /dashboard` and `GET /analytics/overview`.
+
+Affected:
+supabase/migrations/20261205000011_analytics.sql, backend/app/{api/v1/router.py,workers/runner.py,modules/{analytics/*,profile/service.py}}, backend/tests/{unit/test_analytics.py,integration/test_analytics_api.py}, mobile/{lib/{app/session.dart,features/{analytics/*,settings/presentation/screens/settings_screen.dart}},test/{support/fakes.dart,features/analytics/analytics_test.dart,features/settings/google_calendar_integration_test.dart}}, API_SPECIFICATION.md §114.4, database_schema.md §32.6, PROGRESS.md, Versions_Documentation/{README,v0.22.0-analytics}.md.
+
+## 2026-12-05 — Backend Phase 23: Caching & Performance (`feature/performance`)
+
+Changed:
+Migration `20261205000012_performance_indexes.sql` adds 4 missing composite/partial indexes (`focus_sessions_user_active_idx`, `progress_records_user_recorded_idx`, `roadmap_items_user_roadmap_idx`, `schedule_blocks_user_active_window_idx`). Added bounded `UserScopedCache` (`backend/app/core/cache.py`) on `analytics.get_overview` with write invalidation (`record_progress`, `aggregate_snapshots`, `update_profile`, `delete_account`). Removed N+1 queries in `onboarding/service.py` (`_ensure_starter_tasks`) and added bulk `GET /api/v1/roadmaps/items` wired into `ApiGoalsRepository.fetchGoals`.
+
+Decisions:
+- Only cache immutable Pydantic DTOs (never SQLAlchemy ORM instances) under strict `(user_id, namespace, key)` keys so cache entries can never detach or leak across users.
+- Register `/roadmaps/items` before `/roadmaps/{roadmap_id}` so UUID path matching never shadows the bulk endpoint.
+
+Affected:
+supabase/migrations/20261205000012_performance_indexes.sql, backend/app/{core/cache.py,modules/{analytics/service.py,onboarding/service.py,profile/service.py,progress/service.py,roadmaps/{router,service}.py}}, backend/tests/{unit/test_performance.py,integration/test_performance_api.py}, mobile/lib/features/goals/data/goals_repository.dart, API_SPECIFICATION.md §114.5, database_schema.md §32.7, PROGRESS.md, Versions_Documentation/{README,v0.23.0-performance}.md.
+
+## 2026-12-05 — Backend Phase 24: Production Security Hardening (`feature/security-hardening`)
+
+Changed:
+Migration `20261205000013_security_hardening.sql` (`oauth_consumed_states`). Replaced process-local OAuth replay guard on Google/GitHub/Notion callbacks with atomic Postgres `consume_oauth_state`, added per-IP rate limiting on OAuth callback routes, added private Storage object cleanup in `profile/service.py` `delete_account` + `files/storage.py`. Hardened Flutter `ApiClient` against concurrent `401` refresh races and non-string field errors, bounded job/import polling loops, and fixed modal sheet `TextEditingController` disposal via `SheetTextControllerScope` (`kairon_sheet.dart`).
+
+Decisions:
+- Disposing modal sheet controllers inside a `StatefulWidget` wrapper (`SheetTextControllerScope`) rather than `.whenComplete(...)` avoids use-after-dispose crashes during modal exit animations (`tasks_focus_flow_test.dart`).
+- Added automated cross-endpoint security suite (`backend/tests/security/test_security_audit.py`) and Flutter client refresh race tests (`security_hardening_test.dart`); verified `uvx pip-audit` reports zero known CVEs.
+
+Affected:
+supabase/migrations/20261205000013_security_hardening.sql, backend/app/modules/{integrations/{security,service,github_service,notion_service,router}.py,files/storage.py,profile/service.py}, backend/tests/security/test_security_audit.py, mobile/lib/{core/networking/api_client.dart,shared/widgets/kairon_sheet.dart,features/{plan/data/plan_repository,schedule/data/timetable_import_repository,roadmaps/data/roadmap_ai_repository,focus_session/presentation/screens/session_summary_screen,goals/presentation/screens/{goals,step_detail}_screen,tasks/presentation/screens/task_detail_screen}.dart}, mobile/test/features/auth/security_hardening_test.dart, API_SPECIFICATION.md §114.6, database_schema.md §32.8, PROGRESS.md, Versions_Documentation/{README,v0.24.0-security-hardening}.md.
+
+## 2026-12-05 — Backend Phase 25: Observability (`feature/observability`)
+
+Changed:
+Added `job_id` log correlation (`core/context.py`, `core/logging.py`), centralized metrics & PII-scrubbing telemetry (`core/telemetry.py`), optional `SENTRY_DSN` setup in API/worker/Flutter (`core/config.py`, `main.py`, `workers/runner.py`, `mobile/lib/core/telemetry/app_telemetry.dart`), scheduler & AI provider latency/failure tracking, internal-only `GET /api/v1/internal/metrics`, and 8s `/ready` cold-connect tolerance (`health.py`).
+
+Decisions:
+- Keep Sentry optional at runtime (`SENTRY_DSN` blank = zero external SDK calls; non-blank enables PII-redacted hooks) so local/offline builds never fail or bloat.
+- Expose metrics strictly under `/internal/metrics` gated by `INTERNAL_API_TOKEN` (404 when unconfigured, 401 when bad) instead of a public stats endpoint.
+
+Affected:
+backend/app/{core/{config,context,logging,middleware,telemetry}.py,main.py,api/v1/health.py,workers/runner.py,modules/{automation/router.py,scheduling/service.py,ai/providers/router.py}}, backend/tests/unit/test_observability.py, mobile/{lib/{main.dart,core/{config/env.dart,telemetry/app_telemetry.dart}},test/core/observability_test.dart}, API_SPECIFICATION.md §114.7, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.25.0-observability}.md.

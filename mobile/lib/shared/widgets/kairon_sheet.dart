@@ -140,3 +140,27 @@ class SheetChoiceChip extends StatelessWidget {
     ),
   );
 }
+
+/// Owns a local [TextEditingController] for a modal sheet and disposes it only after the route unmounts.
+class SheetTextControllerScope extends StatefulWidget {
+  const SheetTextControllerScope({super.key, this.initialText = '', required this.builder});
+
+  final String initialText;
+  final Widget Function(BuildContext context, TextEditingController controller) builder;
+
+  @override
+  State<SheetTextControllerScope> createState() => _SheetTextControllerScopeState();
+}
+
+class _SheetTextControllerScopeState extends State<SheetTextControllerScope> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initialText);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controller);
+}

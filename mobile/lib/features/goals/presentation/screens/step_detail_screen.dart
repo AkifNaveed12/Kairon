@@ -17,6 +17,7 @@ import '../../../plan/presentation/widgets/reschedule_sheet.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
 import '../../../../shared/widgets/async_states.dart';
+import '../../../../shared/widgets/kairon_sheet.dart';
 import '../widgets/goal_unavailable.dart';
 import '../widgets/step_sheet.dart';
 import '../../../resources/presentation/link_sheet.dart';
@@ -30,52 +31,53 @@ class StepDetailScreen extends ConsumerWidget {
   final String stepId;
 
   void _openAddTaskSheet(BuildContext context, WidgetRef ref, GoalItem goal, RoadmapStep step) {
-    final controller = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+      builder: (_) => SheetTextControllerScope(
+        builder: (sheetCtx, controller) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            MediaQuery.viewInsetsOf(sheetCtx).bottom + AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: const BoxDecoration(color: AppColors.dividerMuted, borderRadius: AppRadii.full),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text('Add task to Step ${step.number.toString().padLeft(2, '0')}', style: AppTypography.headlineSm),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(hintText: 'Task title (e.g., Write AVL rotation tests)'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: () async {
-                if (controller.text.trim().isEmpty) return;
-                final ok = await runGuarded(
-                  sheetCtx,
-                  () => ref.read(goalsProvider.notifier).addTaskToStep(goal.id, step.id, controller.text),
-                );
-                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
-              },
-              child: const Text('Add task'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              Text('Add task to Step ${step.number.toString().padLeft(2, '0')}', style: AppTypography.headlineSm),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(hintText: 'Task title (e.g., Write AVL rotation tests)'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () async {
+                  if (controller.text.trim().isEmpty) return;
+                  final ok = await runGuarded(
+                    sheetCtx,
+                    () => ref.read(goalsProvider.notifier).addTaskToStep(goal.id, step.id, controller.text),
+                  );
+                  if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+                child: const Text('Add task'),
+              ),
+            ],
+          ),
         ),
       ),
     );

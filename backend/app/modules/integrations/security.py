@@ -7,12 +7,26 @@ from uuid import UUID
 
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import get_settings
+from app.core.database import Base
 from app.core.errors import AppError
 
 _OAUTH_AUD_PREFIX = "kairon:oauth:"
 _USED_STATES: dict[str, float] = {}
+
+
+class OAuthConsumedState(Base):
+    """Mirrors supabase/migrations/20261205000013_security_hardening.sql."""
+
+    __tablename__ = "oauth_consumed_states"
+
+    nonce: Mapped[str] = mapped_column(primary_key=True)
+    expires_at: Mapped[datetime]
 
 
 def _fernet() -> Fernet:
@@ -61,8 +75,7 @@ def create_oauth_state(user_id: UUID, provider: str, code_verifier: str, *, ttl_
     return str(jwt.encode(payload, _hmac_state_key(), algorithm="HS256"))
 
 
-def verify_oauth_state(state: str, provider: str) -> tuple[UUID, str]:
-    """Verifies signed single-use OAuth state and returns `(user_id, code_verifier)`."""
+def _decode_state(state: str, provider: str) -> tuple[UUID, str, str, datetime]:
     try:
         claims: dict[str, Any] = jwt.decode(
             state,
@@ -73,16 +86,39 @@ def verify_oauth_state(state: str, provider: str) -> tuple[UUID, str]:
         user_id = UUID(str(claims["sub"]))
         jti = str(claims["jti"])
         verifier = str(claims["cv"])
+        exp_dt = datetime.fromtimestamp(float(claims["exp"]), tz=UTC)
     except Exception as exc:
         raise AppError(
             400, "INVALID_OAUTH_STATE", "Invalid or expired authorization state. Start connect again."
         ) from exc
+    return user_id, jti, verifier, exp_dt
 
+
+def verify_oauth_state(state: str, provider: str) -> tuple[UUID, str]:
+    """In-memory state verification for isolated unit tests; production callbacks use `consume_oauth_state`."""
+    user_id, jti, verifier, exp_dt = _decode_state(state, provider)
     now_ts = datetime.now(UTC).timestamp()
-    # Prune expired replay guards before checking/marking this single-use jti.
     for old_jti in [k for k, exp_ts in _USED_STATES.items() if exp_ts < now_ts]:
         _USED_STATES.pop(old_jti, None)
     if jti in _USED_STATES:
         raise AppError(400, "INVALID_OAUTH_STATE", "Authorization link was already used. Start connect again.")
-    _USED_STATES[jti] = float(claims["exp"])
+    _USED_STATES[jti] = exp_dt.timestamp()
+    return user_id, verifier
+
+
+async def consume_oauth_state(db: AsyncSession, state: str, provider: str) -> tuple[UUID, str]:
+    """Verifies signed OAuth state and consumes its nonce atomically in Postgres (multi-worker safe)."""
+    user_id, jti, verifier, exp_dt = _decode_state(state, provider)
+    now = datetime.now(UTC)
+    await db.execute(delete(OAuthConsumedState).where(OAuthConsumedState.expires_at < now))
+    inserted = (
+        await db.execute(
+            pg_insert(OAuthConsumedState)
+            .values(nonce=jti, expires_at=exp_dt)
+            .on_conflict_do_nothing(index_elements=["nonce"])
+            .returning(OAuthConsumedState.nonce)
+        )
+    ).scalar_one_or_none()
+    if inserted is None:
+        raise AppError(400, "INVALID_OAUTH_STATE", "Authorization link was already used. Start connect again.")
     return user_id, verifier

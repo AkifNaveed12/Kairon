@@ -47,6 +47,9 @@ class PlanningContext:
     dependencies: dict[UUID, frozenset[UUID]] = field(default_factory=dict)
     completed_task_ids: frozenset[UUID] = field(default_factory=frozenset)
     preferences: PlanningPreferences = field(default_factory=PlanningPreferences)
+    personalization_enabled: bool = False
+    personalization_window: str | None = None
+    personalization_confidence: str | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,9 @@ def context_hash(ctx: PlanningContext) -> str:
         "tz": ctx.timezone.key,
         "window": [ctx.window_start.isoformat(), ctx.window_end.isoformat()],
         "prefs": ctx.preferences.to_dict(),
+        "personalization": (
+            [ctx.personalization_window, ctx.personalization_confidence] if ctx.personalization_enabled else None
+        ),
         "free": [[s.isoformat(), e.isoformat()] for s, e in ctx.free_windows],
         "locked": [[str(b.id), b.start_at.isoformat(), b.end_at.isoformat()] for b in ctx.locked_blocks],
         "tasks": [

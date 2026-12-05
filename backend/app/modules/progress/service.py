@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import app_cache
 from app.core.errors import AppError
 from app.modules.progress.domain import completion_rate
 from app.modules.progress.models import ActivityRecord, ProgressRecord
@@ -43,6 +44,7 @@ async def record_progress(
         row.recorded_at = recorded_at
     db.add(row)
     await db.flush()
+    app_cache.invalidate_user(user_id, "analytics_overview")
     return row
 
 
@@ -64,6 +66,7 @@ async def record_activity(
     )
     db.add(row)
     await db.flush()
+    app_cache.invalidate_user(user_id, "analytics_overview")
     return row
 
 

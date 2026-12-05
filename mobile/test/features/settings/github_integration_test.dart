@@ -47,6 +47,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('GitHub'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('GitHub'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('GitHub'));
     await tester.pumpAndSettle();
 
