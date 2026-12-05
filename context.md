@@ -488,3 +488,11 @@ Added GitHub Actions CI workflow (`.github/workflows/ci.yml`), live OpenAPI & ro
 
 Affected:
 .github/workflows/ci.yml, backend/tests/{contract/test_openapi_contract.py,e2e/test_critical_flow.py}, mobile/env/example.json, PROGRESS.md, Versions_Documentation/{README,v0.27.0-integration}.md, context.md.
+
+## 2026-12-05 — Mobile Phase 28: UI polish, a11y & dev validation gate (`feature/dev-validation` → `test` → `dev`)
+
+Changed:
+Added Retry buttons on error states, `IntrinsicHeight` metric tile alignment, `ConstrainedBox` day bars, and `Flexible` signal metadata in `analytics_sheet.dart` and `personalization_sheet.dart`; removed obsolete N+1 comment in `goals_repository.dart`. Added `mobile/test/features/settings/phase28_validation_test.dart` checking `360dp`/`412dp @ 1.3x` text scale, `disableAnimations: true`, active semantics, and Retry recovery (`flutter analyze` clean, `55` Flutter tests passing).
+
+Affected:
+mobile/lib/features/{analytics/presentation/analytics_sheet.dart,personalization/presentation/personalization_sheet.dart,goals/data/goals_repository.dart}, mobile/test/features/settings/phase28_validation_test.dart, PROGRESS.md, Versions_Documentation/{README,v0.28.0-validation}.md, context.md.
