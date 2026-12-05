@@ -30,9 +30,13 @@ class ApiException implements Exception {
   final int? statusCode;
   final String? requestId;
 
+  bool get isNetworkError => code == 'NETWORK_ERROR';
+
   @override
   String toString() => 'ApiException($code, $statusCode, request $requestId)';
 }
+
+bool isNetworkDioError(DioException e) => e.response == null && e.type != DioExceptionType.cancel;
 
 final apiClientProvider = Provider<Dio>((_) => createApiClient(Supabase.instance.client.auth));
 

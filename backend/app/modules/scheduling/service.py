@@ -289,20 +289,19 @@ def run_to_generate_out(run: ScheduleRun, planning_version: int = 1) -> Schedule
     )
 
 
-async def get_schedule(db: AsyncSession, user_id: UUID, start: datetime, end: datetime) -> ScheduleOut:
+async def get_schedule(
+    db: AsyncSession, user_id: UUID, start: datetime, end: datetime, *, updated_since: datetime | None = None
+) -> ScheduleOut:
     _validate_window(start, end)
-    rows = (
-        await db.execute(
-            select(ScheduleBlock)
-            .where(
-                ScheduleBlock.user_id == user_id,
-                ScheduleBlock.start_at < end,
-                ScheduleBlock.end_at > start,
-                ScheduleBlock.status != "cancelled",
-            )
-            .order_by(ScheduleBlock.start_at, ScheduleBlock.id)
-        )
-    ).scalars()
+    stmt = select(ScheduleBlock).where(
+        ScheduleBlock.user_id == user_id,
+        ScheduleBlock.start_at < end,
+        ScheduleBlock.end_at > start,
+        ScheduleBlock.status != "cancelled",
+    )
+    if updated_since is not None:
+        stmt = stmt.where(ScheduleBlock.updated_at >= updated_since)
+    rows = (await db.execute(stmt.order_by(ScheduleBlock.start_at, ScheduleBlock.id))).scalars()
     fixed = await calendar_service.occurrences(db, user_id, start, end, fixed_only=True)
     profile = await profile_service.get_profile(db, user_id)
     latest = (
@@ -326,6 +325,21 @@ async def get_schedule(db: AsyncSession, user_id: UUID, start: datetime, end: da
         planning_window=ScheduleWindowOut(start=start, end=end),
         latest_run=ScheduleRunOut.model_validate(latest) if latest else None,
         planning_version=profile.planning_version,
+        synced_at=datetime.now(UTC),
+    )
+
+
+async def get_today_schedule(db: AsyncSession, user_id: UUID, *, updated_since: datetime | None = None) -> ScheduleOut:
+    profile = await profile_service.get_profile(db, user_id)
+    tz = ZoneInfo(profile.timezone)
+    local_now = datetime.now(UTC).astimezone(tz)
+    today_start = datetime(local_now.year, local_now.month, local_now.day, tzinfo=tz).astimezone(UTC)
+    return await get_schedule(
+        db,
+        user_id,
+        today_start,
+        today_start + timedelta(days=2),
+        updated_since=updated_since,
     )
 
 

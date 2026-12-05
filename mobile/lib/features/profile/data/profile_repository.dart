@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/networking/api_client.dart';
+import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
 
 enum DayMode {
@@ -161,6 +162,7 @@ class Profile {
     required this.domains,
     required this.onboardingCompleted,
     this.preferences = const PlanningPreferences(),
+    this.version = 1,
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
@@ -169,6 +171,7 @@ class Profile {
     domains: (json['domains'] as List).cast<String>(),
     onboardingCompleted: json['onboarding_completed'] as bool,
     preferences: PlanningPreferences.fromJson(json['preferences'] as Map<String, dynamic>?),
+    version: json['version'] as int? ?? 1,
   );
 
   final String id;
@@ -176,6 +179,16 @@ class Profile {
   final List<String> domains;
   final bool onboardingCompleted;
   final PlanningPreferences preferences;
+  final int version;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'display_name': displayName,
+    'domains': domains,
+    'onboarding_completed': onboardingCompleted,
+    'preferences': preferences.toJson(),
+    'version': version,
+  };
 }
 
 abstract interface class ProfileRepository {
@@ -189,18 +202,39 @@ abstract interface class ProfileRepository {
 }
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
-  (ref) => ApiProfileRepository(ref.watch(apiClientProvider)),
+  (ref) => ApiProfileRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
 );
 
-final profileProvider = FutureProvider.autoDispose<Profile>((ref) => ref.watch(profileRepositoryProvider).fetch());
+final profileProvider = FutureProvider.autoDispose<Profile>((ref) {
+  ref.watch(syncControllerProvider.select((s) => s.syncRevision));
+  return ref.watch(profileRepositoryProvider).fetch();
+});
 
 class ApiProfileRepository implements ProfileRepository {
-  ApiProfileRepository(this._api);
+  ApiProfileRepository(this._api, [this._sync]);
 
   final Dio _api;
+  final SyncController? _sync;
+
+  static const _cacheKey = 'profile';
 
   @override
-  Future<Profile> fetch() => _call(() => _api.get<Map<String, dynamic>>('/profile'));
+  Future<Profile> fetch() async {
+    try {
+      final res = await _api.get<Map<String, dynamic>>('/profile');
+      final data = res.data!;
+      await _sync?.writeCache(_cacheKey, data);
+      _sync?.recordOnlineSuccess();
+      return Profile.fromJson(data);
+    } on DioException catch (e) {
+      if (isNetworkDioError(e)) {
+        _sync?.recordNetworkFailure();
+        final cached = await _sync?.readCache(_cacheKey);
+        if (cached != null) return Profile.fromJson(cached.payload);
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
 
   @override
   Future<Profile> update({
@@ -208,22 +242,43 @@ class ApiProfileRepository implements ProfileRepository {
     String? timezone,
     bool? onboardingCompleted,
     PlanningPreferences? preferences,
-  }) => _call(
-    () => _api.patch<Map<String, dynamic>>(
-      '/profile',
-      data: {
-        'domains': ?domains,
-        'timezone': ?timezone,
-        'onboarding_completed': ?onboardingCompleted,
-        'preferences': ?preferences?.toJson(),
-      },
-    ),
-  );
-
-  Future<Profile> _call(Future<Response<Map<String, dynamic>>> Function() request) async {
+  }) async {
+    final body = {
+      'domains': ?domains,
+      'timezone': ?timezone,
+      'onboarding_completed': ?onboardingCompleted,
+      'preferences': ?preferences?.toJson(),
+    };
     try {
-      return Profile.fromJson((await request()).data!);
+      final res = await _api.patch<Map<String, dynamic>>('/profile', data: body);
+      final data = res.data!;
+      await _sync?.writeCache(_cacheKey, data);
+      _sync?.recordOnlineSuccess();
+      return Profile.fromJson(data);
     } on DioException catch (e) {
+      if (isNetworkDioError(e) && _sync != null) {
+        final cached = await _sync.readCache(_cacheKey);
+        final cachedVersion = cached?.payload['version'] as int?;
+        await _sync.enqueue(
+          operation: 'profile.update',
+          method: 'PATCH',
+          path: '/profile',
+          body: body,
+          entityVersion: cachedVersion,
+        );
+        if (cached != null) {
+          final merged = {
+            ...cached.payload,
+            'domains': ?domains,
+            'onboarding_completed': ?onboardingCompleted,
+            if (preferences != null) 'preferences': preferences.toJson(),
+          };
+          await _sync.writeCache(_cacheKey, merged, markOnline: false);
+          _sync.recordNetworkFailure();
+          return Profile.fromJson(merged);
+        }
+        _sync.recordNetworkFailure();
+      }
       throw ApiException.fromDio(e);
     }
   }

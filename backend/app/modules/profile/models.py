@@ -22,5 +22,6 @@ class Profile(Base):
     onboarding_completed: Mapped[bool] = mapped_column(server_default="false")
     preferences: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     planning_version: Mapped[int] = mapped_column(server_default="1")
+    version: Mapped[int] = mapped_column(server_default="1")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())

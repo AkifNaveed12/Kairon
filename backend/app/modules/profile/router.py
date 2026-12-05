@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import CurrentUser
@@ -9,6 +9,7 @@ from app.core.rate_limit import limited
 from app.modules.profile import service
 from app.modules.profile.models import Profile
 from app.modules.profile.schemas import ProfileOut, ProfileUpdate
+from app.shared.sync import resolve_expected_version, run_idempotent
 
 router = APIRouter(tags=["profile"])
 
@@ -22,9 +23,25 @@ async def get_profile(
 
 @router.patch("/profile", response_model=ProfileOut)
 async def update_profile(
-    body: ProfileUpdate, user: CurrentUser = Depends(limited("writes")), db: AsyncSession = Depends(get_session)
-) -> Profile:
-    return await service.update_profile(db, user.id, body)
+    body: ProfileUpdate,
+    request: Request,
+    if_match: str | None = Header(default=None, alias="If-Match"),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
+    user: CurrentUser = Depends(limited("writes")),
+    db: AsyncSession = Depends(get_session),
+) -> Any:
+    expected = resolve_expected_version(body.version, if_match)
+    return await run_idempotent(
+        db,
+        user_id=user.id,
+        idempotency_key=idempotency_key,
+        method="PATCH",
+        path=request.url.path,
+        payload=body.model_dump(mode="json", exclude_unset=True),
+        status_code=200,
+        fn=lambda: service.update_profile(db, user.id, body, expected_version=expected),
+        serialize=lambda p: ProfileOut.model_validate(p).model_dump(mode="json"),
+    )
 
 
 @router.get("/account/export")

@@ -54,6 +54,7 @@ class TaskComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     actual_minutes: int = Field(default=0, ge=0, le=1440)
+    version: int | None = Field(default=None, ge=1)
 
 
 class TaskOut(BaseModel):

@@ -9,6 +9,7 @@ import '../../../goals/data/weekly_targets_repository.dart';
 import '../../../goals/domain/goal_models.dart';
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
@@ -164,7 +165,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.plan),
       body: RefreshIndicator(
         color: AppColors.accent,
-        onRefresh: () => ref.refresh(weekPlanProvider(_weekStart).future),
+        onRefresh: () async {
+          await ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true);
+          return ref.refresh(weekPlanProvider(_weekStart).future);
+        },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, 96),
           children: [

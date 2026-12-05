@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/networking/api_client.dart';
+import '../../../core/sync/sync_controller.dart';
 import '../../goals/domain/goal_models.dart';
 import '../domain/task_models.dart';
 
@@ -21,19 +24,23 @@ abstract interface class TaskRepository {
   Future<void> saveNote(String taskId, String note);
 }
 
-final taskRepositoryProvider = Provider<TaskRepository>((ref) => ApiTaskRepository(ref.watch(apiClientProvider)));
+final taskRepositoryProvider = Provider<TaskRepository>(
+  (ref) => ApiTaskRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
+);
 
 final tasksProvider = AsyncNotifierProvider<TasksNotifier, Map<String, TaskDetail>>(TasksNotifier.new);
 
-final taskDetailProvider = FutureProvider.autoDispose.family<TaskDetail?, String>(
-  (ref, taskId) => ref.watch(taskRepositoryProvider).fetchTask(taskId),
-);
+final taskDetailProvider = FutureProvider.autoDispose.family<TaskDetail?, String>((ref, taskId) {
+  ref.watch(syncControllerProvider.select((s) => s.syncRevision));
+  return ref.watch(taskRepositoryProvider).fetchTask(taskId);
+});
 
 class TasksNotifier extends AsyncNotifier<Map<String, TaskDetail>> {
   TaskRepository get _repo => ref.read(taskRepositoryProvider);
 
   @override
   Future<Map<String, TaskDetail>> build() async {
+    ref.watch(syncControllerProvider.select((s) => s.syncRevision));
     final items = await ref.watch(taskRepositoryProvider).fetchTasks();
     return {for (final t in items) t.id: t};
   }
@@ -132,35 +139,107 @@ TaskChecklistItem checklistItemFromApi(Map<String, dynamic> json) => TaskCheckli
 );
 
 class ApiTaskRepository implements TaskRepository {
-  ApiTaskRepository(this._api);
+  ApiTaskRepository(this._api, [this._sync]);
 
   final Dio _api;
+  final SyncController? _sync;
+
+  static const _snapshotKey = 'tasks_snapshot';
+  static final _rand = Random.secure();
+
+  static String _idempotencyKey() =>
+      'tsk-${DateTime.now().microsecondsSinceEpoch}-${_rand.nextInt(1 << 20).toRadixString(16)}';
 
   @override
-  Future<List<TaskDetail>> fetchTasks({String? goalId, String? roadmapItemId}) => _guard(() async {
-    final res = await _api.get<Map<String, dynamic>>(
-      '/tasks',
-      queryParameters: {'limit': 100, 'goal_id': ?goalId, 'roadmap_item_id': ?roadmapItemId},
-    );
-    return [for (final t in (res.data!['items'] as List).cast<Map<String, dynamic>>()) taskFromApi(t)];
-  });
-
-  @override
-  Future<TaskDetail?> fetchTask(String taskId) => _guard(() async {
+  Future<List<TaskDetail>> fetchTasks({String? goalId, String? roadmapItemId}) async {
+    final isFullSnapshot = goalId == null && roadmapItemId == null;
+    final cached = isFullSnapshot ? await _sync?.readCache(_snapshotKey) : null;
+    final cursor = cached?.serverSyncedAt;
     try {
-      final (taskRes, checklistRes) = await (
+      final res = await _api.get<Map<String, dynamic>>(
+        '/tasks',
+        queryParameters: {
+          'limit': 100,
+          'goal_id': ?goalId,
+          'roadmap_item_id': ?roadmapItemId,
+          if (cursor != null) 'updated_since': cursor.toUtc().toIso8601String(),
+        },
+      );
+      final incoming = (res.data!['items'] as List).cast<Map<String, dynamic>>();
+      final syncedAt = res.data!['synced_at'] != null
+          ? DateTime.parse(res.data!['synced_at'] as String).toUtc()
+          : DateTime.now().toUtc();
+
+      final List<Map<String, dynamic>> merged;
+      if (isFullSnapshot && cursor != null && cached != null) {
+        final byId = {
+          for (final item in (cached.payload['items'] as List? ?? const []).cast<Map<String, dynamic>>())
+            item['id'] as String: item,
+        };
+        for (final row in incoming) {
+          final id = row['id'] as String;
+          if ((row['status'] as String?) == 'archived') {
+            byId.remove(id);
+          } else {
+            byId[id] = row;
+          }
+        }
+        merged = byId.values.toList();
+      } else {
+        merged = incoming;
+      }
+
+      if (isFullSnapshot) {
+        await _sync?.writeCache(_snapshotKey, {'items': merged}, serverSyncedAt: syncedAt);
+      } else {
+        _sync?.recordOnlineSuccess(serverSyncedAt: syncedAt);
+      }
+      return [for (final t in merged) taskFromApi(t)];
+    } on DioException catch (e) {
+      if (isNetworkDioError(e) && cached != null) {
+        _sync?.recordNetworkFailure();
+        final cachedItems = (cached.payload['items'] as List? ?? const []).cast<Map<String, dynamic>>();
+        return [for (final t in cachedItems) taskFromApi(t)];
+      }
+      if (isNetworkDioError(e)) _sync?.recordNetworkFailure();
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<TaskDetail?> fetchTask(String taskId) async {
+    try {
+      final responses = await Future.wait<Response<dynamic>>([
         _api.get<Map<String, dynamic>>('/tasks/$taskId'),
         _api.get<List<dynamic>>('/tasks/$taskId/checklist'),
-      ).wait;
-      final checklist = [
-        for (final item in checklistRes.data!.cast<Map<String, dynamic>>()) checklistItemFromApi(item),
-      ];
-      return taskFromApi(taskRes.data!, checklist: checklist);
+      ]);
+      final taskData = responses[0].data! as Map<String, dynamic>;
+      final checklistRaw = (responses[1].data! as List<dynamic>).cast<Map<String, dynamic>>();
+      await _sync?.writeCache('task:$taskId', {'task': taskData, 'checklist': checklistRaw});
+      final checklist = [for (final item in checklistRaw) checklistItemFromApi(item)];
+      return taskFromApi(taskData, checklist: checklist);
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
-      rethrow;
+      if (isNetworkDioError(e)) {
+        _sync?.recordNetworkFailure();
+        final cachedDetail = await _sync?.readCache('task:$taskId');
+        if (cachedDetail != null) {
+          final checklistRaw = (cachedDetail.payload['checklist'] as List? ?? const []).cast<Map<String, dynamic>>();
+          return taskFromApi(
+            Map<String, dynamic>.from(cachedDetail.payload['task'] as Map),
+            checklist: [for (final item in checklistRaw) checklistItemFromApi(item)],
+          );
+        }
+        final cachedSnap = await _sync?.readCache(_snapshotKey);
+        if (cachedSnap != null) {
+          for (final row in (cachedSnap.payload['items'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+            if (row['id'] == taskId) return taskFromApi(row);
+          }
+        }
+      }
+      throw ApiException.fromDio(e);
     }
-  });
+  }
 
   @override
   Future<TaskDetail> createTask({
@@ -172,6 +251,7 @@ class ApiTaskRepository implements TaskRepository {
   }) => _guard(() async {
     final res = await _api.post<Map<String, dynamic>>(
       '/tasks',
+      options: Options(headers: {'Idempotency-Key': _idempotencyKey()}),
       data: {
         'title': title,
         'goal_id': ?goalId,
@@ -184,35 +264,200 @@ class ApiTaskRepository implements TaskRepository {
   });
 
   @override
-  Future<void> setCompleted(String taskId, {required bool completed, int actualMinutes = 0}) => _guard(() async {
-    if (completed) {
-      await _api.post<void>('/tasks/$taskId/complete', data: {'actual_minutes': actualMinutes});
-    } else {
-      await _api.patch<void>('/tasks/$taskId', data: {'status': 'todo'});
+  Future<void> setCompleted(String taskId, {required bool completed, int actualMinutes = 0}) async {
+    final key = _idempotencyKey();
+    final method = completed ? 'POST' : 'PATCH';
+    final path = completed ? '/tasks/$taskId/complete' : '/tasks/$taskId';
+    final body = completed ? {'actual_minutes': actualMinutes} : {'status': 'todo'};
+    try {
+      await _api.request<void>(
+        path,
+        options: Options(method: method, headers: {'Idempotency-Key': key}),
+        data: body,
+      );
+      _sync?.recordOnlineSuccess();
+    } on DioException catch (e) {
+      if (isNetworkDioError(e) && _sync != null) {
+        final cachedTask = await _cachedTaskJson(taskId);
+        await _sync.enqueue(
+          operation: completed ? 'task.complete' : 'task.reopen',
+          method: method,
+          path: path,
+          body: body,
+          entityVersion: cachedTask?['version'] as int?,
+        );
+        await _patchCachedTask(taskId, (t) {
+          t['status'] = completed ? 'completed' : 'todo';
+          if (completed) {
+            t['remaining_minutes'] = 0;
+            t['actual_minutes'] = ((t['actual_minutes'] as int?) ?? 0) + actualMinutes;
+          }
+        });
+        return;
+      }
+      throw ApiException.fromDio(e);
     }
-  });
+  }
 
   @override
-  Future<TaskChecklistItem> addChecklistItem(String taskId, String title) => _guard(() async {
-    final res = await _api.post<Map<String, dynamic>>(
-      '/tasks/$taskId/checklist',
-      data: {'title': title, 'subtitle': 'Added during prep'},
+  Future<TaskChecklistItem> addChecklistItem(String taskId, String title) async {
+    final key = _idempotencyKey();
+    final body = {'title': title, 'subtitle': 'Added during prep'};
+    try {
+      final res = await _api.post<Map<String, dynamic>>(
+        '/tasks/$taskId/checklist',
+        options: Options(headers: {'Idempotency-Key': key}),
+        data: body,
+      );
+      _sync?.recordOnlineSuccess();
+      return checklistItemFromApi(res.data!);
+    } on DioException catch (e) {
+      if (isNetworkDioError(e) && _sync != null) {
+        await _sync.enqueue(
+          operation: 'checklist.add',
+          method: 'POST',
+          path: '/tasks/$taskId/checklist',
+          body: body,
+        );
+        final tempId = 'tmp-${DateTime.now().microsecondsSinceEpoch}';
+        final raw = {'id': tempId, 'title': title, 'subtitle': 'Queued offline', 'completed': false, 'position': 999};
+        await _patchCachedChecklist(taskId, (list) => list.add(raw));
+        return checklistItemFromApi(raw);
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<void> toggleChecklistItem(String taskId, String itemId, {required bool completed}) async {
+    if (itemId.startsWith('tmp-')) {
+      await _patchCachedChecklist(taskId, (list) {
+        for (final item in list) {
+          if (item['id'] == itemId) item['completed'] = completed;
+        }
+      });
+      return;
+    }
+    final key = _idempotencyKey();
+    final body = {'completed': completed};
+    try {
+      await _api.patch<void>(
+        '/tasks/$taskId/checklist/$itemId',
+        options: Options(headers: {'Idempotency-Key': key}),
+        data: body,
+      );
+      _sync?.recordOnlineSuccess();
+    } on DioException catch (e) {
+      if (isNetworkDioError(e) && _sync != null) {
+        await _sync.enqueue(
+          operation: 'checklist.toggle',
+          method: 'PATCH',
+          path: '/tasks/$taskId/checklist/$itemId',
+          body: body,
+        );
+        await _patchCachedChecklist(taskId, (list) {
+          for (final item in list) {
+            if (item['id'] == itemId) item['completed'] = completed;
+          }
+        });
+        return;
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<void> saveNote(String taskId, String note) async {
+    final key = _idempotencyKey();
+    final cachedTask = await _cachedTaskJson(taskId);
+    final version = cachedTask?['version'] as int?;
+    final body = {'note': note, 'version': ?version};
+    try {
+      await _api.patch<void>(
+        '/tasks/$taskId',
+        options: Options(headers: {'Idempotency-Key': key, if (version != null) 'If-Match': '"$version"'}),
+        data: body,
+      );
+      _sync?.recordOnlineSuccess();
+    } on DioException catch (e) {
+      if (isNetworkDioError(e) && _sync != null) {
+        await _sync.enqueue(
+          operation: 'task.note',
+          method: 'PATCH',
+          path: '/tasks/$taskId',
+          body: body,
+          entityVersion: version,
+        );
+        await _patchCachedTask(taskId, (t) => t['note'] = note);
+        return;
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _cachedTaskJson(String taskId) async {
+    final detail = await _sync?.readCache('task:$taskId');
+    if (detail != null) return Map<String, dynamic>.from(detail.payload['task'] as Map);
+    final snap = await _sync?.readCache(_snapshotKey);
+    if (snap != null) {
+      for (final row in (snap.payload['items'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        if (row['id'] == taskId) return row;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _patchCachedTask(String taskId, void Function(Map<String, dynamic> task) update) async {
+    final sync = _sync;
+    if (sync == null) return;
+    final detail = await sync.readCache('task:$taskId');
+    if (detail != null) {
+      final task = Map<String, dynamic>.from(detail.payload['task'] as Map);
+      update(task);
+      await sync.writeCache(
+        'task:$taskId',
+        {...detail.payload, 'task': task},
+        serverSyncedAt: detail.serverSyncedAt,
+        markOnline: false,
+      );
+    }
+    final snap = await sync.readCache(_snapshotKey);
+    if (snap != null) {
+      final items = [
+        for (final row in (snap.payload['items'] as List? ?? const []).cast<Map<String, dynamic>>())
+          if (row['id'] == taskId) (() {
+            final copy = Map<String, dynamic>.from(row);
+            update(copy);
+            return copy;
+          })() else row,
+      ];
+      await sync.writeCache(_snapshotKey, {'items': items}, serverSyncedAt: snap.serverSyncedAt, markOnline: false);
+    }
+  }
+
+  Future<void> _patchCachedChecklist(String taskId, void Function(List<Map<String, dynamic>> items) update) async {
+    final sync = _sync;
+    if (sync == null) return;
+    final detail = await sync.readCache('task:$taskId');
+    if (detail == null) return;
+    final checklist = [
+      for (final item in (detail.payload['checklist'] as List? ?? const []).cast<Map<String, dynamic>>())
+        Map<String, dynamic>.from(item),
+    ];
+    update(checklist);
+    await sync.writeCache(
+      'task:$taskId',
+      {...detail.payload, 'checklist': checklist},
+      serverSyncedAt: detail.serverSyncedAt,
+      markOnline: false,
     );
-    return checklistItemFromApi(res.data!);
-  });
-
-  @override
-  Future<void> toggleChecklistItem(String taskId, String itemId, {required bool completed}) =>
-      _guard(() => _api.patch<void>('/tasks/$taskId/checklist/$itemId', data: {'completed': completed}));
-
-  @override
-  Future<void> saveNote(String taskId, String note) =>
-      _guard(() => _api.patch<void>('/tasks/$taskId', data: {'note': note}));
+  }
 
   Future<T> _guard<T>(Future<T> Function() request) async {
     try {
       return await request();
     } on DioException catch (e) {
+      if (isNetworkDioError(e)) _sync?.recordNetworkFailure();
       throw ApiException.fromDio(e);
     }
   }

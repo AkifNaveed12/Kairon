@@ -28,6 +28,7 @@ class FocusNoteUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     note: str | None = Field(default=None, max_length=5000)
+    version: int | None = Field(default=None, ge=1)
 
 
 class FocusSessionOut(BaseModel):
