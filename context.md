@@ -496,3 +496,11 @@ Added Retry buttons on error states, `IntrinsicHeight` metric tile alignment, `C
 
 Affected:
 mobile/lib/features/{analytics/presentation/analytics_sheet.dart,personalization/presentation/personalization_sheet.dart,goals/data/goals_repository.dart}, mobile/test/features/settings/phase28_validation_test.dart, PROGRESS.md, Versions_Documentation/{README,v0.28.0-validation}.md, context.md.
+
+## 2026-12-05 — Production Release Phase 29 (`feature/release-v0.1.0` → `test` → `dev` → `main`, tag `v0.1.0`)
+
+Changed:
+Added deployment smoke verification CLI (`backend/scripts/smoke_check.py`) + unit suite (`backend/tests/unit/test_smoke_check.py`), documented `--pool` worker & smoke commands in `backend/README.md`, verified live `smoke_check.py` against `uvicorn` + Supabase (`health`, `ready`, `auth_guard`), verified `196` backend unit/security/contract/E2E tests, `55` Flutter tests, and `flutter build web --release`. Synchronized `HANDOFF.md`, `PROGRESS.md`, `Versions_Documentation/README.md`, `v0.29.0-production-release.md`, and tagged `v0.1.0` on `main`. Note: Android `flutter build apk --release` blocked locally only by missing `NDK 28.2.13676358` in `D:\Android\Sdk`.
+
+Affected:
+backend/{README.md,scripts/smoke_check.py,tests/unit/test_smoke_check.py}, Kairon_Documentation/{Developement_Documentation/{HANDOFF,PROGRESS}.md,Versions_Documentation/{README,v0.29.0-production-release}.md}, context.md.
