@@ -1,3 +1,4 @@
+import time as pytime
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
@@ -7,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.core.telemetry import app_metrics
 from app.modules.availability.domain import Rule, free_windows
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar import service as calendar_service
@@ -201,8 +203,10 @@ async def generate_schedule(
     _validate_window(window_start, window_end)
 
     ctx = await build_context(db, user_id, window_start, window_end, tz=tz, now=now)
+    sched_t0 = pytime.perf_counter()
     out = allocator.schedule(ctx)
     validator.validate_output(ctx, out)
+    app_metrics.record_scheduler((pytime.perf_counter() - sched_t0) * 1000)
 
     removed_result = await db.execute(
         delete(ScheduleBlock).where(

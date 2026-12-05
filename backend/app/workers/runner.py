@@ -10,8 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
+from app.core.context import job_id_var
 from app.core.database import get_sessionmaker
 from app.core.logging import configure_logging
+from app.core.telemetry import app_metrics, init_sentry
 from app.modules.ai import roadmap_service
 from app.modules.ai.providers.router import ModelRouter, get_model_router
 from app.modules.analytics import service as analytics_service
@@ -121,6 +123,7 @@ async def process_one(
         claimed_id = job.id
         job_type = job.type
 
+    job_token = job_id_var.set(str(claimed_id))
     try:
         if job_type == "schedule.generate":
             # Step cleanly through UI generation stages so clients polling GET /jobs/{id} see progress.
@@ -133,12 +136,16 @@ async def process_one(
             row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
             result = await _execute_job(db, row, storage=storage, ai_router=ai_router)
             await jobs_service.mark_succeeded(db, row, result)
+        app_metrics.record_job(job_type, succeeded=True)
     except Exception as exc:
+        app_metrics.record_job(job_type, succeeded=False)
         log.exception("job failed", extra={"fields": {"job_id": str(claimed_id), "worker": worker_id}})
         async with sessionmaker.begin() as db:
             failed = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one_or_none()
             if failed is not None:
                 await jobs_service.mark_failed(db, failed, f"{type(exc).__name__}: {exc}")
+    finally:
+        job_id_var.reset(job_token)
     return True
 
 
@@ -155,6 +162,7 @@ async def process_job_in_background(
 async def run_worker(poll_seconds: float = 2.0, max_iterations: int | None = None) -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    init_sentry(settings.sentry_dsn, settings.app_env)
     sessionmaker = get_sessionmaker()
     worker_id = f"worker-{os.getpid()}"
     iterations = 0

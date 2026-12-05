@@ -3204,6 +3204,14 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 
 ---
 
+## 114.7 Phase 25 Observability & Readiness
+
+- `GET /ready` checks DB connectivity under an `8s` timeout; failures return `503 DEPENDENCY_UNAVAILABLE` without leaking credentials or connection URLs.
+- `GET /api/v1/internal/metrics` (guarded by `INTERNAL_API_TOKEN`, hidden from OpenAPI) exposes HTTP totals/`4xx`/`5xx`/p50/p95 latencies, scheduler run latency, per-type job counts, and provider failure counts.
+- JSON logs include `request_id` and `job_id` correlation fields with automatic redaction (`[REDACTED]`); optional `SENTRY_DSN` enables PII-redacted crash tracking across API, worker, and mobile.
+
+---
+
 # 115. DASHBOARD API
 
 ## Get Dashboard
