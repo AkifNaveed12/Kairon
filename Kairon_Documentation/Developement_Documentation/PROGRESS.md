@@ -1,12 +1,14 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-05 · **Branches:** `main` (`945d14b`) / `dev` (`54647d4`) / `test` (`ce58e30`) — **Phases 1–25 complete (`v0.25.0`)**
-**Current strategy:** **Backend Phases 1–25 complete (`feature/* → test → dev → main`).** Ready for Phase 26 (Background Job Scaling) through Phase 29 (Production Release) per `planning.md` §41–§44.
+**As of:** 2026-12-05 · **Branches:** `test` / `dev` / `main` (release tag `v0.1.0`) — **All 29 planning phases complete (`v0.29.0`)**
+**Current strategy:** **Phases 1–29 complete (`feature/* → test → dev → main`).** Ready for production infrastructure secrets/provisioning and Founding-User APK/AAB release per `planning.md` §44.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
+>
+> **2026-12-05 — Phase 29 Production Release Readiness (`v0.29.0` / tag `v0.1.0` on `main`):** added `backend/scripts/smoke_check.py` + unit tests (`196` passing), verified live `uvicorn` + Supabase smoke probes (`health`, `ready`, `auth_guard`), `.github/workflows/ci.yml` CI active, `flutter build web --release` (`Built build\web`), and finalized release docs (`planning.md` completes at Phase 29). Android APK release build awaits NDK `28.2.13676358` + release keystore. See `Versions_Documentation/v0.29.0-production-release.md`.
 >
 > **2026-12-05 — Phase 28 UI Polish & `dev` Validation Gate (`v0.28.0` → `dev`):** added Retry recovery actions + `1.3x` text-scale / `IntrinsicHeight` / `ConstrainedBox` fixes in Analytics & Personalization sheets, token/gradient/semantics audit clean, and `phase28_validation_test.dart` (`360dp`/`412dp @ 1.3x`, reduced motion, semantics, error recovery) passing (**55 Flutter tests**). See `Versions_Documentation/v0.28.0-validation.md`.
 >
@@ -49,10 +51,10 @@
 | Flutter foundation | ✅ Done | Theme, routing, state management, fonts, tests |
 | **Wave 1 UI screens (21)** | ✅ **21 / 21 built** | S01–S21 complete end to end on live APIs + offline cache |
 | Wave 2 UI screens & sheets | ✅ Core Wave 2 shipped | Email auth, Settings, Resources, Timetable/Roadmap/Voice/Integration/Analytics/Personalization/Notification sheets |
-| Backend (FastAPI, Supabase, scheduler, AI, integrations, hardening) | ✅ Phases 1–25 built | `uv run mypy app` (`164` files clean), `pytest tests/unit tests/security` (`184 passed`), live `test_profile_api.py` (`6 passed`), `flutter test` (`53 passed`) |
-| CI/CD, environments, `test`/`dev`/`main` branches | 🟡 `test`, `dev`, `main` synced at `v0.25.0` | `feature/* → test → dev → main` active; automated GitHub Actions CI & Phase 27–29 release pipeline next |
+| Backend (FastAPI, Supabase, scheduler, AI, integrations, hardening) | ✅ Phases 1–29 built | `ruff`, `mypy app` (`165` files clean), `pytest tests/{unit,security,contract,e2e}` (`196 passed`), `uvx pip-audit` clean, live DB smoke + cross-phase suites pass |
+| CI/CD, environments, `test`/`dev`/`main` branches | ✅ `test`, `dev`, `main` synced (`v0.1.0`) | `.github/workflows/ci.yml` + `feature/* → test → dev → main` complete |
 
-**Overall progress toward V1 (planning.md Phases 1–29): 25 / 29 phases complete (~86 %).** Remaining: Phase 26 (job scaling), Phase 27 (full integration/CI on `test`), Phase 28 (manual validation on `dev`), Phase 29 (production release).
+**Overall progress toward V1 (planning.md Phases 1–29): 29 / 29 code & QA phases complete (~100 %).** Remaining manual/external steps: installing NDK `28.2.13676358` + Android release keystore, creating production Supabase project & platform hosting secrets, and founding-user manual device pass.
 
 ---
 
@@ -176,7 +178,7 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 26 | **Background Job Scaling**: job `pool` routing, lease/heartbeat stale recovery, provider concurrency caps, backpressure, dead-letter review/requeue | ✅ `feature/job-scaling` — `190` unit+security + `3` live integration (`internal_triggers` + `scheduler`) tests pass |
 | 27 | **Full Integration on `test`**: GitHub Actions CI, OpenAPI/auth contract suite, critical E2E + 500-task scale benchmark, live cross-phase regression, `test` → `dev` | ✅ `feature/integration-gate` — `194` unit/security/contract/E2E + `4` live cross-phase integration + `pip-audit` clean |
 | 28 | **UI Polish & Validation on `dev`**: Wave 2 Retry recovery, `360dp`/`412dp @ 1.3x` responsiveness, reduced motion & semantics gate, token compliance | ✅ `feature/dev-validation` — `flutter analyze` clean + `55` Flutter tests pass (live phone sign-in checklist documented for founding users) |
-| 29 | **Production Release**: smoke suite, deployment/build checks, release readiness docs & `v0.1.0` tag on `main` | ⬜ Up next |
+| 29 | **Production Release**: smoke suite (`scripts/smoke_check.py`), deployment/build checks, release docs & `v0.1.0` tag on `main` | ✅ `feature/release-v0.1.0` — `196` backend + live smoke + `55` Flutter + release web build pass (Android APK awaits local NDK `28.2.13676358`) |
 
 ### 4.3 Process gaps vs PLANNING.md
 - PLANNING.md flow is `feature/* → test → dev → main`. **`test` and `dev` don't exist yet**; feature branches are currently merged straight into `main` (team decision for the frontend phase). Create `test`/`dev` before backend work starts.
