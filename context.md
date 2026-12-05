@@ -448,3 +448,15 @@ Decisions:
 
 Affected:
 supabase/migrations/20261205000013_security_hardening.sql, backend/app/modules/{integrations/{security,service,github_service,notion_service,router}.py,files/storage.py,profile/service.py}, backend/tests/security/test_security_audit.py, mobile/lib/{core/networking/api_client.dart,shared/widgets/kairon_sheet.dart,features/{plan/data/plan_repository,schedule/data/timetable_import_repository,roadmaps/data/roadmap_ai_repository,focus_session/presentation/screens/session_summary_screen,goals/presentation/screens/{goals,step_detail}_screen,tasks/presentation/screens/task_detail_screen}.dart}, mobile/test/features/auth/security_hardening_test.dart, API_SPECIFICATION.md §114.6, database_schema.md §32.8, PROGRESS.md, Versions_Documentation/{README,v0.24.0-security-hardening}.md.
+
+## 2026-12-05 — Backend Phase 25: Observability (`feature/observability`)
+
+Changed:
+Added `job_id` log correlation (`core/context.py`, `core/logging.py`), centralized metrics & PII-scrubbing telemetry (`core/telemetry.py`), optional `SENTRY_DSN` setup in API/worker/Flutter (`core/config.py`, `main.py`, `workers/runner.py`, `mobile/lib/core/telemetry/app_telemetry.dart`), scheduler & AI provider latency/failure tracking, internal-only `GET /api/v1/internal/metrics`, and 8s `/ready` cold-connect tolerance (`health.py`).
+
+Decisions:
+- Keep Sentry optional at runtime (`SENTRY_DSN` blank = zero external SDK calls; non-blank enables PII-redacted hooks) so local/offline builds never fail or bloat.
+- Expose metrics strictly under `/internal/metrics` gated by `INTERNAL_API_TOKEN` (404 when unconfigured, 401 when bad) instead of a public stats endpoint.
+
+Affected:
+backend/app/{core/{config,context,logging,middleware,telemetry}.py,main.py,api/v1/health.py,workers/runner.py,modules/{automation/router.py,scheduling/service.py,ai/providers/router.py}}, backend/tests/unit/test_observability.py, mobile/{lib/{main.dart,core/{config/env.dart,telemetry/app_telemetry.dart}},test/core/observability_test.dart}, API_SPECIFICATION.md §114.7, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.25.0-observability}.md.
