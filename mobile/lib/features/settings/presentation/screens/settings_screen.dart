@@ -20,6 +20,7 @@ import '../../data/integrations_repository.dart';
 import '../../../resources/presentation/youtube_sheet.dart';
 import '../widgets/github_sheet.dart';
 import '../widgets/google_calendar_sheet.dart';
+import '../../../notifications/presentation/notifications_sheet.dart';
 import '../widgets/notion_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 
@@ -133,7 +134,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Symbols.notifications,
                 title: 'Reminders & updates',
                 value: 'Sessions, deadlines, plan changes',
-                onTap: () => notYet('Notification preferences'),
+                onTap: () => showNotificationPrefsSheet(context),
               ),
             ],
           ),

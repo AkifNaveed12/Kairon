@@ -1296,6 +1296,13 @@ Prefer platform-managed secret storage or encryption mechanisms where available.
 
 ---
 
+## 32.4 Phase 20 tables (`20261205000009_notifications.sql`)
+
+- `public.notifications (id, user_id, category check in ('schedule_change','weekly_review','missed_session','deadline_warning','session_reminder','integration'), title 1–120, body ≤ 500, payload jsonb ≤ 2 kB (ids only, never secrets), deep_link (app path), dedupe_key, visible_at, read_at, dismissed_at, expires_at default +14 d, created_at)` unique `(user_id, dedupe_key)`, feed index `(user_id, visible_at desc) where dismissed_at is null`. RLS: owner **select only**; writes go through the API. Added to the `supabase_realtime` publication. In `/account/export`.
+- `public.notification_preferences (user_id pk, disabled_categories text[] ⊆ categories, quiet_hours_start time, quiet_hours_end time — both or neither, updated_at)` with `set_updated_at` trigger and owner-all RLS. Quiet hours are local times in `profiles.timezone`. In `/account/export`.
+
+---
+
 # 33. Notifications
 
 Notifications represent application-generated messages.

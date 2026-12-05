@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
@@ -271,4 +272,44 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
     github = const IntegrationStatusItem(provider: 'github', status: 'disconnected');
     githubLinks = [];
   }
+}
+
+class FakeNotificationsRepository implements NotificationsRepository {
+  FakeNotificationsRepository({List<AppNotification>? items}) : items = items ?? [];
+
+  final List<AppNotification> items;
+  final Set<String> readIds = {};
+  NotificationPrefs prefs = const NotificationPrefs();
+
+  @override
+  Future<NotificationFeed> feed() async {
+    final list = [
+      for (final n in items)
+        AppNotification(
+          id: n.id,
+          category: n.category,
+          title: n.title,
+          body: n.body,
+          deepLink: n.deepLink,
+          at: n.at,
+          read: n.read || readIds.contains(n.id),
+        ),
+    ];
+    return NotificationFeed(items: list, unread: list.where((n) => !n.read).length);
+  }
+
+  @override
+  Future<void> markRead(String id) async => readIds.add(id);
+
+  @override
+  Future<void> dismiss(String id) async => items.removeWhere((n) => n.id == id);
+
+  @override
+  Future<void> markAllRead() async => readIds.addAll(items.map((n) => n.id));
+
+  @override
+  Future<NotificationPrefs> preferences() async => prefs;
+
+  @override
+  Future<NotificationPrefs> savePreferences(NotificationPrefs p) async => prefs = p;
 }

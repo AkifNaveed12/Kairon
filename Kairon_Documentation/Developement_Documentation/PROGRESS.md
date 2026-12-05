@@ -1,12 +1,14 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–15; `main` at `384157f` through Phase 14)
-**Current strategy:** **Backend Phases 1–15 complete (`feature/* → test → main`).** Google Calendar OAuth, sync, outage/revocation handling, and Settings UI shipped behind `GoogleCalendarPort`; Phase 16+ integrations continue from `planning.md`.
+**As of:** 2026-12-05 · **Branch:** `test` (merged Phases 1–20; `main` at `384157f` through Phase 14)
+**Current strategy:** **Backend Phases 1–20 complete (`feature/* → test → dev → main`).** Google Calendar OAuth, sync, outage/revocation handling, and Settings UI shipped behind `GoogleCalendarPort`; Phase 16+ integrations continue from `planning.md`.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
+>
+> **2026-12-05 — Phase 20 Notifications (`v0.20.0` on `test`):** migration `20261205000009_notifications.sql`, `notify()` outbox (dedupe, daily cap, quiet hours), `/notifications` feed + preferences, notices for system replans and integrations needing reconnection, bell + feed sheet + preferences, Realtime, local session reminders. See `Versions_Documentation/v0.20.0-notifications.md`.
 >
 > **2026-12-05 — Phase 19 YouTube (`v0.19.0` on `test`):** migration `20261205000008_youtube.sql` (`youtube_cache`), `YouTubePort` adapter + `parse_youtube_url` guard, `/integrations/youtube/{search,metadata,resources,resources/{id}/enrich}`, YouTube search sheet. See `Versions_Documentation/v0.19.0-youtube.md`.
 >
@@ -152,7 +154,8 @@ Rules already followed (keep following them): no hex colours outside `app_colors
 | 17 (new) | **n8n automation**: `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` behind `INTERNAL_API_TOKEN`, idempotent per run slot, workflows in `workflows/n8n/` | ✅ `feature/n8n` — 107 unit + live `test_internal_triggers_api.py` pass |
 | 18 (new) | **Notion**: OAuth, shared item listing, `notion.import` job (pages → resources, database rows → tasks) deduped via `integration_imports`, Settings → Notion sheet | ✅ `feature/notion` — 117 unit + live `test_notion_api.py` + 33 Flutter tests pass |
 | 19 (new) | **YouTube**: server-key search + metadata with shared cache, SSRF-safe URL parsing, create-or-get video/playlist resources, enrichment, search sheet (Settings + goal detail) | ✅ `feature/youtube` — 142 unit + live `test_youtube_api.py` + 34 Flutter tests pass |
-| 20–27 | Notifications, personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
+| 20 | **Notifications**: outbox with dedupe/daily cap/quiet hours, feed + read/dismiss + preferences, replan and reconnect notices, Realtime, local reminders, bell + sheets | ✅ `feature/notifications` — 152 unit + live `test_notifications_api.py` + 36 Flutter tests pass |
+| 21–27 | Personalization, analytics, performance, security hardening, observability, job scaling | ⬜ |
 | 28–29 | Full integration on `test`, manual validation on `dev`, release | ⬜ |
 
 ### 4.3 Process gaps vs PLANNING.md

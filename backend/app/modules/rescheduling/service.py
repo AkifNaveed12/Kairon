@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.modules.availability.domain import free_windows
 from app.modules.calendar import service as calendar_service
+from app.modules.notifications import service as notifications_service
 from app.modules.profile.models import Profile
 from app.modules.profile.preferences import PlanningPreferences
 from app.modules.progress import service as progress_service
@@ -85,6 +86,13 @@ def _require_run(run: ScheduleRun | None) -> ScheduleRun:
     return run
 
 
+# Replans that may deserve a notice: reason → (category, title).
+_NOTIFY = {
+    "calendar_changed": ("schedule_change", "Your calendar changed, so your plan did too"),
+    "system": ("weekly_review", "Your week has been rebalanced"),
+}
+
+
 async def _reschedule_locked(
     db: AsyncSession,
     profile: Profile,
@@ -98,6 +106,7 @@ async def _reschedule_locked(
     idempotency_key: str | None = None,
     record_noop_run: bool = True,
     extra_changes: list[ChangeDraft] | None = None,
+    notify_user: bool = False,
 ) -> tuple[ScheduleRun | None, int]:
     """Recompute affected future schedule slots inside the caller's locked transaction."""
     tz = ZoneInfo(profile.timezone)
@@ -301,6 +310,20 @@ async def _reschedule_locked(
 
     profile.planning_version += 1
     await db.flush()
+    # Notify only for changes the user didn't make: weekly review (system) or callers that ask (provider syncs).
+    if changes_to_add and reason in _NOTIFY and (notify_user or reason == "system"):
+        category, title = _NOTIFY[reason]
+        n = len(changes_to_add)
+        await notifications_service.notify(
+            db,
+            profile.id,
+            category,
+            title,
+            body=f"{n} {'session' if n == 1 else 'sessions'} moved. Tap to see what changed and why.",
+            deep_link="/plan?horizon=upcoming",
+            dedupe_key=f"replan:{run.id if run else profile.planning_version}",
+            payload={"schedule_run_id": str(run.id)} if run else {},
+        )
     return run, len(changes_to_add)
 
 
@@ -352,6 +375,7 @@ async def trigger_for_mutation(
     reason: str,
     trigger_label: str | None = None,
     pivot_at: datetime | None = None,
+    notify_user: bool = False,
 ) -> ScheduleRun | None:
     """Replan affected future slots if the user already has a generated schedule."""
     has_run = (
@@ -367,6 +391,7 @@ async def trigger_for_mutation(
         trigger_label=trigger_label,
         pivot_at=pivot_at,
         record_noop_run=False,
+        notify_user=notify_user,
     )
     return run
 

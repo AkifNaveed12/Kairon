@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/core/routing/app_router.dart';
 import 'package:kairon/core/utilities/date_time_utils.dart';
@@ -27,6 +28,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          notificationsRepositoryProvider.overrideWithValue(FakeNotificationsRepository()),
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
           weeklyTargetsRepositoryProvider.overrideWithValue(targets),

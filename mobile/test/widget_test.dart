@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
@@ -32,6 +33,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          notificationsRepositoryProvider.overrideWithValue(FakeNotificationsRepository()),
           calendarRepositoryProvider.overrideWithValue(calendar),
           planRepositoryProvider.overrideWithValue(
             FixturePlanRepository(stageDelay: Duration.zero, onGenerateComplete: () => profile.onboardingCompleted = true),
@@ -162,6 +164,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 884));
     Widget app(FakeAuthRepository auth) => ProviderScope(
       overrides: [
+          notificationsRepositoryProvider.overrideWithValue(FakeNotificationsRepository()),
         authRepositoryProvider.overrideWithValue(auth),
         profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
         planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),

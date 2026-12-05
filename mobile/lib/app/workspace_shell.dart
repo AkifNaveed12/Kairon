@@ -8,8 +8,8 @@ import '../core/theme/app_radii.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
 import '../core/routing/app_router.dart';
+import '../features/notifications/presentation/notifications_sheet.dart';
 import '../shared/widgets/kairon_wordmark.dart';
-import '../shared/widgets/not_yet_available.dart';
 import '../shared/widgets/offline_sync_banner.dart';
 
 enum WorkspaceTab {
@@ -73,7 +73,7 @@ class WorkspaceRootAppBar extends StatelessWidget implements PreferredSizeWidget
           Text(tab.label, style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary)),
         ],
       ),
-      actions: const [_NotificationAction(), _ProfileAvatarAction()],
+      actions: const [NotificationBell(), _ProfileAvatarAction()],
     );
   }
 }
@@ -117,20 +117,6 @@ class WorkspaceDetailAppBar extends StatelessWidget implements PreferredSizeWidg
           ),
         const _ProfileAvatarAction(),
       ],
-    );
-  }
-}
-
-class _NotificationAction extends StatelessWidget {
-  const _NotificationAction();
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      // shortcut: Notifications screen is Wave 2 (DESIGN.md §15).
-      onPressed: () => showNotYetAvailable(context, 'Notifications'),
-      tooltip: 'Notifications',
-      icon: const Icon(Symbols.notifications),
     );
   }
 }
