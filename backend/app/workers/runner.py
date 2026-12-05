@@ -1,8 +1,11 @@
-"""Background worker (B4, B12): claims Postgres `jobs` via `FOR UPDATE SKIP LOCKED`."""
+"""Background worker (B4, B12, Phase 26): claims Postgres `jobs` by pool with leases & provider caps."""
 
+import argparse
 import asyncio
 import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import UUID
 
@@ -25,13 +28,74 @@ from app.modules.integrations.providers.google_calendar.adapter import get_googl
 from app.modules.integrations.providers.notion.adapter import get_notion_adapter
 from app.modules.integrations.schemas import GoogleSyncIn
 from app.modules.jobs import service as jobs_service
-from app.modules.jobs.domain import SCHEDULE_STAGES
+from app.modules.jobs.domain import JOB_POOLS, SCHEDULE_STAGES, is_permanent_failure, provider_for_job_type
 from app.modules.jobs.models import Job
 from app.modules.rescheduling import service as rescheduling_service
 from app.modules.scheduling import service as scheduling_service
 from app.modules.timetable_import import service as timetable_service
 
 log = logging.getLogger(__name__)
+
+
+def parse_pools(raw: str | None) -> tuple[str, ...] | None:
+    """Parse a comma-separated worker pool filter (`all` or blank runs every pool)."""
+    if not raw or raw.strip().lower() in {"", "all", "*"}:
+        return None
+    selected: list[str] = []
+    for item in raw.split(","):
+        name = item.strip().lower()
+        if not name:
+            continue
+        if name not in JOB_POOLS:
+            raise ValueError(f"Unknown worker pool: {name}")
+        if name not in selected:
+            selected.append(name)
+    return tuple(selected) if selected else None
+
+
+def build_provider_semaphores(limits: dict[str, int] | None = None) -> dict[str, asyncio.Semaphore]:
+    """Create per-provider asyncio concurrency limiters for one worker process."""
+    caps = get_settings().provider_concurrency_limits if limits is None else limits
+    return {provider: asyncio.Semaphore(max(1, limit)) for provider, limit in caps.items()}
+
+
+@asynccontextmanager
+async def _acquire_provider(
+    semaphores: dict[str, asyncio.Semaphore] | None,
+    job_type: str,
+) -> AsyncIterator[None]:
+    provider = provider_for_job_type(job_type)
+    sem = semaphores.get(provider) if (semaphores and provider) else None
+    if sem is None:
+        yield
+        return
+    async with sem:
+        yield
+
+
+async def _heartbeat_loop(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    job_id: UUID,
+    worker_id: str,
+    *,
+    lease_seconds: int,
+    interval_seconds: float,
+) -> None:
+    if interval_seconds <= 0:
+        return
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            async with sessionmaker.begin() as db:
+                still_owned = await jobs_service.renew_heartbeat(db, job_id, worker_id, lease_seconds=lease_seconds)
+            if not still_owned:
+                log.warning("worker lost job lease", extra={"fields": {"worker": worker_id}})
+                return
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.warning("worker heartbeat error", extra={"fields": {"worker": worker_id}}, exc_info=True)
+            return
 
 
 async def _execute_job(
@@ -112,39 +176,75 @@ async def process_one(
     worker_id: str,
     *,
     job_id: UUID | None = None,
+    pools: tuple[str, ...] | None = None,
+    lease_seconds: int | None = None,
+    heartbeat_seconds: float | None = None,
+    provider_semaphores: dict[str, asyncio.Semaphore] | None = None,
     storage: PrivateStorageClient | None = None,
     ai_router: ModelRouter | None = None,
 ) -> bool:
     """Claim and run at most one due queued job. Returns True if a job was processed."""
+    settings = get_settings()
+    lease = settings.job_lease_seconds if lease_seconds is None else lease_seconds
+    hb_interval = settings.job_heartbeat_interval_seconds if heartbeat_seconds is None else heartbeat_seconds
+
     async with sessionmaker.begin() as db:
-        job = await jobs_service.claim_next(db, worker_id, job_id=job_id)
+        claim_kwargs: dict[str, object] = {"job_id": job_id}
+        if pools is not None:
+            claim_kwargs["pools"] = pools
+        if lease_seconds is not None:
+            claim_kwargs["lease_seconds"] = lease_seconds
+        job = await jobs_service.claim_next(db, worker_id, **claim_kwargs)  # type: ignore[arg-type]
         if job is None:
             return False
         claimed_id = job.id
         job_type = job.type
+        attempts = getattr(job, "attempts", 1)
+        max_attempts = getattr(job, "max_attempts", 3)
 
     job_token = job_id_var.set(str(claimed_id))
+    hb_task = asyncio.create_task(
+        _heartbeat_loop(
+            sessionmaker,
+            claimed_id,
+            worker_id,
+            lease_seconds=lease,
+            interval_seconds=hb_interval,
+        )
+    )
     try:
-        if job_type == "schedule.generate":
-            # Step cleanly through UI generation stages so clients polling GET /jobs/{id} see progress.
-            for stage in SCHEDULE_STAGES[:-1]:
-                async with sessionmaker.begin() as db:
-                    row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
-                    await jobs_service.set_stage(db, row, stage)
+        async with _acquire_provider(provider_semaphores, job_type):
+            if job_type == "schedule.generate":
+                # Step cleanly through UI generation stages so clients polling GET /jobs/{id} see progress.
+                for stage in SCHEDULE_STAGES[:-1]:
+                    async with sessionmaker.begin() as db:
+                        row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
+                        await jobs_service.set_stage(db, row, stage)
 
-        async with sessionmaker.begin() as db:
-            row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
-            result = await _execute_job(db, row, storage=storage, ai_router=ai_router)
-            await jobs_service.mark_succeeded(db, row, result)
+            async with sessionmaker.begin() as db:
+                row = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one()
+                result = await _execute_job(db, row, storage=storage, ai_router=ai_router)
+                await jobs_service.mark_succeeded(db, row, result)
         app_metrics.record_job(job_type, succeeded=True)
     except Exception as exc:
-        app_metrics.record_job(job_type, succeeded=False)
+        permanent = is_permanent_failure(exc)
+        will_dead = permanent or attempts >= max_attempts
+        app_metrics.record_job(job_type, succeeded=False, dead=will_dead)
         log.exception("job failed", extra={"fields": {"job_id": str(claimed_id), "worker": worker_id}})
         async with sessionmaker.begin() as db:
             failed = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one_or_none()
             if failed is not None:
-                await jobs_service.mark_failed(db, failed, f"{type(exc).__name__}: {exc}")
+                err_msg = f"{type(exc).__name__}: {exc}"
+                if permanent:
+                    await jobs_service.mark_failed(db, failed, err_msg, permanent=True)
+                else:
+                    await jobs_service.mark_failed(db, failed, err_msg)
     finally:
+        hb_task.cancel()
+        try:
+            await hb_task
+        except asyncio.CancelledError:
+            pass
         job_id_var.reset(job_token)
     return True
 
@@ -155,25 +255,107 @@ async def process_job_in_background(
     storage: PrivateStorageClient | None = None,
     ai_router: ModelRouter | None = None,
 ) -> None:
-    """In-process runner triggered after `POST /onboarding/complete` or `/timetable/import`."""
+    """In-process runner triggered after `/onboarding/complete`, `/timetable/import`, or integration syncs."""
     await process_one(get_sessionmaker(), f"api-bg-{os.getpid()}", job_id=job_id, storage=storage, ai_router=ai_router)
 
 
-async def run_worker(poll_seconds: float = 2.0, max_iterations: int | None = None) -> None:
+async def process_pool_once(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    worker_id: str,
+    *,
+    pools: tuple[str, ...] | None = None,
+    concurrency: int = 1,
+    lease_seconds: int | None = None,
+    provider_semaphores: dict[str, asyncio.Semaphore] | None = None,
+) -> int:
+    """Run up to `concurrency` queued jobs concurrently inside one worker batch."""
+    slots = max(1, concurrency)
+    if slots == 1:
+        did = await process_one(
+            sessionmaker,
+            worker_id,
+            pools=pools,
+            lease_seconds=lease_seconds,
+            provider_semaphores=provider_semaphores,
+        )
+        return 1 if did else 0
+
+    results = await asyncio.gather(
+        *(
+            process_one(
+                sessionmaker,
+                f"{worker_id}:{idx}",
+                pools=pools,
+                lease_seconds=lease_seconds,
+                provider_semaphores=provider_semaphores,
+            )
+            for idx in range(slots)
+        )
+    )
+    return sum(1 for r in results if r)
+
+
+def _resolve_concurrency(pools: tuple[str, ...] | None, explicit: int | None) -> int:
+    if explicit is not None:
+        return max(1, explicit)
+    caps = get_settings().job_pool_concurrency
+    if pools:
+        return max(1, min(caps.get(p, 2) for p in pools))
+    return max(1, caps.get("default", 2))
+
+
+async def run_worker(
+    poll_seconds: float = 2.0,
+    max_iterations: int | None = None,
+    *,
+    pools: tuple[str, ...] | None = None,
+    concurrency: int | None = None,
+    lease_seconds: int | None = None,
+) -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
     init_sentry(settings.sentry_dsn, settings.app_env)
+    resolved_pools = parse_pools(os.environ.get("WORKER_POOL")) if pools is None else pools
+    slots = _resolve_concurrency(resolved_pools, concurrency)
+    provider_semaphores = build_provider_semaphores(settings.provider_concurrency_limits)
     sessionmaker = get_sessionmaker()
-    worker_id = f"worker-{os.getpid()}"
+    pool_label = ",".join(resolved_pools) if resolved_pools else "all"
+    worker_id = f"worker-{pool_label}-{os.getpid()}"
     iterations = 0
     while max_iterations is None or iterations < max_iterations:
         iterations += 1
-        did_work = await process_one(sessionmaker, worker_id)
+        if iterations == 1 or iterations % 5 == 0:
+            async with sessionmaker.begin() as db:
+                requeued, dead = await jobs_service.recover_stale_jobs(db, pools=resolved_pools)
+            if requeued or dead:
+                log.warning(
+                    "recovered stale worker leases",
+                    extra={"fields": {"worker": worker_id, "requeued": requeued, "dead": dead}},
+                )
+        processed = await process_pool_once(
+            sessionmaker,
+            worker_id,
+            pools=resolved_pools,
+            concurrency=slots,
+            lease_seconds=lease_seconds,
+            provider_semaphores=provider_semaphores,
+        )
         if iterations % 15 == 0:
-            log.info("worker heartbeat", extra={"fields": {"worker": worker_id}})
-        if not did_work:
+            log.info("worker heartbeat", extra={"fields": {"worker": worker_id, "pool": pool_label}})
+        if processed == 0:
             await asyncio.sleep(poll_seconds)
 
 
 if __name__ == "__main__":
-    asyncio.run(run_worker())
+    parser = argparse.ArgumentParser(description="Kairon background job worker")
+    parser.add_argument("--pool", default=None, help="Comma-separated pools (ai,imports,sync,notifications,default)")
+    parser.add_argument("--concurrency", type=int, default=None, help="Max concurrent jobs in this worker process")
+    parser.add_argument("--poll-seconds", type=float, default=2.0, help="Idle poll sleep in seconds")
+    args = parser.parse_args()
+    asyncio.run(
+        run_worker(
+            poll_seconds=args.poll_seconds,
+            pools=parse_pools(args.pool),
+            concurrency=args.concurrency,
+        )
+    )

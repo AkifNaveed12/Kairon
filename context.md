@@ -468,3 +468,39 @@ Synchronized `HANDOFF.md`, `PROGRESS.md`, and `context.md` ahead of Phases 26–
 
 Affected:
 Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md, context.md.
+
+## 2026-12-05 — Backend Phase 26: Background job scaling (`feature/job-scaling`)
+
+Changed:
+Migration `20261205000014_job_scaling.sql` (`jobs.{pool,lease_expires_at,heartbeat_at}` + `jobs_claim_pool_idx`, `jobs_lease_expiry_idx`, `jobs_dead_created_idx`). Added pool routing & permanent-failure classification (`jobs/domain.py`), per-pool queue backpressure (`503 QUEUE_OVERLOADED` bypassing idempotent replays), lease acquisition/heartbeat/recovery & dead-letter operator helpers (`jobs/service.py`), `--pool`/`--concurrency` worker pools with per-provider semaphores (`workers/runner.py`), `automation/router.py` `/internal/jobs/{stats,dead,{id}/requeue}`, and `test_job_scaling.py`.
+
+Decisions:
+- Keep Postgres `FOR UPDATE SKIP LOCKED` as the single durable queue (decision B4) with partial pool index `(pool, run_after, created_at)` instead of adding Redis.
+- Check idempotency key before queue depth backpressure so client/webhook retries under load still deduplicate cleanly instead of failing.
+
+Affected:
+supabase/migrations/20261205000014_job_scaling.sql, backend/app/{core/{config,telemetry}.py,modules/{jobs/{domain,models,schemas,service}.py,automation/{router,service}.py,timetable_import/service.py},workers/runner.py}, backend/tests/unit/test_job_scaling.py, API_SPECIFICATION.md §114.8, database_schema.md §32.9, PROGRESS.md, Versions_Documentation/{README,v0.26.0-job-scaling}.md.
+
+## 2026-12-05 — Backend Phase 27: Full integration gate (`feature/integration-gate` → `test` → `dev`)
+
+Changed:
+Added GitHub Actions CI workflow (`.github/workflows/ci.yml`), live OpenAPI & route auth/envelope contract test (`backend/tests/contract/test_openapi_contract.py`), critical planning-loop E2E + 500-task synthetic benchmark (`backend/tests/e2e/test_critical_flow.py`), and `SENTRY_DSN` in `mobile/env/example.json`. Verified `194` unit/security/contract/E2E tests, `uvx pip-audit` (0 vulnerabilities), and live cross-phase Supabase integration (`analytics`, `personalization`, `performance`, `rescheduling`).
+
+Affected:
+.github/workflows/ci.yml, backend/tests/{contract/test_openapi_contract.py,e2e/test_critical_flow.py}, mobile/env/example.json, PROGRESS.md, Versions_Documentation/{README,v0.27.0-integration}.md, context.md.
+
+## 2026-12-05 — Mobile Phase 28: UI polish, a11y & dev validation gate (`feature/dev-validation` → `test` → `dev`)
+
+Changed:
+Added Retry buttons on error states, `IntrinsicHeight` metric tile alignment, `ConstrainedBox` day bars, and `Flexible` signal metadata in `analytics_sheet.dart` and `personalization_sheet.dart`; removed obsolete N+1 comment in `goals_repository.dart`. Added `mobile/test/features/settings/phase28_validation_test.dart` checking `360dp`/`412dp @ 1.3x` text scale, `disableAnimations: true`, active semantics, and Retry recovery (`flutter analyze` clean, `55` Flutter tests passing).
+
+Affected:
+mobile/lib/features/{analytics/presentation/analytics_sheet.dart,personalization/presentation/personalization_sheet.dart,goals/data/goals_repository.dart}, mobile/test/features/settings/phase28_validation_test.dart, PROGRESS.md, Versions_Documentation/{README,v0.28.0-validation}.md, context.md.
+
+## 2026-12-05 — Production Release Phase 29 (`feature/release-v0.1.0` → `test` → `dev` → `main`, tag `v0.1.0`)
+
+Changed:
+Added deployment smoke verification CLI (`backend/scripts/smoke_check.py`) + unit suite (`backend/tests/unit/test_smoke_check.py`), documented `--pool` worker & smoke commands in `backend/README.md`, verified live `smoke_check.py` against `uvicorn` + Supabase (`health`, `ready`, `auth_guard`), verified `196` backend unit/security/contract/E2E tests, `55` Flutter tests, and `flutter build web --release`. Synchronized `HANDOFF.md`, `PROGRESS.md`, `Versions_Documentation/README.md`, `v0.29.0-production-release.md`, and tagged `v0.1.0` on `main`. Note: Android `flutter build apk --release` blocked locally only by missing `NDK 28.2.13676358` in `D:\Android\Sdk`.
+
+Affected:
+backend/{README.md,scripts/smoke_check.py,tests/unit/test_smoke_check.py}, Kairon_Documentation/{Developement_Documentation/{HANDOFF,PROGRESS}.md,Versions_Documentation/{README,v0.29.0-production-release}.md}, context.md.

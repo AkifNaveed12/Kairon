@@ -51,6 +51,9 @@ class MetricsRegistry:
         self._scheduler_ms: deque[float] = deque(maxlen=self._window_size)
         self._jobs_succeeded: dict[str, int] = {}
         self._jobs_failed: dict[str, int] = {}
+        self._jobs_dead: dict[str, int] = {}
+        self._jobs_recovered: int = 0
+        self._jobs_backpressure: dict[str, int] = {}
         self._provider_failures: dict[str, int] = {}
 
     def record_http(self, status: int, duration_ms: float) -> None:
@@ -65,9 +68,17 @@ class MetricsRegistry:
         self._scheduler_runs += 1
         self._scheduler_ms.append(round(duration_ms, 2))
 
-    def record_job(self, job_type: str, *, succeeded: bool) -> None:
+    def record_job(self, job_type: str, *, succeeded: bool, dead: bool = False) -> None:
         target = self._jobs_succeeded if succeeded else self._jobs_failed
         target[job_type] = target.get(job_type, 0) + 1
+        if dead:
+            self._jobs_dead[job_type] = self._jobs_dead.get(job_type, 0) + 1
+
+    def record_job_recovery(self, count: int) -> None:
+        self._jobs_recovered += count
+
+    def record_job_backpressure(self, pool: str) -> None:
+        self._jobs_backpressure[pool] = self._jobs_backpressure.get(pool, 0) + 1
 
     def record_provider_failure(self, provider: str, code: str) -> None:
         key = f"{provider}:{code}"
@@ -100,6 +111,9 @@ class MetricsRegistry:
             "jobs": {
                 "succeeded": dict(self._jobs_succeeded),
                 "failed": dict(self._jobs_failed),
+                "dead": dict(self._jobs_dead),
+                "recovered_leases": self._jobs_recovered,
+                "backpressure_rejections": dict(self._jobs_backpressure),
             },
             "providers": {
                 "failures": dict(self._provider_failures),
