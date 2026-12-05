@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     ai_daily_requests_per_user: int = 40
     ai_max_audio_bytes: int = 10 * 1024 * 1024
     ai_max_audio_seconds: int = 120
+    upload_max_bytes: int = 10 * 1024 * 1024
+    signed_url_expires_seconds: int = 60
+    storage_bucket_uploads: str = "user-uploads"
 
     @field_validator("database_url")
     @classmethod
