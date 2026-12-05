@@ -12,8 +12,8 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/checklist_item_card.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
+import '../../../plan/presentation/widgets/reschedule_sheet.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
 import '../../../../shared/widgets/async_states.dart';
@@ -65,10 +65,13 @@ class StepDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 if (controller.text.trim().isEmpty) return;
-                ref.read(goalsProvider.notifier).addTaskToStep(goal.id, step.id, controller.text);
-                Navigator.pop(sheetCtx);
+                final ok = await runGuarded(
+                  sheetCtx,
+                  () => ref.read(goalsProvider.notifier).addTaskToStep(goal.id, step.id, controller.text),
+                );
+                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
               },
               child: const Text('Add task'),
             ),
@@ -139,8 +142,12 @@ class StepDetailScreen extends ConsumerWidget {
             child: const Text('Edit step'),
           ),
           PopupMenuItem(
-            // shortcut: Bulk reschedule needs scheduler API (PLANNING.md Phase 10).
-            value: () => showNotYetAvailable(context, 'Reschedule all'),
+            value: () => showHorizonRescheduleSheet(
+              context,
+              ref,
+              title: 'Reschedule step tasks',
+              intro: 'Rebalance all unlocked tasks in this step across open slots.',
+            ),
             child: const Text('Reschedule all'),
           ),
           PopupMenuItem(
@@ -282,7 +289,10 @@ class StepDetailScreen extends ConsumerWidget {
                 completed: task.completed,
                 isHighlighted: task.isCurrent,
                 badge: task.badge,
-                onToggle: () => ref.read(goalsProvider.notifier).toggleTask(goal.id, step.id, task.id),
+                onToggle: () => runGuarded(
+                  context,
+                  () => ref.read(goalsProvider.notifier).toggleTask(goal.id, step.id, task.id),
+                ),
                 onTap: () => context.push(AppRoutes.taskDetailPath(task.id)),
               ),
             ],

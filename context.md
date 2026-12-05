@@ -181,3 +181,220 @@ Followed planning: `metric` + `target_value`, no counter column. Week bounds go 
 
 Affected:
 supabase/migrations/20261204000005_weekly_targets.sql, backend/app/modules/weekly_targets, backend/app/modules/profile/service.py, backend/tests/{unit/test_weekly_targets.py,integration/test_weekly_targets_api.py}, mobile/lib/features/goals/{data/weekly_targets_repository.dart,presentation}, mobile/lib/features/plan/presentation/screens/plan_screen.dart, mobile/test, API_SPECIFICATION.md §86.1, database_schema.md §28.1.
+
+## 2026-12-04 — Backend Phase 7: tasks, checklists, focus sessions & progress (`feature/tasks-focus`)
+
+Changed:
+Migration `tasks`, `task_dependencies` (unique pair, self-check), `task_checklist_items` (deferrable unique positions), `focus_sessions`, `progress_records` (unique `focus_session_id`), and `activity_records` with RLS (`"owner all"`) and triggers. Implemented `/api/v1/tasks` CRUD + `complete`/`pause`/`resume`/`archive`, dependency cycle check (`409 DEPENDENCY_CYCLE`), checklist CRUD, `/api/v1/focus-sessions` (`start`/`pause`/`resume`/`finish`/`PATCH note`), `/api/v1/tasks/{id}/progress`, `/api/v1/progress/summary`, and `/api/v1/activity`. Replaced the `weekly_targets` `minutes`/`sessions` `0` placeholder with real queries over `progress_records`; added all 6 tables to `GET /account/export`. Flutter: replaced `FixtureTaskRepository` (moved to `mobile/test/support/fixture_tasks.dart`) with `ApiTaskRepository` + `ApiFocusRepository`, wired S16 step tasks, S17 task/checklist/note, S18 focus timer & API lifecycle, and S19 summary + note persistence.
+
+Issue / Root Cause:
+1. Under Supabase's PgBouncer transaction pooler (`port 6543`), SQLAlchemy's default `prepared_statement_cache` + named `__asyncpg_<uuid>__` statements raised `InvalidSQLStatementNameError` on multi-query transactions.
+2. Freshly minted Supabase JWTs checked within milliseconds hit `401 AUTH_INVALID` when the Auth server clock led local time by ~1s.
+
+Resolution:
+Set `prepared_statement_cache_size: 0` alongside `statement_cache_size: 0` and `prepared_statement_name_func: lambda: ""` in `core/database.py`, and added `leeway=5` to `jwt.decode` in `core/auth.py`. Kept `schedule_block_id` as a nullable UUID without FK until Phase 8 introduces `schedule_blocks`. Verified with `ruff`, `mypy --strict`, `KAIRON_TEST_ENV=real pytest -q tests` (85 passed incl. RLS), `flutter analyze`, and `flutter test` (18 passed).
+
+Affected:
+supabase/migrations/20261204000006_tasks_focus.sql, backend/app/{api/v1/router.py,core/{auth,database}.py,modules/{tasks,focus_sessions,progress,profile/service.py,weekly_targets/service.py}}, backend/tests/{unit/{test_tasks,test_focus_sessions}.py,integration/test_tasks_focus_api.py}, mobile/{lib/{app/session.dart,core/routing/app_router.dart,features/{focus_session,goals,tasks}},test/{features/{tasks,workspace}/,support/fixture_{goals,tasks}.dart,widget_test.dart}}, API_SPECIFICATION.md §63.1/§90.1, database_schema.md §28.1, planning.md §8.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.7.0-tasks-focus.md.
+
+## 2026-12-04 — Backend Phase 8: Scheduler V1, onboarding submit & jobs (`feature/scheduler-v1`)
+
+Changed:
+Migration `schedule_runs`, `schedule_blocks` (indexed on `(user_id, start_at)`), and `schedule_changes` with RLS (`"owner all"`), triggers, and foreign keys from `focus_sessions.schedule_block_id` / `progress_records.schedule_block_id`. Implemented `scheduling/engine/` (`types`, deterministic `scoring`, split/dependency `allocator`, hard-constraint `validator`), `/api/v1/schedule` (`GET`, `POST /generate` with `Idempotency-Key`, `GET /runs/{id}`, `POST /blocks/{id}/lock|unlock`), `/api/v1/onboarding/complete`, `/api/v1/jobs/{id}`, and `app/workers/runner.py` (`FOR UPDATE SKIP LOCKED` worker + retry backoff/dead-letter). Added `schedule_runs`, `schedule_blocks`, `schedule_changes`, `jobs` to `/account/export`. Flutter: moved `FixturePlanRepository` to `mobile/test/support/fixture_plan.dart`, implemented `ApiPlanRepository`, wired S10 job stage polling (`goals` → `schedule` → `roadmap` → `time` → `plan`), S11 review handoff, S12 Today & NOW, and S13/S21 block lock/unlock.
+
+Issue / Root Cause:
+1. Launching `BackgroundTasks` while `Depends(get_session)` still held an open transaction on `profiles` caused an uncommitted-row wait lock timeout when the worker read `profiles`.
+2. Pre-enqueuing an idempotency job with `{}` before creating onboarding goals/tasks caused the queued job to keep the empty window payload instead of the request's `start`/`end`.
+
+Resolution:
+Committed `onboarding/complete` explicitly via `get_sessionmaker().begin()` before scheduling `BackgroundTasks` and checked idempotency by querying `jobs` first without inserting `{}`. Verified with `ruff`, `mypy --strict` (97 files), `KAIRON_TEST_ENV=real pytest -q tests` (92 passed incl. RLS), `flutter analyze`, `flutter test` (19 passed), `flutter build web`, and Chrome debug launch at `http://localhost:5000`.
+
+Affected:
+supabase/migrations/20261204000007_scheduler_v1.sql, backend/Dockerfile, backend/app/{api/v1/router.py,workers/runner.py,modules/{jobs,onboarding,profile/{schemas,service}.py,scheduling}}, backend/tests/{unit/test_scheduler_engine.py,integration/test_scheduler_api.py}, mobile/{lib/features/{onboarding,plan,today},test/{features/**,support/fixture_plan.dart,widget_test.dart}}, API_SPECIFICATION.md §80.1, database_schema.md §27.1, planning.md §8.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.8.0-scheduler-v1.md.
+
+## 2026-12-04 — Backend Phase 9: Dynamic rescheduling & change explanations (`feature/dynamic-rescheduling`)
+
+Changed:
+Migration `20261204000008_dynamic_rescheduling.sql` (`profiles.planning_version`, expanded `schedule_changes` actions for execution outcomes, indexed `(user_id, schedule_run_id)`, expanded `activity_records` types for `session_partial` & `manual_reschedule`). Implemented `app/modules/rescheduling/` (`domain.py` selective horizon & diff reconciler + human-readable reason formatting, `schemas.py`, `service.py`, `router.py` exposing `POST /api/v1/schedule/reschedule`, `GET /api/v1/schedule/changes`, `PATCH /api/v1/schedule/blocks/{id}`, `POST .../complete|miss|partial`), stale `planning_version`/`version` conflict checks (`409 VERSION_CONFLICT`), `Profile FOR UPDATE` serialization, worker `schedule.reschedule` job handling, and automatic mutation triggers in `tasks`, `calendar`, `availability`, and `focus_sessions`. Flutter: updated `PlanRepository`/`ApiPlanRepository`/`FixturePlanRepository` with block actions, `changes`, and `reschedule`; built Wave 2 `showBlockRescheduleSheet` & `showHorizonRescheduleSheet`; wired S11–S13, S16–S17, and S19–S21 change banners & adaptive adjustment cards (eliminating all 6 Phase 9 `shortcut:` placeholders).
+
+Issue / Root Cause:
+1. Initial partial/complete triggers used `reason="progress_changed"` without respecting `pivot_at`, pulling future scheduled blocks backward before `block.end_at`, and single-block manual moves (`< 1d` window) risked narrowing subsequent horizon lookups.
+2. Postgres `activity_records_activity_type_check` rejected `session_partial` and `manual_reschedule`, and inside Wave 2 bottom sheets `Row(children: [Expanded(TextField), OutlinedButton])` triggered unbounded-width layout assertions because `AppTheme` defaults button width to infinity.
+
+Resolution:
+Honored `pivot_at` on `progress_changed` and scoped auto-horizon anchor queries to runs `>= 1 day`, expanded `activity_records` and `schedule_changes` check constraints idempotently in `000008`, and constrained inline `OutlinedButton`s (`minimumSize: Size(0, 48)`). Verified with `ruff check` & `format --check` (127 files), `mypy` (102 source files), `KAIRON_TEST_ENV=real pytest -q tests` (96 passed incl. concurrency & RLS), `flutter analyze`, `flutter test` (20 passed), and `flutter build web`.
+
+Affected:
+supabase/migrations/20261204000008_dynamic_rescheduling.sql, backend/app/{api/v1/router.py,workers/runner.py,modules/{rescheduling,scheduling,profile,tasks,calendar,availability,focus_sessions}}, backend/tests/{unit/test_rescheduling_domain.py,integration/test_rescheduling_api.py}, mobile/{lib/features/{plan,today,focus_session,tasks,goals,onboarding},test/{support/fixture_plan.dart,features/plan/rescheduling_flow_test.dart}}, API_SPECIFICATION.md §83.1, database_schema.md §27.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.9.0-dynamic-rescheduling.md.
+
+## 2026-12-04 — Backend Phase 10: Minimum viable day & planning preferences (`feature/planning-preferences`)
+
+Changed:
+Migration `20261204000009_planning_preferences.sql` adding `profiles_preferences_object_check` (`jsonb_typeof(preferences) = 'object'`). Implemented `profile/preferences.py` (`PlanningPreferences` defaults: `day_mode`, `minimum_day_minutes` 60, `normal_day_minutes` 180, `deep_work_day_minutes` 300, `preferred_session_minutes` 60, `break_minutes` 10, `latest_work_time` `22:00`, `sleep_start` `23:00`, `sleep_end` `07:00`, plus `validate_preferences` rejecting inverted day budgets, <4h/>14h sleep windows, or cutoff inside sleep), strict `PlanningPreferencesPatch` (`extra="forbid"`) on `PATCH /api/v1/profile`, hydrated `ProfileOut.preferences`, and automatic rescheduling when preferences change. Integrated soft preference scoring (`window_preference_bonus`, configurable chunk size up to 120m, break spacing that avoids stranding tight fits, default sleep protection when no explicit sleep rules exist, `DAY_OVERLOAD` warnings, and `context_hash` inclusion) into `scheduling/engine/` and `scheduling/service.py`. Flutter: added `PlanningPreferences`, `DayMode`, and `profileProvider` in `profile_repository.dart`, updated `FakeProfileRepository` & `endSession`, built Wave 2 `PlanningPreferencesSheet`, and wired Settings → Planning preferences row.
+
+Issue / Root Cause:
+Disposing `TextEditingController`s inside a `finally` block right after `await showKaironSheet(...)` ran immediately upon `Navigator.pop` while the bottom-sheet exit transition frames were still painting the `TextField`s.
+
+Resolution:
+Moved the controllers and form state into a dedicated `_PlanningPreferencesForm` `StatefulWidget` so Flutter disposes them only after the route transition unmounts cleanly. Verified with `ruff check` & `format --check` (130 files), `mypy` (103 source files), `KAIRON_TEST_ENV=real pytest -q tests` (100 passed incl. conflicts, overload reporting, determinism & RLS), `flutter analyze`, `flutter test` (21 passed), and `flutter build web`.
+
+Affected:
+supabase/migrations/20261204000009_planning_preferences.sql, backend/app/modules/{profile/{preferences,schemas,service}.py,scheduling/{service.py,engine/{allocator,scoring,types}.py}}, backend/tests/{unit/test_planning_preferences.py,integration/test_planning_preferences_api.py}, mobile/{lib/{app/session.dart,features/{profile/data/profile_repository.dart,settings/presentation/{screens/settings_screen.dart,widgets/planning_preferences_sheet.dart}}},test/{support/fakes.dart,features/settings/planning_preferences_test.dart}}, API_SPECIFICATION.md §31.2, database_schema.md §11.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/v0.10.0-planning-preferences.md.
+
+## 2026-12-05 — Backend Phase 11: Offline cache and sync queue (`feature/offline-sync`)
+
+Changed:
+Migration `20261205000001_offline_sync.sql` (`profiles.version`, `public.idempotency_records` with SHA-256 request hashing + owner RLS `(select auth.uid()) = user_id`, and `(user_id, updated_at desc)` indexes on `tasks` and `schedule_blocks`). Added `backend/app/shared/sync.py` (`parse_if_match`, `resolve_expected_version`, `run_idempotent`), `GET /api/v1/schedule/today`, `updated_since` cursors + `synced_at` timestamps on `/tasks`, `/schedule`, and `/schedule/today`, `If-Match` + `Idempotency-Key` support across profile/tasks/checklist/focus-sessions/schedule-blocks mutations, and doc 18 §24 completion conflict merge on `complete_task` & `complete_block`. Flutter: added `sqflite` + `shared_preferences` behind non-secret user-scoped `OfflineStore` (`SqliteOfflineStore` on mobile, `PrefsOfflineStore` on Web, `MemoryOfflineStore` in tests), implemented `SyncController` (FIFO outbox, bounded 5-attempt backoff, server-authoritative `409` handling, `syncRevision` invalidation, sign-out wipe in `endSession`), wired caching & offline queueing into `ApiPlanRepository`, `ApiTaskRepository`, `ApiProfileRepository`, `TodayScreen`, `PlanScreen`, `SettingsScreen`, and added `OfflineSyncBanner` to `WorkspaceShell`.
+
+Issue / Root Cause:
+1. Dart tuple `(a, b).wait` wraps concurrent Dio network failures inside `ParallelWaitError` instead of throwing `DioException`, bypassing `on DioException` offline fallbacks in `ApiPlanRepository.today`/`week` and `ApiTaskRepository.fetchTask`.
+2. Using `await Future<void>.delayed(Duration.zero)` inside `testWidgets` hangs under `FakeAsync` before `tester.pump()`.
+
+Resolution:
+Switched parallel repository fetches from record `.wait` to `Future.wait([...])` so network errors throw `DioException` directly and hit cached offline snapshots reliably; updated widget test setup to pump frames cleanly via `tester.pumpAndSettle()` + `addTearDown`. Verified with `ruff format --check` (133 files), `ruff check`, `mypy` (104 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (103 passed incl. RLS), `flutter analyze` (0 issues), `flutter test` (26 passed), and `flutter build web`. Also completed a Phases 8–10 `ponytail` + `impeccable` review/polish pass (`2684d4a` -> `be967a6` on `main`) extracting shared `effective_rules`, clamping onboarding estimate bounds, wrapping `PlanningPreferencesSheet` buttons cleanly, and guarding sheet `TextEditingController` lifecycles.
+
+Affected:
+supabase/migrations/20261205000001_offline_sync.sql, backend/app/{shared/sync.py,modules/{profile,tasks,scheduling,rescheduling,focus_sessions}/*}, backend/tests/{unit/test_sync.py,integration/test_offline_sync_api.py}, mobile/{pubspec.yaml,pubspec.lock,lib/{app/{session,workspace_shell}.dart,core/{networking/api_client,storage/offline_store*,sync/sync_controller}.dart,shared/widgets/offline_sync_banner.dart,features/{plan,tasks,profile,settings,today}/**},test/core/offline_sync_test.dart}, API_SPECIFICATION.md §31.3, database_schema.md §11.2, PROGRESS.md, Versions_Documentation/{README,v0.11.0-offline-sync}.md.
+
+## 2026-12-05 — Backend Phase 12: Voice input (`feature/voice-input`)
+
+Changed:
+Migration `20261205000002_ai_voice_proposals.sql` adding `public.ai_interactions` (privacy-minimized metadata + budget ledger, owner-select RLS) and `public.ai_proposals` (`pending_confirmation -> applied | rejected | expired`, owner-all RLS, `updated_at` trigger). Implemented `backend/app/modules/ai/` (`providers/{base,groq,gemini,router}.py`, `prompts/voice.py`, `schemas/voice.py`, `models.py`, `service.py`, `router.py`), configured AI defaults/budgets in `core/config.py`, mounted `/api/v1/ai/voice/{transcribe,parse}` and `/api/v1/ai/proposals/{id}[/{confirm,reject}]`, and added `ai_interactions`/`ai_proposals` to `/account/export`. Flutter: added `record`, `RECORD_AUDIO`/`NSMicrophoneUsageDescription`, `RecordAudioRecorder` (PCM-16 in-memory WAV encoder) & `ApiVoiceRepository`, built `showVoiceDraftSheet` (`Idle → Listening → Processing → Preview → Confirm` + mic permission recovery + typing fallback), and wired S07 `"Voice draft"`.
+
+Issue / Root Cause:
+1. Initial FastAPI `confirm_proposal` handler used `Depends(ProposalConfirmIn)` instead of `Body(default_factory=ProposalConfirmIn)`, treating body fields as query parameters, and integration tests overrode `app.main.app` instead of the fresh `create_app()` instance inside the `api` fixture.
+2. Calling `Notifier` state mutators inside the widget test before `ProviderScope` ran `build()` raised Riverpod uninitialized-notifier errors.
+
+Resolution:
+Switched `confirm_proposal` to `Body(default_factory=ProposalConfirmIn)`, overrode `api._transport.app.dependency_overrides` cleanly in integration tests, and seeded test state with a `_SeededOnboardingController` `Notifier` subclass. Verified with `ruff format --check` (144 files), `ruff check`, `mypy app` (113 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (109 passed incl. budget, prompt injection & RLS), `flutter analyze` (0 issues), `flutter test` (28 passed), and `flutter build web`.
+
+Affected:
+supabase/migrations/20261205000002_ai_voice_proposals.sql, backend/{pyproject.toml,uv.lock,app/{core/config.py,api/v1/router.py,modules/{ai/**,profile/service.py}},tests/{unit/test_ai_voice.py,integration/test_ai_voice_api.py}}, mobile/{pubspec.yaml,pubspec.lock,android/app/src/main/AndroidManifest.xml,ios/Runner/Info.plist,lib/features/{voice/**,onboarding/presentation/screens/roadmap_screen.dart},test/features/voice/voice_draft_flow_test.dart}, API_SPECIFICATION.md §100.1, database_schema.md §35.1, PROGRESS.md, Versions_Documentation/{README,v0.12.0-voice-input}.md.
+
+## 2026-12-05 — Backend Phase 13: Timetable image / PDF import (`feature/timetable-import`)
+
+Changed:
+Migration `20261205000003_files_timetable_imports.sql` creating `public.files` (MIME allowlist, 10 MB size bound, 64-char `sha256`, owner RLS `(select auth.uid()) = user_id`, `(user_id, sha256)` index) and `public.timetable_imports` (`processing | review_required | confirmed | rejected | failed`, JSONB `events`/`errors`, owner RLS). Extended `core/config.py`, `AIProvider`/`GeminiProvider`/`ModelRouter` with `analyze_document(...)` for Gemini Vision timetable extraction, added `backend/app/modules/files/` (`PrivateStorageClient`, `SupabaseStorageClient`, magic/PNG-dimension/PDF-active-content/`<= 25` page/`<= 10 MB` validator, opaque `{user_id}/{uuid4()}{ext}` keys, SHA-256 dedupe, `POST /files/upload-url`, `GET /files/{id}/signed-url`), built `backend/app/modules/timetable_import/` (`POST /timetable/import`, `POST /timetable/import-file`, `GET /timetable/imports/{id}`, idempotent `POST /confirm` creating fixed recurring `calendar_events` with `source="import"` and single end-of-batch rescheduling trigger, `POST /reject`), wired `timetable.extract` in `workers/runner.py` and `/account/export` in `profile/service.py`. Flutter: added `file_picker: ^13.4.1`, `TimetableFilePicker`, `ApiTimetableImportRepository`, `showTimetableImportSheet`, and wired S05 `"Import timetable (PDF / image)"`.
+
+Issue / Root Cause:
+1. `file_picker 13.4.1` (`file_picker_platform_interface 4.3.0`) removed `withData` on `FilePicker.pickFiles` and reads bytes via `await file.readAsBytes()`.
+2. Wrapping `CheckboxListTile` directly in a `Container` with a `BoxDecoration(color: ...)` triggered Flutter's Material ancestor assertion (`ListTile background color or ink splashes may be invisible`).
+
+Resolution:
+Updated `DeviceTimetableFilePicker` to call `await file.readAsBytes()` without `withData`, and replaced the colored `Container` in `TimetableImportSheet` with `Material(color: ..., borderRadius: AppRadii.md, clipBehavior: Clip.antiAlias, child: CheckboxListTile(...))`. Verified with `uv run ruff format --check app tests` (155 files), `ruff check`, `mypy app` (122 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (111 passed incl. live dedupe/conflicts/confirm/RLS), `flutter analyze` (0 issues), `flutter test` (29 passed incl. `timetable_import_flow_test.dart` at `360dp @ 1.3x`), and `flutter build web --dart-define-from-file=env/dev.json`.
+
+Affected:
+supabase/migrations/20261205000003_files_timetable_imports.sql, backend/app/{core/config.py,api/v1/router.py,workers/runner.py,modules/{ai/providers/**,files/**,timetable_import/**,profile/service.py}}, backend/tests/{unit/test_timetable_import.py,integration/{test_ai_voice_api.py,test_timetable_import_api.py}}, mobile/{pubspec.yaml,pubspec.lock,lib/features/{onboarding/presentation/screens/timetable_screen.dart,schedule/**},test/features/schedule/timetable_import_flow_test.dart}, API_SPECIFICATION.md §106.1, database_schema.md §71.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.13.0-timetable-import}.md.
+
+## 2026-12-05 — Backend Phase 14: AI roadmap extraction & planning assistant (`feature/roadmap-ai`)
+
+Changed:
+Migration `20261205000004_roadmap_ai_proposals.sql` extending `ai_proposals.proposal_type` check constraint cleanly (`'roadmap'`, `'reschedule'`). Added `POST /api/v1/files` (reusing Phase 13 validation/storage pipeline), `backend/app/modules/ai/{prompts/roadmap.py,schemas/roadmap.py,roadmap_service.py}`, `POST /api/v1/ai/extract-roadmap` (`202` queued `roadmap.extract` job in `workers/runner.py` supporting S07 text, `http(s)` links, and Phase 13 files, validating DAGs via `roadmaps/domain`, deduplicating steps & resources, and persisting `ai_proposals`), and `POST /api/v1/ai/assistant` (`<untrusted_message>` prompt isolation + authoritative `rescheduling_service` confirm path). Flutter: added `GoalsRepository.updateRoadmap`, `ApiRoadmapAiRepository`, `showRoadmapProposalSheet` (`Input -> Extracting -> Proposal Review -> Apply/Discard`), and wired S07 `"AI arranges into stages"` & `"Import existing roadmap"`.
+
+Issue / Root Cause:
+1. Initial `confirm_reschedule_proposal` passed `reason="ai_assistant"` to `rescheduling_service.reschedule`, violating `schedule_runs.reason` DB check constraint (`20261204000007_scheduler_v1.sql`) and causing a `409` IntegrityError.
+2. `RoadmapProposalSheet` initially referenced non-existent `AppTypography.titleMd` / `AppColors.warningSubtle` tokens and lacked `updateRoadmap` on `FixtureGoalsRepository`.
+
+Resolution:
+Passed `reason="manual"` for user-confirmed assistant reschedule actions to satisfy `schedule_runs_reason_check`, mapped `RoadmapProposalSheet` to `AppTypography.headlineSm` & `AppColors.accentSubtle`, and implemented `updateRoadmap` on `GoalsRepository` + `FixtureGoalsRepository`. Verified with `uv run ruff format --check app tests` (160 files), `ruff check`, `mypy app` (125 source files, 0 issues), `KAIRON_TEST_ENV=real pytest -q tests` (115 passed incl. DAG cycle, injection, dedupe, RLS & budget checks), `flutter analyze` (0 issues), `flutter test` (30 passed incl. `roadmap_ai_flow_test.dart` at `360dp @ 1.3x`), and `flutter build web --dart-define-from-file=env/dev.json`.
+
+Affected:
+supabase/migrations/20261205000004_roadmap_ai_proposals.sql, backend/app/{workers/runner.py,modules/{files/{router,service}.py,ai/{router,service,roadmap_service}.py,ai/{prompts,schemas}/roadmap.py,ai/schemas/voice.py}}, backend/tests/{unit/test_ai_roadmap.py,integration/test_ai_roadmap_api.py}, mobile/{lib/features/{goals/data/goals_repository.dart,onboarding/presentation/screens/roadmap_screen.dart,roadmaps/**},test/{support/fixture_goals.dart,features/roadmaps/roadmap_ai_flow_test.dart}}, API_SPECIFICATION.md §§95.1,98.1, database_schema.md §35.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.14.0-roadmap-ai}.md.
+
+## 2026-12-05 — Backend Phase 15: Google Calendar integration (`feature/google-calendar`)
+
+Changed:
+Migration `20261205000005_integrations.sql` adding `public.integrations`, `public.integration_tokens` (Fernet-encrypted tokens with RLS enabled & zero Data API client policies), and `public.calendar_export_mappings`. Implemented `backend/app/modules/integrations/` (`models.py`, `schemas.py`, `security.py`, `service.py`, `router.py`, `providers/google_calendar/adapter.py`), optional `google_oauth_*` settings in `core/config.py`, `calendar.sync` handler in `workers/runner.py`, mounted `integrations_router`, and exported non-secret integration metadata in `/account/export`. Flutter: added `integrations_repository.dart`, `GoogleCalendarSheet` in `settings/presentation/widgets/`, wired `integrationsProvider` into `SettingsScreen` (replacing the Google Calendar `shortcut:`) and `endSession`, and added `google_calendar_integration_test.dart`.
+
+Issue / Root Cause:
+1. Initial `GoogleSync` failure paths inside request-scoped `get_session()` would roll back persisted `error` / `reauthorization_required` states on `integrations` when raising an exception, and Google multi-day events can exceed `calendar_events` `24 hours` DB check constraint.
+2. Live Supabase Auth HTTPS (`*.supabase.co:443`) began throwing `ConnectionResetError: [WinError 10054]` (`httpcore.ConnectError`) during integration user fixture setup on this network, preventing live Auth integration execution even though Postgres pooler (`6543`) remained reachable.
+
+Resolution:
+Committed `integrations` error/reauth states explicitly before returning error/409 in `sync_google_calendar`, clamped normalized Google events to `<= 24h`, verified live Postgres migration + RLS (`PG_RLS_VERIFIED_OK`), added `httpx.MockTransport` adapter HTTP tests (`89` backend unit tests passing, `mypy` `0` issues across `131` files, `ruff` clean), and verified `31` Flutter tests + `flutter build web`. Live Auth HTTPS integration test `test_google_calendar_api.py` remains flagged to re-run once `*.supabase.co:443` connectivity clears.
+
+Affected:
+supabase/migrations/20261205000005_integrations.sql, backend/app/{core/config.py,api/v1/router.py,workers/runner.py,modules/{profile/service.py,integrations/**}}, backend/tests/{unit/test_google_calendar_integration.py,integration/test_google_calendar_api.py}, mobile/{lib/{app/session.dart,features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/google_calendar_sheet.dart}}},test/{support/fakes.dart,features/settings/{planning_preferences_test.dart,google_calendar_integration_test.dart}}}, API_SPECIFICATION.md §111.1, database_schema.md §32.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.15.0-google-calendar}.md.
+
+## 2026-12-05 — Phase 15 live test fix (`fix/google-calendar-live-test`)
+
+Changed:
+`test_google_calendar_api.py` used routes and params that don't exist (`/calendar-events`, `GET /schedule` without a window, `blocks` key). Now uses `/calendar/events`, a 14-day `start`/`end` window and `items`. The live test passes; the earlier `WinError 10054` was the network, not the code.
+
+## 2026-12-05 — Backend Phase 16: GitHub activity evidence (`feature/github`)
+
+Changed:
+Migration `20261205000006_github.sql` extends `activity_records` (`provider`, `external_id`, `occurred_at`, `github_commit`, partial unique dedupe index) and adds `github_repo_links`. Provider error types moved to `integrations/providers/errors.py` (shared by every adapter). New `GitHubPort`/`HttpxGitHubAdapter` (`read:user`, PKCE), `github_service.py`, `/integrations/github/*`, `github.sync` job. Flutter: Settings → GitHub sheet, shared `IntegrationStatusCard`, live S19 chip.
+
+Decisions:
+- Commits reuse `activity_records` instead of a new table: they are activity evidence like session events, and the unique `(user_id, provider, external_id)` index makes re-syncs harmless (`on conflict do nothing`).
+- Scope `read:user` only (public repos). Private repos would need `repo`, which grants write access — not worth it for evidence.
+- Sync is a job (`POST /sync` → 202 + job id) so n8n (Phase 17) can enqueue the same thing. One pending job per user.
+- A repo linked to several goals counts for the first-linked goal only, so a commit is never double-counted.
+- Disconnect deletes the token and links but keeps past commit evidence (it is the user's history; account deletion still cascades).
+
+Affected:
+supabase/migrations/20261205000006_github.sql, backend/app/{core/config.py,workers/runner.py,modules/{progress/models.py,profile/service.py,integrations/{models,schemas,router,service,github_service}.py,integrations/providers/{errors.py,github/adapter.py,google_calendar/adapter.py}}}, backend/.env.example, backend/tests/{unit/test_github_adapter.py,integration/test_github_api.py,integration/test_google_calendar_api.py}, mobile/lib/features/{settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/{github_sheet,integration_status_card,google_calendar_sheet}.dart}},focus_session/presentation/screens/session_summary_screen.dart}, mobile/test/{support/fakes.dart,features/{settings/github_integration_test.dart,tasks/tasks_focus_flow_test.dart}}, API_SPECIFICATION.md §112.1, database_schema.md §30.1, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.16.0-github}.md.
+
+## 2026-12-05 — Backend Phase 17: n8n automation (`feature/n8n`)
+
+Changed:
+New `app/modules/automation/` with `POST /internal/triggers/{github-sync,calendar-sync,weekly-review}` (bearer `INTERNAL_API_TOKEN`, rate category `internal`, hidden from OpenAPI). Workflows in `workflows/n8n/`. Removed a duplicate GitHub block I had added to `.env.example` in Phase 16.
+
+Decisions:
+- One generic trigger route instead of one route per workflow: n8n only says *when*; the triggers map to job types the app already runs. Weekly review = `schedule.reschedule` (reason `system`), so no new business logic.
+- Idempotency comes from the existing `jobs (user_id, idempotency_key)` unique key: `n8n:<trigger>:<run_key>`, with `run_key` = the hour or ISO week. Duplicate n8n executions are no-ops; concurrent duplicates can't 409 because the insert uses `on conflict do nothing`.
+- Route answers 404 when no token is configured, so an unconfigured deployment exposes nothing.
+
+Affected:
+backend/app/{core/config.py,api/v1/router.py,modules/automation/**}, backend/.env.example, backend/tests/{unit/test_internal_auth.py,integration/test_internal_triggers_api.py}, workflows/n8n/**, API_SPECIFICATION.md §112.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.17.0-n8n}.md.
+
+## 2026-12-05 — Backend Phase 18: Notion import (`feature/notion`)
+
+Changed:
+Migration `20261205000007_notion.sql` (`integration_imports`). `providers/notion/adapter.py`, `notion_service.py`, `/integrations/notion/*`, `notion.import` job, Settings → Notion sheet. `tasks.create_task` gained `replan=False` for bulk callers.
+
+Issue / Root Cause:
+The live test caught that database rows were imported as resources: rows are Notion *pages*, and `_upsert` picked the target from the item's kind. The target now follows what the user selected (page → resource, database → its rows as tasks).
+
+Decisions:
+- One mapping table (`integration_imports`) instead of `external_id` columns on `resources` and `tasks`: imports stay copies the user fully owns, and the dedupe key lives in one place.
+- Only titles (plus a row's first date as deadline) are imported. Page bodies would need block parsing and sanitizing for little planning value.
+- Re-import refreshes the title in place, recreates a copy the user deleted (they explicitly picked it again), and replans once at the end instead of per row.
+
+Affected:
+supabase/migrations/20261205000007_notion.sql, backend/app/{core/config.py,workers/runner.py,modules/{tasks/service.py,profile/service.py,integrations/{models,schemas,router,notion_service}.py,integrations/providers/notion/adapter.py}}, backend/tests/{unit/test_notion_adapter.py,integration/test_notion_api.py}, mobile/lib/features/settings/{data/integrations_repository.dart,presentation/{screens/settings_screen.dart,widgets/notion_sheet.dart}}, mobile/test/{support/fakes.dart,features/settings/notion_integration_test.dart}, API_SPECIFICATION.md §113.1, database_schema.md §32.2, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.18.0-notion}.md.
+
+## 2026-12-05 — Backend Phase 19: YouTube resources (`feature/youtube`)
+
+Changed:
+Migration `20261205000008_youtube.sql` (`youtube_cache`). `providers/youtube/adapter.py`, `youtube_service.py`, `/integrations/youtube/*`, YouTube status in `GET /integrations`. Flutter "Find on YouTube" sheet in `features/resources/presentation/`, opened from Settings and goal detail.
+
+Issue / Root Cause:
+The live test caught that a cached "missing" marker for a deleted video never persisted: it was written in the request transaction and the 404 rolled it back. Cache writes now use their own short transaction.
+
+Decisions:
+- SSRF guard = never fetch user URLs. A strict parser extracts a validated id from a short host allow-list; only googleapis.com is called.
+- One shared cache (not per user): the data is public and the quota is the server's. Stale data is served during outages or quota exhaustion.
+- Save is create-or-get by video/playlist id (`metadata.youtube.id`), so different URL forms of the same video don't duplicate. Progress is never set.
+
+Affected:
+supabase/migrations/20261205000008_youtube.sql, backend/app/{core/config.py,modules/integrations/{models,schemas,router,service,youtube_service}.py,modules/integrations/providers/youtube/adapter.py}, backend/tests/{unit/test_youtube_adapter.py,integration/test_youtube_api.py}, mobile/lib/features/{resources/presentation/youtube_sheet.dart,settings/{data/integrations_repository.dart,presentation/screens/settings_screen.dart},goals/presentation/screens/goal_detail_screen.dart}, mobile/test/{support/fakes.dart,features/settings/youtube_search_test.dart}, API_SPECIFICATION.md §114.1, database_schema.md §32.3, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.19.0-youtube}.md.
+
+## 2026-12-05 — Backend Phase 20: Notifications (`feature/notifications`)
+
+Changed:
+Migration `20261205000009_notifications.sql` (`notifications`, `notification_preferences`, Realtime). `app/modules/notifications/` (outbox `notify()`, feed, read/dismiss/read-all, preferences). Producers in `rescheduling/service.py` (`system` replans, and Google sync replans via `notify_user=True`) and the GitHub/Notion/Google reauth paths. Flutter `features/notifications/` (repository, Realtime, local reminders, bell, feed and preference sheets); Settings row wired; `main.dart` enables device features.
+
+Issue / Root Cause:
+- Manual calendar edits share the `calendar_changed` reason with Google sync, so notifying on the reason alone would notify users about their own edits. Replans now notify only for `system` or when the caller passes `notify_user=True`.
+- `flutter_local_notifications` 23 compiles against Android SDK 37 ("Failed to find target android-37" with AGP 9.0.1); pinned to ^21 (SDK 36).
+
+Decisions:
+- Outbox = insert in the producer's transaction, so a notice exists only if the change committed. No push (B7): Realtime while open, local reminders otherwise.
+- Clients can only read notifications; all writes go through the API.
+- Quiet hours delay visibility (`visible_at`) rather than dropping notices.
+- Notifications UI is a sheet from the bell, matching the existing sheet pattern, instead of a new route.
+
+Affected:
+supabase/migrations/20261205000009_notifications.sql, backend/app/{api/v1/router.py,modules/{notifications/*,rescheduling/service.py,profile/service.py,integrations/{service,github_service,notion_service}.py}}, backend/tests/{unit/test_notification_rules.py,integration/test_notifications_api.py}, mobile/{pubspec.yaml,pubspec.lock,android/app/{build.gradle.kts,src/main/AndroidManifest.xml},lib/{main.dart,app/workspace_shell.dart,features/notifications/*,features/settings/presentation/screens/settings_screen.dart}}, mobile/test/{support/fakes.dart,features/notifications/notifications_test.dart,+8 shell tests (fake override)}, API_SPECIFICATION.md §114.2, database_schema.md §32.4, PROGRESS.md, HANDOFF.md, Versions_Documentation/{README,v0.20.0-notifications}.md.

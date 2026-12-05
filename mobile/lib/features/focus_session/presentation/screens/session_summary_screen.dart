@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/routing/app_router.dart';
@@ -8,20 +9,29 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../../core/utilities/date_time_utils.dart';
+import '../../../../shared/widgets/async_states.dart';
+import '../../../../shared/widgets/open_link.dart';
+import '../../../plan/data/plan_repository.dart';
+import '../../../plan/domain/plan_models.dart';
+import '../../../settings/data/integrations_repository.dart';
+import '../../../settings/presentation/widgets/github_sheet.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../../tasks/domain/task_models.dart';
+import '../../data/focus_repository.dart';
+import '../../domain/focus_models.dart';
+import '../controllers/focus_controller.dart';
 
 /// S19 — Session Summary & Plan Update (DESIGN.md §14 S19).
 /// Visual proof of the product loop: execute -> observe -> reschedule -> explain.
 class SessionSummaryScreen extends ConsumerWidget {
-  const SessionSummaryScreen({super.key, required this.sessionId, this.elapsed});
+  const SessionSummaryScreen({super.key, required this.sessionId, this.finishResult});
 
   final String sessionId;
-  final Duration? elapsed;
+  final FocusFinishResult? finishResult;
 
-  void _openEditNoteSheet(BuildContext context, WidgetRef ref, TaskDetail task) {
-    final controller = TextEditingController(text: task.note ?? '');
+  void _openEditNoteSheet(BuildContext context, WidgetRef ref, FocusSessionRecord session, String? currentNote) {
+    final controller = TextEditingController(text: currentNote ?? '');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -56,9 +66,17 @@ class SessionSummaryScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: () {
-                ref.read(tasksProvider.notifier).saveNote(task.id, controller.text);
-                Navigator.pop(sheetCtx);
+              onPressed: () async {
+                final trimmed = controller.text.trim();
+                final ok = await runGuarded(sheetCtx, () async {
+                  await ref.read(focusRepositoryProvider).updateNote(session.id, trimmed);
+                  ref.invalidate(focusSessionProvider(session.id));
+                  if (session.taskId != null) {
+                    ref.invalidate(taskDetailProvider(session.taskId!));
+                    ref.invalidate(tasksProvider);
+                  }
+                });
+                if (ok && sheetCtx.mounted) Navigator.pop(sheetCtx);
               },
               child: const Text('Save note'),
             ),
@@ -70,13 +88,60 @@ class SessionSummaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(tasksProvider);
-    final task = tasks[sessionId] ?? tasks.values.first;
-    final actualDuration = elapsed ?? const Duration(minutes: 42);
-    final actualMinutes = actualDuration.inMinutes > 0 ? actualDuration.inMinutes : 1;
-    final plannedMinutes = task.plannedDuration.inMinutes;
+    final sessionAsync = ref.watch(focusSessionProvider(sessionId));
+    final session = sessionAsync.value?.session ?? finishResult?.session;
+    if (session == null) {
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: AppColors.canvas,
+          leading: IconButton(
+            onPressed: () => context.go(AppRoutes.today),
+            icon: const Icon(Symbols.close),
+          ),
+          title: Text('Session Complete', style: AppTypography.headlineSm),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(AppSpacing.gutter),
+          child: switch (sessionAsync) {
+            AsyncValue(hasValue: true) => Center(
+              child: Text(
+                'Session summary is unavailable.',
+                style: AppTypography.bodyLg.copyWith(color: AppColors.textSecondary),
+              ),
+            ),
+            AsyncError() => LoadError(
+              what: 'this session',
+              onRetry: () => ref.invalidate(focusSessionProvider(sessionId)),
+            ),
+            _ => const LoadingSkeleton(),
+          },
+        ),
+      );
+    }
+
+    final taskAsync = session.taskId == null ? null : ref.watch(taskDetailProvider(session.taskId!));
+    final task =
+        taskAsync?.value ??
+        const TaskDetail(
+          id: '',
+          eyebrow: 'SESSION COMPLETE',
+          breadcrumb: 'Today',
+          statusLabel: 'Finished',
+          title: 'Focus session',
+          sessionTimeLabel: '',
+          plannedDuration: Duration(minutes: 45),
+          sessionSubtitle: '',
+          syncReason: '',
+          scope: '',
+          checklist: [],
+          resources: [],
+        );
+    final rawActual = session.actualMinutes ?? finishResult?.actualMinutes ?? 0;
+    final actualMinutes = rawActual > 0 ? rawActual : 1;
+    final plannedMinutes = finishResult?.plannedMinutes ?? session.plannedMinutes;
     final completedItems = task.checklist.where((c) => c.completed).toList();
     final remainingItems = task.checklist.where((c) => !c.completed).toList();
+    final currentNote = session.note ?? taskAsync?.value?.note;
 
     return Scaffold(
       appBar: AppBar(
@@ -143,14 +208,10 @@ class SessionSummaryScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           _WorkRecapCard(actualMinutes: actualMinutes, completedItems: completedItems, remainingItems: remainingItems),
           const SizedBox(height: AppSpacing.md),
-          const _PlanUpdatedCard(),
+          _PlanUpdatedCard(changesAsync: ref.watch(scheduleChangesProvider)),
           const SizedBox(height: AppSpacing.md),
-          _SessionNoteCard(note: task.note, onEdit: () => _openEditNoteSheet(context, ref, task)),
-          const SizedBox(height: AppSpacing.md),
-          _GitHubActivityChip(
-            // shortcut: GitHub activity integration lands in PLANNING.md Phase 17.
-            onTap: () => showNotYetAvailable(context, 'GitHub activity'),
-          ),
+          _SessionNoteCard(note: currentNote, onEdit: () => _openEditNoteSheet(context, ref, session, currentNote)),
+          _GitHubActivityChip(since: session.startedAt),
           const SizedBox(height: AppSpacing.xl),
           FilledButton(onPressed: () => context.go('${AppRoutes.today}?changed=1'), child: const Text('Back to Today')),
           const SizedBox(height: AppSpacing.sm),
@@ -415,11 +476,29 @@ class _WorkRecapCard extends StatelessWidget {
 }
 
 class _PlanUpdatedCard extends StatelessWidget {
-  const _PlanUpdatedCard();
+  const _PlanUpdatedCard({required this.changesAsync});
+
+  final AsyncValue<List<ScheduleChangeItem>> changesAsync;
 
   @override
   Widget build(BuildContext context) {
-    Widget slotRow(String time, String title, String duration) {
+    final isLoading = changesAsync.isLoading && changesAsync.value == null;
+    final allChanges = changesAsync.value ?? const <ScheduleChangeItem>[];
+    final relevant = allChanges.where((c) => c.action != 'created').take(3).toList();
+    final rows = relevant.isNotEmpty ? relevant : allChanges.take(3).toList();
+    final summaryText = isLoading
+        ? 'Checking recent schedule adjustments…'
+        : rows.isNotEmpty
+            ? rows.first.reason
+            : 'Your remaining work stays balanced across open study slots while protecting fixed events and locked blocks.';
+
+    Widget slotRow(ScheduleChangeItem item) {
+      final start = item.afterStart ?? item.beforeStart;
+      final end = item.afterEnd ?? item.beforeEnd;
+      final timeLabel = start != null && end != null
+          ? '${DateFormat('EEE').format(start)} · ${formatTimeRange(start, end)}'
+          : item.action.toUpperCase();
+      final durationLabel = item.duration != null ? formatDuration(item.duration!) : 'Updated';
       return Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: AppRadii.md),
@@ -439,12 +518,17 @@ class _PlanUpdatedCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(time, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
+                        child: Text(timeLabel, style: AppTypography.labelLg.copyWith(fontWeight: FontWeight.w600)),
                       ),
-                      Text(duration, style: AppTypography.labelMd.copyWith(color: AppColors.accent)),
+                      Text(durationLabel, style: AppTypography.labelMd.copyWith(color: AppColors.accent)),
                     ],
                   ),
-                  Text(title, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                  Text(
+                    item.taskTitle ?? item.reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                  ),
                 ],
               ),
             ),
@@ -481,20 +565,25 @@ class _PlanUpdatedCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text('Nov 30 deadline held', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+              Text(
+                rows.isNotEmpty ? '${rows.length} recent ${rows.length == 1 ? 'change' : 'changes'}' : 'Schedule synced',
+                style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Text('Plan updated', style: AppTypography.headlineMd),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Your remaining 60m of work has been automatically redistributed across your upcoming available slots without extending your Nov 30 target.',
+            summaryText,
             style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary, height: 1.45),
           ),
-          const SizedBox(height: AppSpacing.md),
-          slotRow('Tomorrow · 14:30 – 15:15', 'Two-child node in-order successor swap', '45 min'),
-          const SizedBox(height: AppSpacing.sm),
-          slotRow('Friday · 16:00 – 16:30', 'BST edge case testing & balance factor review', '30 min'),
+          if (rows.isNotEmpty) ...[
+            for (final item in rows) ...[
+              const SizedBox(height: AppSpacing.sm),
+              slotRow(item),
+            ],
+          ],
           const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -506,7 +595,9 @@ class _PlanUpdatedCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Tree height and balance checks shifted smoothly by 30 mins to preserve buffer.',
+                    rows.isNotEmpty
+                        ? rows.first.reason
+                        : 'Fixed commitments and locked sessions remain untouched.',
                     style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary, height: 1.4),
                   ),
                 ),
@@ -562,12 +653,45 @@ class _SessionNoteCard extends StatelessWidget {
   }
 }
 
-class _GitHubActivityChip extends StatelessWidget {
-  const _GitHubActivityChip({required this.onTap});
-  final VoidCallback onTap;
+/// Commits pushed since the session started: evidence of activity, not proof (planning.md §31).
+class _GitHubActivityChip extends ConsumerWidget {
+  const _GitHubActivityChip({required this.since});
+  final DateTime since;
+
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inHours < 1) return '${d.inMinutes} min ago';
+    if (d.inDays < 1) return '${d.inHours} h ago';
+    return '${d.inDays} d ago';
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activity = ref.watch(githubActivityProvider(since));
+    if (!activity.hasValue) return const SizedBox.shrink(); // loading or unreachable: the summary stands alone
+    final a = activity.value;
+    final latest = a?.recent.firstOrNull;
+    final (title, subtitle, VoidCallback onTap) = switch (a) {
+      null => ('GitHub activity', 'Connect GitHub to see commits from your sessions', () => showGitHubSheet(context)),
+      _ when latest == null => (
+        'GitHub activity',
+        'No commits since this session started',
+        () => showGitHubSheet(context),
+      ),
+      _ => (
+        'GitHub activity · ${a.commitCount} ${a.commitCount == 1 ? 'commit' : 'commits'} pushed',
+        'to ${latest.repo} · ${_ago(latest.occurredAt)}',
+        () => openLink(context, latest.url == null ? null : Uri.tryParse(latest.url!)),
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: _chip(title, subtitle, onTap),
+    );
+  }
+
+  Widget _chip(String title, String subtitle, VoidCallback onTap) {
     return Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
@@ -592,11 +716,8 @@ class _GitHubActivityChip extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('GitHub activity · 1 commit pushed', style: AppTypography.labelLg),
-                    Text(
-                      'to feat/bst-node-deletion · 4 min ago',
-                      style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
-                    ),
+                    Text(title, style: AppTypography.labelLg),
+                    Text(subtitle, style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
                   ],
                 ),
               ),

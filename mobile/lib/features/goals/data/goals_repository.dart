@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/networking/api_client.dart';
 import '../../onboarding/domain/onboarding_models.dart';
+import '../../tasks/data/task_repository.dart';
 import '../domain/goal_models.dart';
 
 /// Server-side goal statuses (planning.md Phase 3). The UI groups `planned` and `paused` as "Planned".
@@ -22,11 +23,14 @@ abstract interface class GoalsRepository {
 
   /// Returns the new roadmap id.
   Future<String> createRoadmap({required String goalId, required String title, String? description});
+  Future<void> updateRoadmap({required String roadmapId, String? title, String? description});
   Future<void> deleteRoadmap(String roadmapId);
   Future<void> addStep(String roadmapId, StepInput step);
   Future<void> updateStep(String roadmapId, String stepId, StepInput step);
   Future<void> setStepProgress(String roadmapId, String stepId, StepProgress progress);
   Future<void> deleteStep(String roadmapId, String stepId);
+  Future<void> createStepTask({required String goalId, required String stepId, required String title});
+  Future<void> toggleStepTask({required String taskId, required bool completed, int actualMinutes = 0});
 
   /// Saves a resource linked to a goal and/or one of its steps; returns its id.
   Future<String> addResource(ResourceInput resource);
@@ -138,11 +142,6 @@ class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
 
   Future<void> deleteGoal(String goalId) => _mutate(() => _repo.deleteGoal(goalId));
 
-  void _edit(GoalItem Function(GoalItem) change, String goalId) {
-    final goals = state.value;
-    if (goals != null) state = AsyncData([for (final g in goals) g.id == goalId ? change(g) : g]);
-  }
-
   Future<void> toggleStepComplete(String goalId, String stepId) async {
     final goal = goalById(goalId);
     final step = stepById(goalId, stepId);
@@ -182,36 +181,21 @@ class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
     return _repo.createRoadmap(goalId: goalId, title: title, description: description);
   });
 
-  // shortcut: step tasks are local until the tasks API exists (planning.md Phase 7).
-  void toggleTask(String goalId, String stepId, String taskId) => _edit(
-    (g) => g.copyWith(
-      steps: [
-        for (final s in g.steps)
-          s.id == stepId
-              ? s.copyWith(tasks: [for (final t in s.tasks) t.id == taskId ? t.copyWith(completed: !t.completed) : t])
-              : s,
-      ],
-    ),
-    goalId,
-  );
+  Future<void> toggleTask(String goalId, String stepId, String taskId) async {
+    final step = stepById(goalId, stepId);
+    final task = step?.tasks.where((t) => t.id == taskId).firstOrNull;
+    if (task == null) return;
+    await _mutate(() => _repo.toggleStepTask(taskId: taskId, completed: !task.completed));
+    ref
+      ..invalidate(taskDetailProvider(taskId))
+      ..invalidate(tasksProvider);
+  }
 
-  // shortcut: step tasks are local until the tasks API exists (planning.md Phase 7).
-  void addTaskToStep(String goalId, String stepId, String title) {
+  Future<void> addTaskToStep(String goalId, String stepId, String title) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
-    final task = StepTaskItem(
-      id: 'task-${DateTime.now().millisecondsSinceEpoch}',
-      title: trimmed,
-      subtitle: 'Unscheduled · 45 min estimate',
-    );
-    _edit(
-      (g) => g.copyWith(
-        steps: [
-          for (final s in g.steps) s.id == stepId ? s.copyWith(tasks: [...s.tasks, task]) : s,
-        ],
-      ),
-      goalId,
-    );
+    await _mutate(() => _repo.createStepTask(goalId: goalId, stepId: stepId, title: trimmed));
+    ref.invalidate(tasksProvider);
   }
 }
 
@@ -285,18 +269,24 @@ class ApiGoalsRepository implements GoalsRepository {
 
   @override
   Future<List<GoalItem>> fetchGoals() => _guard(() async {
-    // shortcut: first 100 goals/roadmaps and one items request per roadmap; add paging or a bulk endpoint at scale.
+    // shortcut: first 100 goals/roadmaps/tasks and one items request per roadmap; add paging or a bulk endpoint at scale.
     final page = {'limit': 100};
-    final (goals, roadmaps, resources) = await (
+    final (goals, roadmaps, resources, tasksRes) = await (
       _api.get<Map<String, dynamic>>('/goals', queryParameters: page),
       _api.get<Map<String, dynamic>>('/roadmaps', queryParameters: page),
       _api.get<Map<String, dynamic>>('/resources', queryParameters: page),
+      _api.get<Map<String, dynamic>>('/tasks', queryParameters: page),
     ).wait;
     final links = (resources.data!['items'] as List).cast<Map<String, dynamic>>();
     List<LearningResource> linkedTo(String key, Set<String> ids) => [
       for (final r in links)
         if ((r[key] as List).any(ids.contains)) resourceFromApi(r),
     ];
+    final tasksByStep = <String, List<Map<String, dynamic>>>{};
+    for (final t in (tasksRes.data!['items'] as List).cast<Map<String, dynamic>>()) {
+      final stepId = t['roadmap_item_id'] as String?;
+      if (stepId != null) tasksByStep.putIfAbsent(stepId, () => []).add(t);
+    }
     final roadmapByGoal = <String, Map<String, dynamic>>{};
     for (final r in (roadmaps.data!['items'] as List).cast<Map<String, dynamic>>()) {
       roadmapByGoal.putIfAbsent(r['goal_id'] as String, () => r); // oldest roadmap per goal
@@ -309,14 +299,41 @@ class ApiGoalsRepository implements GoalsRepository {
     };
     return [
       for (final g in (goals.data!['items'] as List).cast<Map<String, dynamic>>())
-        _withResources(_withRoadmap(goalFromApi(g), roadmapByGoal[g['id']], itemsByRoadmap), linkedTo),
+        _withTasksAndResources(
+          _withRoadmap(goalFromApi(g), roadmapByGoal[g['id']], itemsByRoadmap),
+          linkedTo,
+          tasksByStep,
+        ),
     ];
   });
 
-  /// A step shows its own links; the goal shows its links plus its steps' links.
-  static GoalItem _withResources(GoalItem goal, List<LearningResource> Function(String key, Set<String> ids) linkedTo) {
+  /// Attaches step tasks, logged minutes, and linked resources to a goal and its steps.
+  static GoalItem _withTasksAndResources(
+    GoalItem goal,
+    List<LearningResource> Function(String key, Set<String> ids) linkedTo,
+    Map<String, List<Map<String, dynamic>>> tasksByStep,
+  ) {
     final steps = [
-      for (final s in goal.steps) s.copyWith(resources: linkedTo('roadmap_item_ids', {s.id})),
+      for (final s in goal.steps)
+        (() {
+          final stepTasks = tasksByStep[s.id] ?? const [];
+          final mapped = [
+            for (final t in stepTasks)
+              StepTaskItem(
+                id: t['id'] as String,
+                title: t['title'] as String,
+                subtitle: '${t['remaining_minutes'] ?? t['original_estimate_minutes'] ?? 45} min remaining',
+                completed: t['status'] == 'completed',
+                isCurrent: t['status'] == 'in_progress',
+              ),
+          ];
+          final loggedMinutes = stepTasks.fold<int>(0, (sum, t) => sum + ((t['actual_minutes'] as int?) ?? 0));
+          return s.copyWith(
+            tasks: mapped,
+            logged: Duration(minutes: loggedMinutes),
+            resources: linkedTo('roadmap_item_ids', {s.id}),
+          );
+        })(),
     ];
     final seen = <String>{};
     return goal.copyWith(
@@ -367,6 +384,14 @@ class ApiGoalsRepository implements GoalsRepository {
       });
 
   @override
+  Future<void> updateRoadmap({required String roadmapId, String? title, String? description}) => _guard(
+    () => _api.patch<void>(
+      '/roadmaps/$roadmapId',
+      data: {'title': ?title, 'description': ?description},
+    ),
+  );
+
+  @override
   Future<void> deleteRoadmap(String roadmapId) => _guard(() => _api.delete<void>('/roadmaps/$roadmapId'));
 
   @override
@@ -384,6 +409,21 @@ class ApiGoalsRepository implements GoalsRepository {
   @override
   Future<void> deleteStep(String roadmapId, String stepId) =>
       _guard(() => _api.delete<void>('/roadmaps/$roadmapId/items/$stepId'));
+
+  @override
+  Future<void> createStepTask({required String goalId, required String stepId, required String title}) => _guard(
+    () => _api.post<void>('/tasks', data: {'title': title, 'goal_id': goalId, 'roadmap_item_id': stepId}),
+  );
+
+  @override
+  Future<void> toggleStepTask({required String taskId, required bool completed, int actualMinutes = 0}) =>
+      _guard(() async {
+        if (completed) {
+          await _api.post<void>('/tasks/$taskId/complete', data: {'actual_minutes': actualMinutes});
+        } else {
+          await _api.patch<void>('/tasks/$taskId', data: {'status': 'todo'});
+        }
+      });
 
   static Map<String, dynamic> _stepBody(StepInput step) => {
     'title': step.title,

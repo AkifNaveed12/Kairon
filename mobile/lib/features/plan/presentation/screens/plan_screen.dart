@@ -9,6 +9,7 @@ import '../../../goals/data/weekly_targets_repository.dart';
 import '../../../goals/domain/goal_models.dart';
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
@@ -16,10 +17,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
+import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
 import '../../data/plan_repository.dart';
 import '../../domain/plan_models.dart';
 import '../widgets/day_strip.dart';
+import '../widgets/reschedule_sheet.dart';
 import '../widgets/schedule_block_card.dart';
 
 enum PlanHorizon {
@@ -76,8 +79,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     });
   }
 
-  void _openBlockActions(ScheduleBlock block) {
-    final taskId = block.id ?? 'task-bst-delete';
+  void _openBlockActions(ScheduleBlock block, int? planningVersion) {
+    final taskId = block.taskId ?? block.id ?? 'task-bst-delete';
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -114,23 +117,37 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   context.push(AppRoutes.taskDetailPath(taskId, branchPrefix: AppRoutes.plan));
                 },
               ),
-              ListTile(
-                leading: const Icon(Symbols.play_arrow, color: AppColors.accent),
-                title: const Text('Start focus mode'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  context.push(AppRoutes.focusPath(taskId));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Symbols.edit_calendar),
-                title: const Text('Reschedule window'),
-                // shortcut: Reschedule sheet needs scheduler API (PLANNING.md Phase 10).
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showNotYetAvailable(context, 'Rescheduling');
-                },
-              ),
+              if (block.kind == BlockKind.session && block.id != null)
+                ListTile(
+                  leading: Icon(block.isLocked ? Symbols.lock_open : Symbols.lock),
+                  title: Text(block.isLocked ? 'Unlock block' : 'Lock block'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    final ok = await runGuarded(
+                      context,
+                      () => ref.read(planRepositoryProvider).setBlockLocked(
+                        block.id!,
+                        locked: !block.isLocked,
+                        version: block.version,
+                        planningVersion: planningVersion,
+                      ),
+                    );
+                    if (ok) {
+                      ref
+                        ..invalidate(weekPlanProvider(_weekStart))
+                        ..invalidate(todayPlanProvider);
+                    }
+                  },
+                ),
+              if (block.kind == BlockKind.session && block.id != null && block.status != BlockStatus.completed)
+                ListTile(
+                  leading: const Icon(Symbols.edit_calendar),
+                  title: const Text('Reschedule window'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showBlockRescheduleSheet(context, ref, block, planningVersion: planningVersion);
+                  },
+                ),
             ],
           ),
         ),
@@ -148,7 +165,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.plan),
       body: RefreshIndicator(
         color: AppColors.accent,
-        onRefresh: () => ref.refresh(weekPlanProvider(_weekStart).future),
+        onRefresh: () async {
+          await ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true);
+          return ref.refresh(weekPlanProvider(_weekStart).future);
+        },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, 96),
           children: [
@@ -235,7 +255,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     _UpcomingSummaryCard(
                       plan: plan,
-                      onOpenRoadmap: () => context.go(AppRoutes.goalDetailPath('goal-python-ml')),
+                      onOpenRoadmap: () => context.go(
+                        plan.primaryGoalId != null ? AppRoutes.goalDetailPath(plan.primaryGoalId!) : AppRoutes.goals,
+                      ),
                     ),
                   ] else if (plan.change != null && !_bannerDismissed) ...[
                     const SizedBox(height: AppSpacing.lg),
@@ -256,12 +278,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       isToday: DateUtils.isSameDay(day.date, today),
                       isTomorrow: DateUtils.isSameDay(day.date, today.add(const Duration(days: 1))),
                       upcomingStyle: isUpcoming,
-                      onBlockTap: (b) => context.push(
-                        AppRoutes.taskDetailPath(b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.plan),
+                      onBlockTap: (b) {
+                        if (b.kind == BlockKind.fixed) return;
+                        context.push(
+                          AppRoutes.taskDetailPath(b.taskId ?? b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.plan),
+                        );
+                      },
+                      onBlockMore: (b) => _openBlockActions(b, plan.planningVersion),
+                      onQuickReschedule: (b) => showBlockRescheduleSheet(
+                        context,
+                        ref,
+                        b,
+                        planningVersion: plan.planningVersion,
                       ),
-                      onBlockMore: _openBlockActions,
-                      // shortcut: Move/Adjust session actions need scheduler API (PLANNING.md Phase 10).
-                      onQuickReschedule: (b) => showNotYetAvailable(context, 'Rescheduling ${b.title}'),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.xl),

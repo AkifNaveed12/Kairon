@@ -940,6 +940,27 @@ GET    /api/v1/account/export   → 200 {"profile": {...}, "jobs": [...]}  (grow
 DELETE /api/v1/account          → 204; deletes the Supabase auth user, which cascades to every app row
 ```
 
+## 31.2 Planning Preferences as implemented (planning.md Phase 10, `feature/planning-preferences`)
+
+- `GET /api/v1/profile` and `PATCH /api/v1/profile` hydrate and validate `preferences` cleanly via `PlanningPreferences`:
+  - `day_mode`: `minimum | normal | deep_work` (default `normal`)
+  - `minimum_day_minutes` (`15–480`, default `60`), `normal_day_minutes` (`30–720`, default `180`), `deep_work_day_minutes` (`60–960`, default `300`) with `minimum <= normal <= deep_work`
+  - `preferred_session_minutes` (`25–120`, default `60`), `break_minutes` (`0–60`, default `10`)
+  - `latest_work_time` (`HH:MM`, default `"22:00"`), `sleep_start` (`"23:00"`), `sleep_end` (`"07:00"`) with 4–14h sleep duration and cutoff outside sleep
+  - Server computes `active_day_budget_minutes` and rejects conflicting settings or unknown fields (`extra="forbid"`) with `422 VALIDATION_ERROR`.
+- Updating `preferences` triggers selective future rescheduling if an active schedule exists. Soft preference scoring guides daily pacing, break spacing, session split size, cutoff preference, and emits `DAY_OVERLOAD` warnings when days exceed budget.
+
+## 31.3 Offline Cache & Sync Queue Support (planning.md Phase 11, `feature/offline-sync`)
+
+- **Optimistic concurrency (`If-Match` & `version`)**:
+  - `Profile` now exposes `version` (`>= 1`); `PATCH /api/v1/profile`, `PATCH /api/v1/tasks/{id}`, `PATCH /api/v1/focus-sessions/{id}`, and schedule block mutations (`/schedule/blocks/{id}*`) accept either body `version` or `If-Match` (`"3"`, `W/"3"`, `version-3`, `3`), returning `409 VERSION_CONFLICT` with `fields.server_version` on mismatch.
+- **Persistent mutation idempotency (`Idempotency-Key`)**:
+  - Backed by `public.idempotency_records` (owner RLS, SHA-256 request body hash check): `POST /tasks`, `PATCH /tasks/{id}`, `POST /tasks/{id}/complete`, `POST/PATCH /tasks/{id}/checklist*`, `PATCH /profile`, `POST/PATCH/finish /focus-sessions*`, and `PATCH/POST /schedule/blocks/{id}*` replay cached responses on duplicate retries and reject key reuse with mismatched payloads (`409 IDEMPOTENCY_KEY_CONFLICT`).
+- **Incremental pull cursors (`updated_since`) & `synced_at`**:
+  - `GET /api/v1/schedule`, `GET /api/v1/schedule/today` (user-timezone `[today, today+2d)` window), and `GET /api/v1/tasks` accept optional `updated_since` ISO-8601 cursors and return `synced_at` timestamps.
+- **Completion conflict safe merge (doc 18 §24)**:
+  - Duplicate/concurrent offline completions (`POST /tasks/{id}/complete` and `POST /schedule/blocks/{id}/complete`) on already-completed records return the authoritative completion snapshot without double-counting effort, while server-cancelled/archived tasks and missed/cancelled blocks reject with `409 INVALID_STATUS_TRANSITION`.
+
 `DELETE /account` returns `502 AUTH_PROVIDER_UNAVAILABLE` and deletes nothing if Supabase Auth can't be reached. Both use the `auth` rate-limit category; an `account.deleted` row is written to `audit_logs`.
 
 ## 31.2 Auth errors
@@ -1767,6 +1788,26 @@ DELETE /api/v1/tasks/{task_id}/dependencies/{dependency_id}
 
 ---
 
+# 63.1 As implemented (planning.md Phase 7, `feature/tasks-focus`)
+
+Implemented task, dependency, and checklist endpoints under `/api/v1/tasks`:
+
+- `GET /api/v1/tasks` (filters: `goal_id`, `roadmap_item_id`, `status[]`; hides `archived` by default; paginated).
+- `POST /api/v1/tasks` (`201`, cross-checks owned goal/step/target consistency; derives `goal_id` from `roadmap_item_id`/`weekly_target_id` if omitted; sets `remaining_minutes = original_estimate_minutes`).
+- `GET / PATCH / DELETE /api/v1/tasks/{task_id}` (optimistic `version` conflict → `409 VERSION_CONFLICT`; keeps `original_estimate_minutes` immutable; `DELETE` retains historical `progress_records`/`focus_sessions`/`activity_records` with `task_id = null`).
+- `POST /api/v1/tasks/{task_id}/complete` (`actual_minutes` default 0, records `progress_records` + `activity_records`), `/pause`, `/resume`, `/archive`.
+- `GET / POST / DELETE /api/v1/tasks/{task_id}/dependencies[/{dependency_id}]` (self-dependency → `422`, duplicate → `409`, cycle → `409 DEPENDENCY_CYCLE`).
+- `GET / POST / PATCH / DELETE /api/v1/tasks/{task_id}/checklist[/{item_id}]` (max 200 items, position-ordered).
+
+Focus sessions (`/api/v1/focus-sessions`, planning.md §13):
+
+- `GET /api/v1/focus-sessions` (`task_id` filter, paginated) and `POST /api/v1/focus-sessions` (`201`, moves task to `in_progress`).
+- `GET / PATCH /api/v1/focus-sessions/{session_id}` (note saved and synced to task note).
+- `POST /api/v1/focus-sessions/{session_id}/pause`, `/resume` (idempotent when already paused/active; accumulates `paused_total_seconds`).
+- `POST /api/v1/focus-sessions/{session_id}/finish` (idempotent repeat finish; updates task remaining/actual effort and appends `progress_records` + `activity_records` in one transaction).
+
+---
+
 # 64. AVAILABILITY APIs
 
 ## 64.1 List Availability
@@ -2157,6 +2198,16 @@ POST /api/v1/schedule/blocks/{block_id}/unlock
 
 ---
 
+## 80.1 Scheduler V1, Onboarding Submit & Jobs as implemented (planning.md Phase 8, `feature/scheduler-v1`)
+
+- `POST /api/v1/onboarding/complete` (`Idempotency-Key` header supported): sets `profile.onboarding_completed = true`, commits optional domains/inline goals/tasks, creates starter 45m tasks for active onboarding goals without open tasks, and enqueues a `schedule.generate` job (`job_id`).
+- `GET /api/v1/jobs/{job_id}`: returns `{id, type, status, stage (goals|schedule|roadmap|time|plan), result, error, attempts, max_attempts, ...}` (`404 JOB_NOT_FOUND` for other users).
+- `POST /api/v1/schedule/generate` (`Idempotency-Key` header supported): validates `[start, end)` (`<= 31 days`; defaults to `[today, today+7d)` in user timezone), rejects unknown rules (`extra="forbid"` → `422`), builds `PlanningContext`, allocates deterministic split blocks (`<= 90m`, respecting fixed events, availability/sleep, locked/completed blocks, and task dependencies), validates invariants, and writes `schedule_runs`, `schedule_blocks`, `schedule_changes` atomically.
+- `GET /api/v1/schedule?start&end`: returns `{items, fixed_occurrences (server-expanded calendar commitments), planning_window, latest_run}`.
+- `GET /api/v1/schedule/runs/{run_id}`, `POST /api/v1/schedule/blocks/{block_id}/lock`, and `POST /api/v1/schedule/blocks/{block_id}/unlock`.
+
+---
+
 # 81. Complete Schedule Block
 
 ```http
@@ -2224,6 +2275,16 @@ remaining task effort
 ```
 
 rather than trusting a client-provided remaining value.
+
+---
+
+## 83.1 Dynamic Rescheduling & Change Explanations as implemented (planning.md Phase 9, `feature/dynamic-rescheduling`)
+
+- `GET /api/v1/schedule?start&end` and `POST /api/v1/schedule/generate`: include `planning_version` (from `profiles.planning_version`) for optimistic stale-schedule protection.
+- `POST /api/v1/schedule/reschedule` (`Idempotency-Key` supported): runs selective horizon rescheduling via `scheduling/engine`, preserving completed/missed/partially_completed/manual/fixed/locked blocks, writing diffed `schedule_changes` (`created|moved|resized|removed`) with human-readable reasons, and bumping `planning_version` under `profiles FOR UPDATE`. Supports optional `expected_planning_version` (`409 VERSION_CONFLICT` if stale).
+- `GET /api/v1/schedule/changes?since=&run_id=&limit=`: returns `{items, latest_run, planning_version}` with enriched `task_title`, before/after timestamps, action, and explanation text.
+- `PATCH /api/v1/schedule/blocks/{block_id}`: moves/resizes/locks an active session block (`extra="forbid"`, validates `version` + `expected_planning_version` → `409 VERSION_CONFLICT`, rejects fixed/block overlaps → `409 SCHEDULE_CONFLICT` and non-available hours → `409 OUTSIDE_AVAILABILITY`), logs `manual_reschedule` activity and `ScheduleChange`.
+- `POST /api/v1/schedule/blocks/{block_id}/complete`, `.../miss`, `.../partial`: enforce transition rules and stale version checks, update task effort via `progress/domain.apply_work_to_effort`, write `ProgressRecord` + `ActivityRecord`, and selectively replan affected future slots. Also auto-triggered on task create/deadline/effort/status changes, fixed calendar event changes, availability rule updates, focus session finish, and `schedule.reschedule` worker jobs.
 
 ---
 
@@ -2420,6 +2481,15 @@ Users should not be allowed to fabricate arbitrary activity records.
 
 ---
 
+## 90.1 Progress & Activity as implemented (planning.md Phase 7)
+
+- `GET /api/v1/tasks/{task_id}/progress` — paginated `ProgressRecord` history for an owned task (`404` otherwise).
+- `GET /api/v1/progress/summary` (`start`, `end`, `goal_id`) — aggregates `planned_minutes`, `actual_minutes`, `completion_rate`, `tasks_completed`, `tasks_missed`.
+- `GET /api/v1/activity` (`start`, `end`, `task_id`, `activity_type`, paginated) — read-only chronological event stream.
+- `GET /api/v1/weekly-targets` now computes `minutes` (`sum(actual_minutes)`) and `sessions` (`count`) from `progress_records` (`completed` / `partial`) inside `[week_start, week_start + 7d)` in the profile's timezone.
+
+---
+
 # 91. NOTIFICATION APIs
 
 ## 91.1 List Notifications
@@ -2507,6 +2577,12 @@ Response:
 The assistant proposes.
 
 The scheduler/service layer decides whether a change is valid.
+
+## 95.1 Phase 14 Implemented Planning Assistant (`POST /api/v1/ai/assistant`)
+
+- Accepts `{ message (2..2000), goal_id? }` + optional `Idempotency-Key`.
+- Enforces `ai_daily_requests_per_user`, isolates input inside `<untrusted_message>...</untrusted_message>`, validates strict `ModelAssistantOutput` (`extra="forbid"`), and persists actionable suggestions as `public.ai_proposals` (`source: "assistant"`, `status: "pending_confirmation"`).
+- `action.type = "reschedule"` creates an unapplied proposal; confirming via `POST /api/v1/ai/proposals/{id}/confirm` executes deterministic `rescheduling_service.reschedule` (scheduler stays authoritative).
 
 ---
 
@@ -2603,6 +2679,13 @@ Response:
 
 The client reviews before persistence.
 
+## 98.1 Phase 14 Implemented Roadmap Extraction (`POST /api/v1/ai/extract-roadmap`) & Direct Private File Upload (`POST /api/v1/files`)
+
+- `POST /api/v1/files` (multipart `file`) validates PDF/PNG/JPEG via Phase 13 magic-byte, decompression-bomb, and active-content checks (`<= 10 MB`) and stores privately in `user-uploads`, returning `FileOut`.
+- `POST /api/v1/ai/extract-roadmap` accepts `{ goal_id?, goal?, text?, context?, file_id?, source_url? }`, checks daily budget + `http(s)` URL validity (`resources/domain`), and returns `202 Accepted` with `{ job_id, status: "queued" }`.
+- Worker `roadmap.extract` calls `ModelRouter` (document vision for `file_id` or structured LLM for notes), rejects prompt injection & circular `parent_ref`/`depends_on` graphs via `roadmaps/domain`, deduplicates repeated item titles and unsafe links, and saves an `ai_proposals` row (`proposal_type: "roadmap"`, `source: "roadmap_ai"`).
+- Confirming via `POST /api/v1/ai/proposals/{proposal_id}/confirm` (`Idempotency-Key`, optional `title`, `description`, `selected_refs`) atomically creates `Roadmap`, ordered nested `RoadmapItem`s, acyclic `RoadmapItemPrerequisite`s, and deduplicated `Resource` links via Phase 3–5 services.
+
 ---
 
 # 99. Voice API
@@ -2673,6 +2756,12 @@ Response:
 ```
 
 The result requires application validation before persistence.
+
+## 100.1 Voice & Proposal lifecycle as implemented (planning.md Phase 12, `feature/voice-input`)
+
+- `POST /api/v1/ai/voice/transcribe`: multipart upload (`audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/m4a`, `audio/aac`, `audio/ogg`, `audio/webm`), enforces `<= 10 MB` and `<= 120s`, rejects HTML/executable spoofing and empty audio/speech (`413`, `415`, `422`), discards raw audio immediately, and never persists raw transcripts.
+- `POST /api/v1/ai/voice/parse`: delimiter-isolated prompt (`<untrusted_transcript>`), Groq fast LLM with Gemini secondary fallback (`ModelRouter`), strict `ModelVoiceOutput` (`extra="forbid"`, bounded enums/ranges), ambiguous-time clarification detection (`needs_clarification`), and per-user daily budget enforcement (`429 AI_BUDGET_EXCEEDED`). Creates a 24h `ai_proposals` record (`pending_confirmation`) with zero premature persistence.
+- `GET /api/v1/ai/proposals/{proposal_id}`, `POST /api/v1/ai/proposals/{proposal_id}/confirm` (`Idempotency-Key` supported, accepts editable field overrides, persists atomically via owning `goals`/`tasks`/`availability`/`roadmaps` service), and `POST /api/v1/ai/proposals/{proposal_id}/reject`.
 
 ---
 
@@ -2807,6 +2896,16 @@ POST /api/v1/timetable/imports/{import_id}/reject
 
 Temporary extraction state can then be cleaned according to retention policy.
 
+## 106.1 Phase 13 Implemented Endpoints (Timetable Import & Private Files)
+
+- `POST /api/v1/files/upload-url` (`filename`, `mime`, `size`, `sha256`) → creates `public.files` record using opaque `{user_id}/{uuid4()}{safe_ext}` key in private `user-uploads` bucket, checks `(user_id, sha256)` dedupe, and returns short-lived upload credentials (`deduplicated`, `existing_import_id`, `expires_in: 60`).
+- `GET /api/v1/files/{file_id}/signed-url` → owner-checked short-lived signed download URL (`expires_in: 60`).
+- `POST /api/v1/timetable/import` (multipart `file`) → validates magic bytes, PNG dimensions (`<= 10000x10000`), PDF active-content blocks (`/JavaScript`, `/JS`, `/Launch`, `/RichMedia`) & `<= 25` pages, `<= 10 MB` cap, SHA-256 deduplicates reusable imports (`200`), or uploads privately + queues `timetable.extract` (`202` + `BackgroundTasks`).
+- `POST /api/v1/timetable/import-file` (`{ file_id }`) → validates already-uploaded private object and starts/deduplicates `timetable.extract`.
+- `GET /api/v1/timetable/imports/{import_id}` → returns `TimetableImportOut` (`status`, `deduplicated`, `events` with per-row `status: "ok" | "conflict"` & `conflicts[]`, `errors`).
+- `POST /api/v1/timetable/imports/{import_id}/confirm` (`Idempotency-Key` optional/supported, body `{ events }`) → atomically creates recurring `calendar_events` (`source: "import"`, `external_id: "timetable:{import_id}:{ref}"`) and triggers rescheduling once (`TimetableConfirmOut`).
+- `POST /api/v1/timetable/imports/{import_id}/reject` → marks import `rejected` without modifying `calendar_events`.
+
 ---
 
 # 107. INTEGRATION APIs
@@ -2926,6 +3025,14 @@ revoke provider access where supported
 
 Do not expose token values.
 
+## 111.1 Phase 15 Implemented Endpoints (Google Calendar Integration)
+
+- `GET /api/v1/integrations` → returns per-provider status metadata (`provider`, `status`, `external_account_id`, `scopes`, `last_synced_at`, `last_error`) — never exposes tokens.
+- `POST /api/v1/integrations/google-calendar/connect` → generates PKCE `S256` challenge + HMAC/JWT-signed single-use `state` (`OAUTH_STATE_SIGNING_KEY`, bound to `user_id`), returning `{ authorization_url, state }` with minimum scope `https://www.googleapis.com/auth/calendar.events`.
+- `GET /api/v1/integrations/google-calendar/callback` → validates single-use `state`, exchanges `code` + `code_verifier`, stores Fernet-encrypted tokens in `integration_tokens` (`TOKEN_ENCRYPTION_KEY`), and marks `connected`.
+- `POST /api/v1/integrations/google-calendar/sync` (`{ start?, end?, export_block_ids? }`) → auto-refreshes expired access tokens, falls back cleanly on `410` syncToken expiry, upserts normalized blocked events into `calendar_events` (`source: "google"`, `<= 24h` clamp, cancelled events deleted), triggers deterministic rescheduling once on changes, optionally exports schedule blocks idempotently via `calendar_export_mappings`, and isolates provider outages (`status: "error"`) or revocations (`409 REAUTHORIZATION_REQUIRED`) without disrupting local schedules.
+- `POST /api/v1/integrations/google-calendar/disconnect` → revokes Google token best-effort, deletes `integration_tokens` & export mappings, clears `sync_cursor`, and marks `disconnected`.
+
 ---
 
 # 112. GitHub Integration
@@ -2956,6 +3063,28 @@ POST /api/v1/integrations/github/disconnect
 
 The GitHub integration provides activity evidence, not proof of learning.
 
+## 112.1 Phase 16 Implemented Endpoints (GitHub)
+
+All under `/api/v1/integrations/github`; GitHub calls go through `GitHubPort` (`providers/github/adapter.py`). Connect returns `503 INTEGRATION_NOT_CONFIGURED` until `GITHUB_OAUTH_*` are set.
+
+- `POST /connect` → `{ authorization_url, state }`; scope `read:user` only (public repos and commits), PKCE `S256`, signed single-use `state`.
+- `GET /callback?code&state` → exchanges the code, stores the Fernet-encrypted token, records the GitHub login as `external_account_id`. HTML page when the browser asks for `text/html`.
+- `GET /repos` → `[{ full_name, private, pushed_at }]` (100 most recently pushed). Revoked token → `409 REAUTHORIZATION_REQUIRED` and the status is persisted.
+- `GET /links` / `PUT /links` `{ goal_id, repos: ["owner/name", …] ≤ 20 }` → replaces the goal's repo list; another user's goal → `404`; malformed names → `422`.
+- `POST /sync` → `202 { job_id, status }`; queues one `github.sync` job per user (a second call while one is pending returns the same job). Poll `GET /jobs/{id}`; `result` = `{ status: completed|error|reauthorization_required, imported, missing_repos }`. First sync looks back 30 days, later syncs resume from `last_sync_at` minus 1 h; commits are deduped by `(user_id, provider, external_id = "owner/repo@sha")`. Deleted / private repos are reported in `missing_repos` and `last_error`, not fatal. Rate limit or outage → `status: error`, local data untouched.
+- `GET /activity?since&until&goal_id` → `{ commit_count, repos, recent[≤10]: { repo, message, occurred_at, url } }`; `since` defaults to 7 days ago.
+- `POST /disconnect` → revokes the grant (best effort), deletes the token and repo links; past commit evidence stays in the user's history.
+
+---
+
+## 112.2 Phase 17 Implemented Endpoints (n8n internal triggers)
+
+`POST /api/v1/internal/triggers/{trigger}` with `trigger ∈ github-sync | calendar-sync | weekly-review`, body `{ "run_key": "<1–64 chars [A-Za-z0-9:._-]>" }` (extra fields → 422).
+
+- Auth: `Authorization: Bearer <INTERNAL_API_TOKEN>` (constant-time compare). Missing/wrong → `401 AUTH_INVALID`; user JWTs are rejected. When `INTERNAL_API_TOKEN` is unset the route answers `404`. Hidden from OpenAPI. Rate category `internal` (30/min per caller IP).
+- Effect: enqueues one job per eligible user — `github.sync` / `calendar.sync` for integrations in `connected` or `error`; `schedule.reschedule` (`reason: system`) for onboarded users. Job idempotency key `n8n:<trigger>:<run_key>`, so a duplicate execution for the same slot inserts nothing; users with the same job queued/running are skipped.
+- Response `{ trigger, enqueued, skipped }`. Workflow definitions: `workflows/n8n/`.
+
 ---
 
 # 113. Notion Integration
@@ -2970,6 +3099,18 @@ POST /api/v1/integrations/notion/disconnect
 Notion content is untrusted external content.
 
 Do not allow imported content to override system instructions.
+
+---
+
+## 113.1 Phase 18 Implemented Endpoints (Notion)
+
+All under `/api/v1/integrations/notion`; Notion calls go through `NotionPort`. Connect returns `503 INTEGRATION_NOT_CONFIGURED` until `NOTION_OAUTH_*` are set.
+
+- `POST /connect` → `{ authorization_url, state }` (`owner=user`; Notion has no scopes — the user picks which pages to share on Notion's consent screen; no PKCE, signed single-use `state`).
+- `GET /callback?code&state` → stores the Fernet-encrypted token; `external_account_id` = workspace name.
+- `GET /items` → `[{ id, kind: page|database, title, url, edited_at, imported }]`, top-level shared items only (100 most recently edited). `imported` is true for pages already copied; databases can be re-imported any time. Revoked → `409 REAUTHORIZATION_REQUIRED` (persisted).
+- `POST /import` `{ items: [{ id, kind }] (1–50), goal_id? }` → `202 { job_id, status }` (`notion.import` job). Pages → resources (`type: docs`, `metadata.source: notion`, linked to `goal_id`); rows of a database (first 100, archived skipped) → tasks under `goal_id`, with the first date property as `deadline`. Result `{ status, created, updated, unchanged, missing[] }`. Dedupe via `integration_imports`: re-import refreshes title (and deadline) in place, recreates a copy the user deleted, and replans once at the end. Unshared/deleted items land in `missing`; outage → `status: error`, nothing changed. Titles are plain text (control characters stripped, ≤ 200 chars); page bodies are not imported.
+- `POST /disconnect` → revokes (best effort) and deletes the token; imported copies stay.
 
 ---
 
@@ -3006,6 +3147,28 @@ Response:
 ```
 
 Apply provider quotas and bounded limits.
+
+---
+
+## 114.1 Phase 19 Implemented Endpoints (YouTube)
+
+No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without it these return `503 INTEGRATION_NOT_CONFIGURED` and `GET /integrations` reports `youtube` as `disconnected` (else `connected`).
+
+- `GET /api/v1/integrations/youtube/search?q=(2–200)&kind=video|playlist` → up to 10 `{ kind, id, title, channel, url, thumbnail_url, duration_seconds?, item_count?, saved_resource_id }`. Cached 6 h per normalized query (shared).
+- `GET /api/v1/integrations/youtube/metadata?url=` → one item. Non-YouTube URL → `422`; private/deleted/unknown → `404 YOUTUBE_NOT_FOUND`; quota or outage with nothing cached → `503 PROVIDER_UNAVAILABLE`. Metadata cached 7 days, misses 1 day; stale cache is served during outages.
+- `POST /api/v1/integrations/youtube/resources` `{ url, goal_id? }` → create-or-get: `201` new resource (`type` `video` or `course` for playlists, `metadata.youtube = { kind, id, channel, duration_seconds, item_count }`), or `200` with the resource already saved for that video/playlist id.
+- `POST /api/v1/integrations/youtube/resources/{resource_id}/enrich` → fills type and `metadata.youtube` on an existing YouTube link; replaces the title only if it is still the default host name. Other users' ids → `404`; non-YouTube link → `422`.
+- SSRF guard: URLs are never fetched. `parse_youtube_url` accepts only `youtube.com` / `www.` / `m.` / `music.` / `youtu.be` over http(s) on the default port, without credentials, and extracts a strictly validated id; only `googleapis.com` is called. Thumbnails are kept only from `i.ytimg.com`. `progress_percent` is never touched (user-reported).
+
+---
+
+## 114.2 Phase 20 Implemented Endpoints (Notifications)
+
+- `GET /api/v1/notifications?limit=1–100 (50)` → `{ items: [{ id, category, title, body, payload, deep_link, read_at, created_at, visible_at }], unread_count }`. Only visible (past quiet hours), not dismissed, not expired; newest first.
+- `POST /api/v1/notifications/{id}/read` and `/dismiss` → `204`; another user's id → `404`.
+- `POST /api/v1/notifications/read-all` → `{ updated }`.
+- `GET /api/v1/notifications/preferences` → `{ disabled_categories, quiet_hours_start, quiet_hours_end }` (defaults when never set). `PUT` same body (`"HH:MM"` local times, both or neither, start ≠ end; unknown category or extra field → `422`).
+- No create endpoint: notifications are produced server-side by `notify()` inside the producing transaction (dedupe key per user, 5 per category per 24 h, disabled categories dropped, quiet hours delay `visible_at`). Clients may subscribe to `public.notifications` via Supabase Realtime (RLS limits events to the owner).
 
 ---
 

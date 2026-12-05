@@ -431,9 +431,9 @@ The Flutter app already reads all data through repository interfaces. Each phase
 | ~~Auth buttons → skip to onboarding~~ — replaced by `SupabaseAuthRepository` + router redirect (`feature/auth-foundation`) | Phase 1 ✅ |
 | `onboardingControllerProvider` (in-memory draft) | Phases 1–5 (persisted per entity), submitted in Phase 8 |
 | ~~`goalsRepositoryProvider` → `FixtureGoalsRepository`~~ — replaced by `ApiGoalsRepository` (fixture now lives in `mobile/test/support`) | Phase 3 ✅ (steps/resources Phases 4–5) |
-| `taskRepositoryProvider` → `FixtureTaskRepository` | Phase 7 |
-| `planRepositoryProvider` → `FixturePlanRepository` (S10–S13, S20–S21) | Phases 8–9 |
-| Focus timer local state (S18) → session records (S19) | Phase 7 |
+| ~~`taskRepositoryProvider` → `FixtureTaskRepository`~~ — replaced by `ApiTaskRepository` + `ApiFocusRepository` (fixture now lives in `mobile/test/support`) | Phase 7 ✅ |
+| ~~`planRepositoryProvider` → `FixturePlanRepository` (S10–S13, S20–S21)~~ — replaced by `ApiPlanRepository` (`/onboarding/complete`, `/jobs/{id}`, `/schedule*`; fixture now lives in `mobile/test/support`) | Phase 8 ✅ |
+| ~~Focus timer local state (S18) → session records (S19)~~ — backed by `focusSessionProvider` + `/api/v1/focus-sessions` | Phase 7 ✅ |
 | Every remaining `shortcut:` comment (`grep -rn "shortcut:" mobile/lib`) | The phase named in that comment, **translated with §8.3** |
 
 ## 8.3 Old → new phase numbers

@@ -608,6 +608,16 @@ Created by the `on_auth_user_created` trigger (`handle_new_user`, security defin
 
 Do not store authentication passwords here.
 
+## 11.1 Planning Preferences constraint (planning.md Phase 10, `20261204000009_planning_preferences.sql`)
+
+- `profiles_preferences_object_check`: `check (jsonb_typeof(preferences) = 'object')`. Empty `{}` is hydrated with normalized defaults on read (`PlanningPreferences`) and validated strictly on `PATCH /api/v1/profile`.
+
+## 11.2 Offline Sync & Idempotency schema (planning.md Phase 11, `20261205000001_offline_sync.sql`)
+
+- `profiles.version`: `integer not null default 1 check (version >= 1)` — monotonically incremented on `PATCH /api/v1/profile` for `If-Match`/body optimistic concurrency.
+- `public.idempotency_records`: `(id, user_id, idempotency_key, method, path, request_hash, status_code, response_body, created_at)` with `unique (user_id, idempotency_key, method, path)`, owner-only RLS `(select auth.uid()) = user_id` (`TO authenticated`), and `(user_id, created_at desc)` index.
+- Pull cursor indexes: `tasks_user_updated_idx (user_id, updated_at desc)` and `schedule_blocks_user_updated_idx (user_id, updated_at desc)`.
+
 ---
 
 # 12. Goals Table
@@ -1085,6 +1095,28 @@ Do not create the table until the product needs persisted run-level metadata.
 
 The current architecture therefore allows schedule-run grouping without prematurely expanding the schema.
 
+## 27.1 Scheduler V1 as implemented (planning.md Phase 8, `20261204000007_scheduler_v1.sql`)
+
+```text
+schedule_runs    id, user_id, status (queued|running|completed|failed), reason, window_start, window_end,
+                 input_hash, blocks_created, blocks_updated, blocks_removed, unscheduled_minutes, warnings jsonb,
+                 idempotency_key, version, timestamps · unique (user_id, idempotency_key) · RLS owner all
+schedule_blocks  id, user_id, schedule_run_id → schedule_runs (set null), task_id → tasks (set null),
+                 calendar_event_id → calendar_events (cascade), title, kind (fixed|buffer|session),
+                 status (planned|completed|missed|cancelled|partially_completed), source (scheduler|manual|fixed),
+                 start_at, end_at, is_locked, explain_reason, version, timestamps · index (user_id, start_at) · RLS owner all
+schedule_changes id, user_id, schedule_run_id → schedule_runs (cascade), block_id → schedule_blocks (set null),
+                 task_id → tasks (set null), action, before/after timestamps, reason, created_at · RLS owner all
+```
+
+`focus_sessions.schedule_block_id` and `progress_records.schedule_block_id` also reference `schedule_blocks(id)` (`on delete set null`).
+
+## 27.2 Dynamic rescheduling additions (planning.md Phase 9, `20261204000008_dynamic_rescheduling.sql`)
+
+- `profiles.planning_version`: `integer not null default 1 check (planning_version >= 1)` — locked with `SELECT ... FOR UPDATE` on schedule generation/rescheduling/block mutations to prevent concurrent races and detect stale client edits (`409 VERSION_CONFLICT`).
+- `schedule_changes_action_v2_check`: adds `'completed'`, `'missed'`, `'partially_completed'` to `'created'`, `'moved'`, `'resized'`, `'removed'`, `'kept_locked'`; indexed on `(user_id, schedule_run_id)`.
+- `activity_records_activity_type_v2_check`: adds `'session_partial'` and `'manual_reschedule'`.
+
 ---
 
 # 28. Weekly Targets
@@ -1117,15 +1149,36 @@ status
 
 ---
 
-## 28.1 As implemented (planning.md Phase 6, `20261204000005_weekly_targets.sql`)
+## 28.1 As implemented (planning.md Phase 6–7, `20261204000005_weekly_targets.sql` & `20261204000006_tasks_focus.sql`)
 
 ```text
-weekly_targets  id, user_id, goal_id → goals (cascade), week_start date (ISO Monday, check), metric minutes|sessions|items,
-                target_value 1–100000, version, timestamps · unique (user_id, goal_id, week_start, metric)
-                · index (user_id, week_start) · RLS owner all
+weekly_targets       id, user_id, goal_id → goals (cascade), week_start date (ISO Monday, check), metric minutes|sessions|items,
+                     target_value 1–100000, version, timestamps · unique (user_id, goal_id, week_start, metric)
+                     · index (user_id, week_start) · RLS owner all
 ```
 
-No `completed_minutes` column: progress is derived from completed work (planning.md §21).
+No `completed_minutes` column: `items` derives from `roadmap_items`; `minutes` and `sessions` derive from `progress_records` (Phase 7).
+
+```text
+tasks                id, user_id, goal_id → goals (cascade, nullable), roadmap_item_id → roadmap_items (set null),
+                     weekly_target_id → weekly_targets (set null), title (1–200), description, status
+                     (todo|in_progress|paused|completed|skipped|cancelled|archived), priority (low|normal|high),
+                     original_estimate_minutes (1–10000), remaining_minutes (0–10000), actual_minutes, deadline,
+                     preferred_time, energy, is_locked, note, completed_at, version, timestamps · RLS owner all
+task_dependencies    id, user_id, task_id → tasks (cascade), depends_on_task_id → tasks (cascade),
+                     dependency_type (blocks|soft), created_at · check (task_id <> depends_on_task_id)
+                     unique (task_id, depends_on_task_id) · RLS owner all
+task_checklist_items id, user_id, task_id → tasks (cascade), title, subtitle, completed, position
+                     unique deferrable (task_id, position) · RLS owner all
+focus_sessions       id, user_id, task_id → tasks (set null), schedule_block_id uuid (Phase 8 FK),
+                     status (active|paused|finished|abandoned), started_at, paused_at, paused_total_seconds,
+                     finished_at, planned_minutes (1–600), actual_minutes, note, version, timestamps · RLS owner all
+progress_records     id, user_id, task_id → tasks (set null), goal_id → goals (cascade), schedule_block_id uuid,
+                     focus_session_id → focus_sessions (set null, unique), planned_minutes, actual_minutes,
+                     remaining_minutes, status (completed|partial|skipped|missed), recorded_at, created_at · RLS owner all
+activity_records     id, user_id, task_id → tasks (set null), goal_id → goals (cascade), activity_type, metadata jsonb,
+                     created_at · RLS owner all
+```
 
 ---
 
@@ -1168,6 +1221,13 @@ task_estimate_changed
 These records support personalization and analytics.
 
 Avoid recording unnecessary sensitive content.
+
+---
+
+## 30.1 Phase 16 changes (`20261205000006_github.sql`)
+
+- `activity_records` gains `provider` (`'github'` or null), `external_id` (≤ 200), `occurred_at`; `activity_type` adds `github_commit` (constraint `activity_records_activity_type_v3_check`). Partial unique index `(user_id, provider, external_id) where external_id is not null` dedupes provider evidence; index `(user_id, provider, occurred_at desc)`.
+- `public.github_repo_links (id, user_id, goal_id → goals on delete cascade, repo_full_name check '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$', created_at)` unique `(user_id, goal_id, repo_full_name)`, owner-all RLS. Included in `/account/export`.
 
 ---
 
@@ -1215,6 +1275,31 @@ with encrypted token fields.
 Never return token values through normal API responses.
 
 Prefer platform-managed secret storage or encryption mechanisms where available.
+
+## 32.1 Phase 15 Implemented Tables (`20261205000005_integrations.sql`)
+
+- `public.integrations`: `(id, user_id, provider, status, external_account_id, scopes, sync_cursor, last_sync_at, last_error, created_at, updated_at)` unique `(user_id, provider)`, `(user_id, provider)` index, `integrations_set_updated_at` trigger, owner-all RLS `(select auth.uid()) = user_id` `TO authenticated`.
+- `public.integration_tokens`: `(id, integration_id unique FK, user_id, encrypted_access_token, encrypted_refresh_token, expires_at, created_at, updated_at)` with `TOKEN_ENCRYPTION_KEY` Fernet ciphertext at rest and RLS enabled with **zero Data API client policies** so ciphertexts are unreachable to `anon`/`authenticated` clients.
+- `public.calendar_export_mappings`: `(id, user_id, provider, schedule_block_id FK, external_event_id, last_exported_at)` unique `(user_id, provider, schedule_block_id)` with owner-all RLS for idempotent Kairon → Google Calendar writes.
+
+---
+
+## 32.2 Phase 18 table (`20261205000007_notion.sql`)
+
+- `public.integration_imports (id, user_id, provider check in ('notion'), external_id ≤ 100, target_type check in ('resource','task'), target_id, external_edited_at, created_at, updated_at)` unique `(user_id, provider, external_id)`, `set_updated_at` trigger, owner-all RLS. `target_id` has no FK (it points at `resources` or `tasks`); the service checks the target still exists and recreates it if the user deleted it. Included in `/account/export`.
+
+---
+
+## 32.3 Phase 19 table (`20261205000008_youtube.sql`)
+
+- `public.youtube_cache (key text primary key ≤ 200, data jsonb, fetched_at)` — shared cache of public YouTube metadata (`video:<id>`, `playlist:<id>`) and searches (`search:<kind>:<sha256(query)>`); `{ "missing": true }` marks private/deleted items. RLS enabled with no policies: server-only. Not user data, so not in account export.
+
+---
+
+## 32.4 Phase 20 tables (`20261205000009_notifications.sql`)
+
+- `public.notifications (id, user_id, category check in ('schedule_change','weekly_review','missed_session','deadline_warning','session_reminder','integration'), title 1–120, body ≤ 500, payload jsonb ≤ 2 kB (ids only, never secrets), deep_link (app path), dedupe_key, visible_at, read_at, dismissed_at, expires_at default +14 d, created_at)` unique `(user_id, dedupe_key)`, feed index `(user_id, visible_at desc) where dismissed_at is null`. RLS: owner **select only**; writes go through the API. Added to the `supabase_realtime` publication. In `/account/export`.
+- `public.notification_preferences (user_id pk, disabled_categories text[] ⊆ categories, quiet_hours_start time, quiet_hours_end time — both or neither, updated_at)` with `set_updated_at` trigger and owner-all RLS. Quiet hours are local times in `profiles.timezone`. In `/account/export`.
 
 ---
 
@@ -1300,6 +1385,12 @@ safe diagnostic information
 ```
 
 Data retention should be intentional.
+
+## 35.1 AI Interactions & Proposals as implemented (planning.md Phase 12, `20261205000002_ai_voice_proposals.sql`)
+
+- `public.ai_interactions`: `(id, user_id, interaction_type, provider, model, input_metadata jsonb, output_data jsonb, status, latency_ms, created_at)` indexed on `(user_id, created_at desc)` with owner-select RLS `(select auth.uid()) = user_id` (`TO authenticated`). Stores non-sensitive request metadata and latency only; raw audio and transcripts are never stored.
+- `public.ai_proposals`: `(id, user_id, proposal_type, source, status, confidence, summary, payload jsonb, applied_entity_id, expires_at, created_at, updated_at)` with `ai_proposals_set_updated_at` trigger, `(user_id, status, created_at desc)` index, and owner-all RLS `(select auth.uid()) = user_id` (`TO authenticated`).
+- Phase 14 (`20261205000004_roadmap_ai_proposals.sql`) extends `ai_proposals.proposal_type` check constraint cleanly to `('goal', 'task', 'availability', 'roadmap_draft', 'roadmap', 'reschedule')` so structured roadmap extraction and assistant reschedule suggestions persist under owner RLS awaiting explicit user confirmation.
 
 ---
 
@@ -2455,6 +2546,42 @@ error_code
 ```
 
 The extracted calendar events become normal database records after validation/confirmation.
+
+## 71.1 Phase 13 Implemented Tables (`20261205000003_files_timetable_imports.sql`)
+
+```sql
+public.files (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  storage_path text not null check (char_length(storage_path) between 1 and 500),
+  mime text not null check (mime in ('application/pdf', 'image/png', 'image/jpeg')),
+  size integer not null check (size > 0 and size <= 10485760),
+  sha256 text not null check (char_length(sha256) = 64),
+  status text not null default 'pending_upload'
+    check (status in ('pending_upload', 'uploaded', 'processed', 'failed', 'deleted')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+)
+-- index: files_user_sha256_idx (user_id, sha256)
+-- RLS: files_owner_all FOR ALL TO authenticated USING ((select auth.uid()) = user_id)
+
+public.timetable_imports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  file_id uuid not null references public.files(id) on delete cascade,
+  job_id uuid references public.jobs(id) on delete set null,
+  status text not null default 'processing'
+    check (status in ('processing', 'review_required', 'confirmed', 'rejected', 'failed')),
+  events jsonb not null default '[]'::jsonb check (jsonb_typeof(events) = 'array'),
+  errors jsonb not null default '[]'::jsonb check (jsonb_typeof(errors) = 'array'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+)
+-- index: timetable_imports_user_created_idx (user_id, created_at desc)
+-- RLS: timetable_imports_owner_all FOR ALL TO authenticated USING ((select auth.uid()) = user_id)
+```
+
+- Confirmed classes persist into `public.calendar_events` with `source = 'import'`, deterministic `external_id = 'timetable:<import_id>:<event_ref>'` (satisfying `calendar_events` `source = 'manual'` vs `external_id` invariant), weekly `recurrence_rule`, and single batch rescheduling.
 
 ---
 

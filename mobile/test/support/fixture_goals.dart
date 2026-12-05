@@ -94,6 +94,9 @@ class FixtureGoalsRepository implements GoalsRepository {
   }
 
   @override
+  Future<void> updateRoadmap({required String roadmapId, String? title, String? description}) async {}
+
+  @override
   Future<void> deleteRoadmap(String roadmapId) async {}
 
   /// Saved resources, for assertions.
@@ -171,6 +174,37 @@ class FixtureGoalsRepository implements GoalsRepository {
         if (s.id != stepId) s,
     ],
   );
+
+  @override
+  Future<void> createStepTask({required String goalId, required String stepId, required String title}) async {
+    final task = StepTaskItem(id: 'task-new-${_seq++}', title: title, subtitle: '45 min remaining');
+    for (final (i, g) in _goals.indexed) {
+      if (g.id != goalId) continue;
+      _goals[i] = g.copyWith(
+        steps: [
+          for (final s in g.steps)
+            if (s.id == stepId) s.copyWith(tasks: [...s.tasks, task]) else s,
+        ],
+      );
+    }
+  }
+
+  @override
+  Future<void> toggleStepTask({required String taskId, required bool completed, int actualMinutes = 0}) async {
+    for (final (i, g) in _goals.indexed) {
+      _goals[i] = g.copyWith(
+        steps: [
+          for (final s in g.steps)
+            s.copyWith(
+              tasks: [
+                for (final t in s.tasks)
+                  if (t.id == taskId) t.copyWith(completed: completed) else t,
+              ],
+            ),
+        ],
+      );
+    }
+  }
 
   List<GoalItem> _seed() {
     const sharedResources = [

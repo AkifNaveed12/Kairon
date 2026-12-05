@@ -9,6 +9,7 @@ enum BlockStatus { upcoming, current, completed }
 class ScheduleBlock {
   const ScheduleBlock({
     this.id,
+    this.taskId,
     required this.title,
     required this.kind,
     required this.start,
@@ -17,12 +18,15 @@ class ScheduleBlock {
     this.resource,
     this.tag,
     this.status = BlockStatus.upcoming,
+    this.isLocked = false,
     this.isRescheduled = false,
     this.rescheduleNote,
     this.completedNote,
+    this.version = 1,
   });
 
   final String? id;
+  final String? taskId;
   final String title;
   final BlockKind kind;
   final DateTime start;
@@ -31,9 +35,11 @@ class ScheduleBlock {
   final String? resource;
   final String? tag;
   final BlockStatus status;
+  final bool isLocked;
   final bool isRescheduled;
   final String? rescheduleNote;
   final String? completedNote;
+  final int version;
 
   Duration get duration => end.difference(start);
 }
@@ -61,7 +67,9 @@ class WeekPlan {
     this.change,
     this.roadmapTitle,
     this.roadmapMeta,
+    this.primaryGoalId,
     this.updatedJustNow = false,
+    this.planningVersion,
   });
 
   final List<DayPlan> days;
@@ -69,7 +77,9 @@ class WeekPlan {
   final String? change;
   final String? roadmapTitle;
   final String? roadmapMeta;
+  final String? primaryGoalId;
   final bool updatedJustNow;
+  final int? planningVersion;
 
   int get sessionCount => days.fold(0, (n, d) => n + d.sessions.length);
   Duration get plannedTime => days.fold(Duration.zero, (sum, d) => sum + d.plannedTime);
@@ -89,6 +99,43 @@ class AdaptiveAdjustment {
 }
 
 @immutable
+class ScheduleChangeItem {
+  const ScheduleChangeItem({
+    required this.id,
+    required this.scheduleRunId,
+    required this.action,
+    required this.reason,
+    required this.createdAt,
+    this.blockId,
+    this.taskId,
+    this.taskTitle,
+    this.beforeStart,
+    this.beforeEnd,
+    this.afterStart,
+    this.afterEnd,
+  });
+
+  final String id;
+  final String scheduleRunId;
+  final String? blockId;
+  final String? taskId;
+  final String? taskTitle;
+  final String action;
+  final DateTime? beforeStart;
+  final DateTime? beforeEnd;
+  final DateTime? afterStart;
+  final DateTime? afterEnd;
+  final String reason;
+  final DateTime createdAt;
+
+  Duration? get duration {
+    if (afterStart != null && afterEnd != null) return afterEnd!.difference(afterStart!);
+    if (beforeStart != null && beforeEnd != null) return beforeEnd!.difference(beforeStart!);
+    return null;
+  }
+}
+
+@immutable
 class TodayPlan {
   const TodayPlan({
     required this.today,
@@ -97,6 +144,7 @@ class TodayPlan {
     this.adaptiveHeadline,
     this.adaptiveBody,
     this.adjustments = const [],
+    this.planningVersion,
   });
 
   final DayPlan today;
@@ -107,6 +155,7 @@ class TodayPlan {
   final String? adaptiveHeadline;
   final String? adaptiveBody;
   final List<AdaptiveAdjustment> adjustments;
+  final int? planningVersion;
 }
 
 /// The real phases of first-plan generation (DESIGN.md §11: never claim work that isn't happening).

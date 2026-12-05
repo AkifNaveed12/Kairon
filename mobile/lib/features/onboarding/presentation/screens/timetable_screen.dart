@@ -10,10 +10,10 @@ import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../schedule/data/calendar_repository.dart';
 import '../../../schedule/presentation/commitment_row.dart';
 import '../../../schedule/presentation/commitment_sheet.dart';
+import '../../../schedule/presentation/timetable_import_sheet.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S05 — step 2: fixed commitments (import or manual).
@@ -59,9 +59,8 @@ class TimetableScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text('Image, screenshot, or PDF', style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 20),
-              // shortcut: upload + extraction + review is PLANNING.md Phase 14 (needs backend and the Wave 2 review screen).
               FilledButton.icon(
-                onPressed: () => showNotYetAvailable(context, 'Timetable import'),
+                onPressed: () => showTimetableImportSheet(context),
                 icon: const Icon(Symbols.upload, size: 20),
                 label: const Text('Import timetable'),
               ),

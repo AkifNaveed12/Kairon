@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:kairon/app/app.dart';
 import 'package:kairon/core/routing/app_router.dart';
 import 'package:kairon/core/utilities/date_time_utils.dart';
@@ -12,6 +13,7 @@ import 'package:kairon/features/profile/data/profile_repository.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixture_goals.dart';
+import '../../support/fixture_plan.dart';
 
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);
@@ -26,6 +28,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          notificationsRepositoryProvider.overrideWithValue(FakeNotificationsRepository()),
           planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
           goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
           weeklyTargetsRepositoryProvider.overrideWithValue(targets),

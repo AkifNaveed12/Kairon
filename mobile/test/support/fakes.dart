@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:kairon/features/goals/data/weekly_targets_repository.dart';
 import 'package:kairon/features/schedule/data/calendar_repository.dart';
 import 'package:kairon/features/auth/data/auth_repository.dart';
 import 'package:kairon/features/auth/domain/auth_models.dart';
 import 'package:kairon/features/profile/data/profile_repository.dart';
+import 'package:kairon/features/settings/data/integrations_repository.dart';
 
 /// In-memory auth: accepts any well-formed credentials.
 class FakeAuthRepository implements AuthRepository {
@@ -48,21 +50,33 @@ class FakeAuthRepository implements AuthRepository {
 
 /// In-memory profile that records what the app saved.
 class FakeProfileRepository implements ProfileRepository {
-  FakeProfileRepository({this.onboardingCompleted = false});
+  FakeProfileRepository({this.onboardingCompleted = false, this.preferences = const PlanningPreferences()});
 
   bool onboardingCompleted;
   List<String> domains = const [];
+  PlanningPreferences preferences;
 
-  Profile get _profile =>
-      Profile(id: 'fake', displayName: null, domains: domains, onboardingCompleted: onboardingCompleted);
+  Profile get _profile => Profile(
+    id: 'fake',
+    displayName: null,
+    domains: domains,
+    onboardingCompleted: onboardingCompleted,
+    preferences: preferences,
+  );
 
   @override
   Future<Profile> fetch() async => _profile;
 
   @override
-  Future<Profile> update({List<String>? domains, String? timezone, bool? onboardingCompleted}) async {
+  Future<Profile> update({
+    List<String>? domains,
+    String? timezone,
+    bool? onboardingCompleted,
+    PlanningPreferences? preferences,
+  }) async {
     this.domains = domains ?? this.domains;
     this.onboardingCompleted = onboardingCompleted ?? this.onboardingCompleted;
+    this.preferences = preferences ?? this.preferences;
     return _profile;
   }
 }
@@ -135,4 +149,167 @@ class FakeWeeklyTargetsRepository implements WeeklyTargetsRepository {
         percent: 0,
         version: version,
       );
+}
+
+class FakeIntegrationsRepository implements IntegrationsRepository {
+  IntegrationStatusItem google = const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+  IntegrationStatusItem github = const IntegrationStatusItem(provider: 'github', status: 'disconnected');
+  int syncCalls = 0;
+  List<GitHubRepoLink> githubLinks = [];
+  IntegrationStatusItem notion = const IntegrationStatusItem(provider: 'notion', status: 'disconnected');
+  final notionImports = <(List<String>, String?)>[];
+  final youtubeSaves = <(String, String?)>[];
+  GitHubActivity githubActivity = const GitHubActivity(commitCount: 0, repos: [], recent: []);
+
+  @override
+  Future<List<IntegrationStatusItem>> fetchIntegrations() async => [
+    google,
+    github,
+    notion,
+    const IntegrationStatusItem(provider: 'youtube', status: 'disconnected'),
+  ];
+
+  @override
+  Future<String> connectGoogleCalendar() async {
+    google = const IntegrationStatusItem(provider: 'google_calendar', status: 'pending');
+    return 'https://accounts.google.com/o/oauth2/v2/auth?state=test-state';
+  }
+
+  @override
+  Future<GoogleSyncSummary> syncGoogleCalendar() async {
+    syncCalls++;
+    google = IntegrationStatusItem(
+      provider: 'google_calendar',
+      status: 'connected',
+      externalAccountId: 'google-user-123',
+      lastSyncedAt: DateTime.now(),
+    );
+    return const GoogleSyncSummary(status: 'completed', created: 2, updated: 1);
+  }
+
+  @override
+  Future<void> disconnectGoogleCalendar() async {
+    google = const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
+  }
+
+  @override
+  Future<String> connectGitHub() async {
+    github = const IntegrationStatusItem(provider: 'github', status: 'pending');
+    return 'https://github.com/login/oauth/authorize?state=test-state';
+  }
+
+  @override
+  Future<GitHubSyncSummary> syncGitHub() async {
+    syncCalls++;
+    return const GitHubSyncSummary(status: 'completed', imported: 3, missingRepos: ['octo/old']);
+  }
+
+  @override
+  Future<List<String>> fetchGitHubRepos() async => ['octo/kairon', 'octo/old'];
+
+  @override
+  Future<List<GitHubRepoLink>> fetchGitHubLinks() async => githubLinks;
+
+  @override
+  Future<List<GitHubRepoLink>> setGitHubLinks(String goalId, List<String> repos) async {
+    githubLinks = [...githubLinks.where((l) => l.goalId != goalId), for (final r in repos) (goalId: goalId, repo: r)];
+    return githubLinks;
+  }
+
+  @override
+  Future<GitHubActivity> fetchGitHubActivity({required DateTime since}) async => githubActivity;
+
+  @override
+  Future<String> connectNotion() async {
+    notion = const IntegrationStatusItem(provider: 'notion', status: 'pending');
+    return 'https://api.notion.com/v1/oauth/authorize?state=test-state';
+  }
+
+  @override
+  Future<List<NotionItem>> fetchNotionItems() async => [
+    NotionItem(id: 'page-1', kind: 'page', title: 'Graph notes', imported: notionImports.isNotEmpty),
+    const NotionItem(id: 'db-1', kind: 'database', title: 'Assignments'),
+  ];
+
+  @override
+  Future<NotionImportSummary> importNotion(List<NotionItem> items, {String? goalId}) async {
+    notionImports.add(([for (final i in items) i.id], goalId));
+    return const NotionImportSummary(status: 'completed', created: 3, missing: 1);
+  }
+
+  @override
+  Future<List<YouTubeResult>> searchYouTube(String query) async => const [
+    YouTubeResult(
+      kind: 'video',
+      title: 'Dijkstra in 10 minutes',
+      channel: 'CS Basics',
+      url: 'https://www.youtube.com/watch?v=abcdefghijk',
+      durationSeconds: 613,
+    ),
+    YouTubeResult(
+      kind: 'playlist',
+      title: 'Graph algorithms course',
+      channel: 'Uni',
+      url: 'https://www.youtube.com/playlist?list=PLabcdefghij',
+      itemCount: 24,
+      savedResourceId: 'res-1',
+    ),
+  ];
+
+  @override
+  Future<String> saveYouTube(String url, {String? goalId}) async {
+    youtubeSaves.add((url, goalId));
+    return 'res-new';
+  }
+
+  @override
+  Future<void> disconnectNotion() async {
+    notion = const IntegrationStatusItem(provider: 'notion', status: 'disconnected');
+  }
+
+  @override
+  Future<void> disconnectGitHub() async {
+    github = const IntegrationStatusItem(provider: 'github', status: 'disconnected');
+    githubLinks = [];
+  }
+}
+
+class FakeNotificationsRepository implements NotificationsRepository {
+  FakeNotificationsRepository({List<AppNotification>? items}) : items = items ?? [];
+
+  final List<AppNotification> items;
+  final Set<String> readIds = {};
+  NotificationPrefs prefs = const NotificationPrefs();
+
+  @override
+  Future<NotificationFeed> feed() async {
+    final list = [
+      for (final n in items)
+        AppNotification(
+          id: n.id,
+          category: n.category,
+          title: n.title,
+          body: n.body,
+          deepLink: n.deepLink,
+          at: n.at,
+          read: n.read || readIds.contains(n.id),
+        ),
+    ];
+    return NotificationFeed(items: list, unread: list.where((n) => !n.read).length);
+  }
+
+  @override
+  Future<void> markRead(String id) async => readIds.add(id);
+
+  @override
+  Future<void> dismiss(String id) async => items.removeWhere((n) => n.id == id);
+
+  @override
+  Future<void> markAllRead() async => readIds.addAll(items.map((n) => n.id));
+
+  @override
+  Future<NotificationPrefs> preferences() async => prefs;
+
+  @override
+  Future<NotificationPrefs> savePreferences(NotificationPrefs p) async => prefs = p;
 }

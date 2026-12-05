@@ -42,6 +42,11 @@ async def create_rule(db: AsyncSession, user_id: UUID, body: RuleCreate) -> Avai
     _validate(rule)
     db.add(rule)
     await db.flush()
+    from app.modules.rescheduling import service as rescheduling_service
+
+    await rescheduling_service.trigger_for_mutation(
+        db, user_id, reason="availability_changed", trigger_label="availability change"
+    )
     return rule
 
 
@@ -54,11 +59,22 @@ async def update_rule(db: AsyncSession, user_id: UUID, rule_id: UUID, body: Rule
     apply_changes(rule, changes)
     _validate(rule)
     await db.flush()
+    from app.modules.rescheduling import service as rescheduling_service
+
+    await rescheduling_service.trigger_for_mutation(
+        db, user_id, reason="availability_changed", trigger_label="availability change"
+    )
     return rule
 
 
 async def delete_rule(db: AsyncSession, user_id: UUID, rule_id: UUID) -> None:
     await db.delete(await get_owned(db, AvailabilityRule, rule_id, user_id, NOT_FOUND))
+    await db.flush()
+    from app.modules.rescheduling import service as rescheduling_service
+
+    await rescheduling_service.trigger_for_mutation(
+        db, user_id, reason="availability_changed", trigger_label="availability change"
+    )
 
 
 async def free_time(db: AsyncSession, user_id: UUID, first: date, last: date) -> list[FreeWindow]:

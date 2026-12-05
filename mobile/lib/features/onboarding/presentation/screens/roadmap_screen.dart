@@ -11,6 +11,8 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/or_divider.dart';
 import '../../../goals/data/goals_repository.dart';
+import '../../../roadmaps/presentation/roadmap_proposal_sheet.dart';
+import '../../../voice/presentation/widgets/voice_draft_sheet.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../../../../shared/widgets/not_yet_available.dart';
@@ -36,24 +38,67 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   }
 
   bool _saving = false;
+  String? _aiRoadmapId;
+
+  Future<void> _openVoiceDraft() async {
+    final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
+    final draft = await showVoiceDraftSheet(context, goalId: goal?.id, contextHint: 'roadmap_draft');
+    if (!mounted || draft == null) return;
+    final text = draft.description.trim();
+    _description.text = text.length > RoadmapDraft.maxDescriptionLength
+        ? text.substring(0, RoadmapDraft.maxDescriptionLength)
+        : text;
+    _description.selection = TextSelection.collapsed(offset: _description.text.length);
+  }
+
+  Future<void> _openAiProposal({required bool autoStartFromText}) async {
+    final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
+    final applied = await showRoadmapProposalSheet(
+      context,
+      goalId: goal?.id,
+      goalTitle: _goalTitle ?? goal?.title,
+      initialText: _description.text,
+      autoStartFromText: autoStartFromText,
+    );
+    if (!mounted || applied == null) return;
+    final text = (applied.description.isNotEmpty ? applied.description : applied.title).trim();
+    final bounded = text.length > RoadmapDraft.maxDescriptionLength
+        ? text.substring(0, RoadmapDraft.maxDescriptionLength)
+        : text;
+    _description.text = bounded;
+    _description.selection = TextSelection.collapsed(offset: bounded.length);
+    _aiRoadmapId = applied.roadmapId;
+    ref.read(onboardingControllerProvider.notifier).setRoadmap(
+          description: bounded,
+          goalTitle: _goalTitle,
+          id: applied.roadmapId,
+        );
+    ref.invalidate(goalsProvider);
+  }
 
   Future<void> _addRoadmap() async {
     final description = _description.text.trim();
     final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
-    String? id;
+    final bounded = description.length > RoadmapDraft.maxDescriptionLength
+        ? description.substring(0, RoadmapDraft.maxDescriptionLength)
+        : description;
+    var id = _aiRoadmapId;
     if (goal?.id != null) {
       setState(() => _saving = true);
       final saved = await runGuarded(context, () async {
-        id = await ref
-            .read(goalsProvider.notifier)
-            .saveOnboardingRoadmap(
-              goalId: goal!.id!,
-              title: goal.title,
-              description: description.length > RoadmapDraft.maxDescriptionLength
-                  ? description.substring(0, RoadmapDraft.maxDescriptionLength)
-                  : description,
-              replacing: ref.read(onboardingControllerProvider).roadmap?.id,
-            );
+        if (id != null) {
+          await ref.read(goalsRepositoryProvider).updateRoadmap(roadmapId: id!, description: bounded);
+          ref.invalidate(goalsProvider);
+        } else {
+          id = await ref
+              .read(goalsProvider.notifier)
+              .saveOnboardingRoadmap(
+                goalId: goal!.id!,
+                title: goal.title,
+                description: bounded,
+                replacing: ref.read(onboardingControllerProvider).roadmap?.id,
+              );
+        }
       });
       if (!mounted) return;
       setState(() => _saving = false);
@@ -131,9 +176,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
               const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
-                  // shortcut: voice capture + transcription is PLANNING.md Phase 13.
                   FilledButton.tonalIcon(
-                    onPressed: () => showNotYetAvailable(context, 'Voice drafting'),
+                    onPressed: _saving ? null : _openVoiceDraft,
                     icon: const Icon(Symbols.mic, size: 20),
                     label: const Text('Voice draft'),
                     style: FilledButton.styleFrom(
@@ -143,8 +187,26 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
                       textStyle: AppTypography.labelLg,
                     ),
                   ),
-                  const Spacer(),
-                  Text('AI arranges into stages', style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: InkWell(
+                        borderRadius: AppRadii.sm,
+                        onTap: _saving ? null : () => _openAiProposal(autoStartFromText: true),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                          child: Text(
+                            'AI arranges into stages',
+                            textAlign: TextAlign.end,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodySm.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -154,8 +216,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
         ImportCard(
           title: 'Import existing roadmap',
           subtitle: 'PDF, curriculum link, or syllabus image',
-          // shortcut: document upload + AI roadmap extraction is PLANNING.md Phase 15.
-          onTap: () => showNotYetAvailable(context, 'Roadmap import'),
+          onTap: _saving ? () {} : () => _openAiProposal(autoStartFromText: false),
         ),
         const SizedBox(height: AppSpacing.md),
         Center(

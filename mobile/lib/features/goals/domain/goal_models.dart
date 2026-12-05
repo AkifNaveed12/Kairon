@@ -104,6 +104,7 @@ class RoadmapStep {
 
   RoadmapStep copyWith({
     StepStatus? status,
+    Duration? logged,
     List<StepTaskItem>? tasks,
     List<LearningResource>? resources,
   }) => RoadmapStep(
@@ -113,7 +114,7 @@ class RoadmapStep {
     description: description,
     status: status ?? this.status,
     estimated: estimated,
-    logged: logged,
+    logged: logged ?? this.logged,
     plannedSummary: plannedSummary,
     sessionsPlannedCount: sessionsPlannedCount,
     adaptiveNote: adaptiveNote,

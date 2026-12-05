@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../../app/session.dart';
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -14,6 +15,14 @@ import '../../../../shared/widgets/not_yet_available.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
+import '../../../profile/data/profile_repository.dart';
+import '../../data/integrations_repository.dart';
+import '../../../resources/presentation/youtube_sheet.dart';
+import '../widgets/github_sheet.dart';
+import '../widgets/google_calendar_sheet.dart';
+import '../../../notifications/presentation/notifications_sheet.dart';
+import '../widgets/notion_sheet.dart';
+import '../widgets/planning_preferences_sheet.dart';
 
 /// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
 class SettingsScreen extends ConsumerWidget {
@@ -61,6 +70,13 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider);
     final domains = ref.watch(onboardingControllerProvider.select((d) => d.domains));
+    final prefs = ref.watch(profileProvider).value?.preferences ?? const PlanningPreferences();
+    final syncState = ref.watch(syncControllerProvider);
+    final integrations = ref.watch(integrationsProvider).value ?? const <IntegrationStatusItem>[];
+    IntegrationStatusItem integration(String provider) =>
+        integrations.where((i) => i.provider == provider).firstOrNull ??
+        IntegrationStatusItem(provider: provider, status: 'disconnected');
+    final googleCal = integration('google_calendar');
     // shortcut: each destination below lands in the planning.md phase named on the row.
     void notYet(String what) => showNotYetAvailable(context, what);
 
@@ -98,8 +114,16 @@ class SettingsScreen extends ConsumerWidget {
               _Row(
                 icon: Symbols.tune,
                 title: 'Planning preferences',
-                value: 'Day length, sleep, cutoff',
-                onTap: () => notYet('Planning preferences'),
+                value: prefs.summaryLabel,
+                onTap: () => showPlanningPreferencesSheet(context, ref, initial: prefs),
+              ),
+              _Row(
+                icon: syncState.isOffline ? Symbols.cloud_off : Symbols.sync,
+                title: 'Offline sync',
+                value: syncState.hasBanner
+                    ? syncState.bannerTitle()
+                    : 'Synced · ${syncState.lastSyncedLabel()}',
+                onTap: () => ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true),
               ),
             ],
           ),
@@ -110,7 +134,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Symbols.notifications,
                 title: 'Reminders & updates',
                 value: 'Sessions, deadlines, plan changes',
-                onTap: () => notYet('Notification preferences'),
+                onTap: () => showNotificationPrefsSheet(context),
               ),
             ],
           ),
@@ -118,13 +142,30 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Integrations',
             footnote: 'Optional. Kairon works fully without them, and you can disconnect anytime.',
             rows: [
-              for (final (icon, name) in const [
-                (Symbols.calendar_month, 'Google Calendar'),
-                (Symbols.code, 'GitHub'),
-                (Symbols.description, 'Notion'),
-                (Symbols.smart_display, 'YouTube'),
-              ])
-                _Row(icon: icon, title: name, value: 'Not connected', onTap: () => notYet('$name connection')),
+              _Row(
+                icon: Symbols.calendar_month,
+                title: 'Google Calendar',
+                value: googleCal.statusLabel,
+                onTap: () => showGoogleCalendarSheet(context),
+              ),
+              _Row(
+                icon: Symbols.code,
+                title: 'GitHub',
+                value: integration('github').statusLabel,
+                onTap: () => showGitHubSheet(context),
+              ),
+              _Row(
+                icon: Symbols.description,
+                title: 'Notion',
+                value: integration('notion').statusLabel,
+                onTap: () => showNotionSheet(context),
+              ),
+              _Row(
+                icon: Symbols.smart_display,
+                title: 'YouTube',
+                value: integration('youtube').isConnected ? 'Search videos' : 'Not available',
+                onTap: () => showYouTubeSheet(context),
+              ),
             ],
           ),
           _Section(

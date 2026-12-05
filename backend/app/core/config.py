@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     )
     token_encryption_key: str = Field(min_length=1, repr=False)
     oauth_state_signing_key: str = Field(min_length=1, repr=False)
+    gemini_api_key: str = Field(default="", repr=False)
+    groq_api_key: str = Field(default="", repr=False)
 
     # Defaults — override through env only when an environment needs it.
     log_level: str = "INFO"
@@ -30,7 +32,33 @@ class Settings(BaseSettings):
     db_pool_size: int = 5
     db_max_overflow: int = 5
     rate_limit_window_seconds: int = 60
-    rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10}
+    rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10, "internal": 30}
+    ai_stt_model: str = "whisper-large-v3-turbo"
+    ai_fast_model: str = "llama-3.3-70b-versatile"
+    ai_gemini_model: str = "gemini-2.5-flash"
+    ai_timeout_seconds: float = 20.0
+    ai_max_retries: int = 2
+    ai_daily_requests_per_user: int = 40
+    ai_max_audio_bytes: int = 10 * 1024 * 1024
+    ai_max_audio_seconds: int = 120
+    upload_max_bytes: int = 10 * 1024 * 1024
+    signed_url_expires_seconds: int = 60
+    storage_bucket_uploads: str = "user-uploads"
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = Field(default="", repr=False)
+    google_oauth_redirect_uri: str = ""
+    # Phase 16 GitHub OAuth app (optional; connect returns 503 INTEGRATION_NOT_CONFIGURED when unset).
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = Field(default="", repr=False)
+    github_oauth_redirect_uri: str = ""
+    # Phase 18 Notion public integration (optional; connect returns 503 when unset).
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: str = Field(default="", repr=False)
+    notion_oauth_redirect_uri: str = ""
+    # Phase 19 YouTube Data API v3 key (server-side only; search/metadata return 503 when unset).
+    youtube_api_key: str = Field(default="", repr=False)
+    # Phase 17 n8n → /internal/* bearer token; unset disables those routes (404).
+    internal_api_token: str = Field(default="", repr=False)
 
     @field_validator("database_url")
     @classmethod

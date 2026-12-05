@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
@@ -43,7 +44,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.today),
       body: RefreshIndicator(
         color: AppColors.accent,
-        onRefresh: () => ref.refresh(todayPlanProvider.future),
+        onRefresh: () async {
+          await ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true);
+          return ref.refresh(todayPlanProvider.future);
+        },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, 96),
           children: [
@@ -58,8 +62,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               data: (p) => [
                 if (showAdaptive) ...[
                   _AdaptiveUpdateCard(
-                    headline: p.adaptiveHeadline ?? 'Plan updated after your last session',
-                    body: p.adaptiveBody ?? (p.change ?? ''),
+                    headline: p.adaptiveHeadline ?? 'Plan adapted to your schedule',
+                    body: p.adaptiveBody ??
+                        (p.change ??
+                            'No recent schedule changes yet. Any missed, partial, or moved sessions will explain their adjustments here.'),
                     adjustments: p.adjustments,
                     expanded: _adjustmentsExpanded,
                     onToggle: () => setState(() => _adjustmentsExpanded = !_adjustmentsExpanded),
@@ -83,7 +89,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     block: now,
                     eyebrowPrefix: showAdaptive ? 'UP NEXT' : 'NOW',
                     pillLabel: showAdaptive ? 'Autonomous' : 'Focused',
-                    onStart: () => context.push(AppRoutes.focusPath(now.id ?? 'task-bst-delete')),
+                    onStart: () => context.push(
+                      AppRoutes.taskDetailPath(
+                        now.taskId ?? now.id ?? 'task-bst-delete',
+                        branchPrefix: AppRoutes.today,
+                      ),
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),
@@ -118,9 +129,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   DayTimeline(
                     day: p.today,
                     showRail: showAdaptive,
-                    onBlockTap: (b) => context.push(
-                      AppRoutes.taskDetailPath(b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.today),
-                    ),
+                    onBlockTap: (b) {
+                      if (b.kind == BlockKind.fixed) return;
+                      context.push(
+                        AppRoutes.taskDetailPath(b.taskId ?? b.id ?? 'task-bst-delete', branchPrefix: AppRoutes.today),
+                      );
+                    },
                   ),
                 if (showAdaptive && p.adjustments.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xl),

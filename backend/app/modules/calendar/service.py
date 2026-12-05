@@ -114,6 +114,16 @@ async def create_event(db: AsyncSession, user_id: UUID, body: CalendarEventCreat
     await _check_conflicts(db, user_id, spec)
     db.add(event)
     await db.flush()
+    if event.is_fixed:
+        from app.modules.rescheduling import service as rescheduling_service
+
+        await rescheduling_service.trigger_for_mutation(
+            db,
+            user_id,
+            reason="calendar_changed",
+            trigger_label=f"added fixed event '{event.title}'",
+            pivot_at=event.start_at,
+        )
     return event
 
 
@@ -134,8 +144,31 @@ async def update_event(db: AsyncSession, user_id: UUID, event_id: UUID, body: Ca
     await _check_conflicts(db, user_id, spec)
     event.version += 1
     await db.flush()
+    if event.is_fixed or "is_fixed" in changes or "start_at" in changes or "end_at" in changes:
+        from app.modules.rescheduling import service as rescheduling_service
+
+        await rescheduling_service.trigger_for_mutation(
+            db,
+            user_id,
+            reason="calendar_changed",
+            trigger_label=f"updated event '{event.title}'",
+            pivot_at=event.start_at,
+        )
     return event
 
 
 async def delete_event(db: AsyncSession, user_id: UUID, event_id: UUID) -> None:
-    await db.delete(await get_event(db, user_id, event_id))
+    event = await get_event(db, user_id, event_id)
+    was_fixed, title, start_at = event.is_fixed, event.title, event.start_at
+    await db.delete(event)
+    await db.flush()
+    if was_fixed:
+        from app.modules.rescheduling import service as rescheduling_service
+
+        await rescheduling_service.trigger_for_mutation(
+            db,
+            user_id,
+            reason="calendar_changed",
+            trigger_label=f"removed fixed event '{title}'",
+            pivot_at=start_at,
+        )
