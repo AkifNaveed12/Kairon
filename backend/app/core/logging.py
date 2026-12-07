@@ -34,3 +34,6 @@ def configure_logging(level: str) -> None:
     root.setLevel(level)
     # Our middleware logs requests without query strings; uvicorn's access log would include them.
     logging.getLogger("uvicorn.access").disabled = True
+    # httpx logs every outbound URL at INFO, including signed storage tokens and `key=` API keys in query strings.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
