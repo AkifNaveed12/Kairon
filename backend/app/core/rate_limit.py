@@ -8,7 +8,8 @@ from app.core.auth import CurrentUser, current_user
 from app.core.config import get_settings
 from app.core.errors import AppError
 
-# shortcut: per-process fixed window; move to Redis once more than one API instance runs (B8).
+# shortcut: per-process fixed window. Each of WEB_CONCURRENCY workers enforces its share of the limit, so the
+# total stays as configured; move to Redis once traffic is spread over several machines (B8).
 _hits: dict[tuple[str, str, int], int] = {}
 
 
@@ -22,7 +23,7 @@ def check_rate(category: str, key: str, now: float | None = None) -> None:
             del _hits[k]
     count = _hits.get((category, key, bucket), 0) + 1
     _hits[(category, key, bucket)] = count
-    if count > settings.rate_limits[category]:
+    if count > math.ceil(settings.rate_limits[category] / max(1, settings.web_concurrency)):
         retry = max(1, math.ceil((bucket + 1) * window - now))
         headers = {"Retry-After": str(retry)}
         raise AppError(429, "RATE_LIMITED", "Too many requests. Try again shortly.", headers=headers)

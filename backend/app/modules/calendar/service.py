@@ -55,12 +55,18 @@ async def occurrences(
     return sorted((o for e in events for o in expand(_spec(e), start, end)), key=lambda o: o.start_at)
 
 
+MAX_REPEATING_FIXED = timedelta(hours=16)
+
+
 def _validate(spec: EventSpec) -> None:
     fields: dict[str, str] = {}
     if spec.end_at <= spec.start_at:
         fields["end_at"] = "End must be after start."
     elif spec.end_at - spec.start_at > timedelta(hours=24):
         fields["end_at"] = "An event can last at most 24 hours."
+    elif spec.is_fixed and spec.weekdays and spec.end_at - spec.start_at > MAX_REPEATING_FIXED:
+        # A weekly 17h "class" is nearly always a 4:30 AM/PM slip, and it silently starves the planner.
+        fields["end_at"] = "A repeating commitment can last at most 16 hours. Check AM/PM on the end time."
     if spec.until is not None and not spec.weekdays:
         fields["recurrence_until"] = "Only repeating events can have an end date."
     if spec.until is not None and spec.until < spec.start_at.date() - timedelta(days=1):

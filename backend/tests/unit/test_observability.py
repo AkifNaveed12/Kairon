@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.v1 import health
 from app.core import config, context, telemetry
 from app.core import logging as app_logging
 from app.modules.ai.providers.base import ProviderError
@@ -61,6 +62,7 @@ def test_failure_drill_db_down_ready_and_internal_metrics_protection(
             yield  # pragma: no cover
 
     monkeypatch.setattr("app.api.v1.health.get_engine", _DownEngine)
+    monkeypatch.setitem(health._ready_state, "checked_at", float("-inf"))
     ready_res = client.get("/ready")
     assert ready_res.status_code == 503
     assert ready_res.json()["error"]["code"] == "DEPENDENCY_UNAVAILABLE"
@@ -142,3 +144,26 @@ async def test_failure_drill_worker_crash_and_provider_timeout_record_metrics(
     snap = telemetry.app_metrics.snapshot()
     assert snap["providers"]["failures"]["ai_llm:AI_TIMEOUT"] == 1
     assert snap["jobs"]["failed"]["schedule.generate"] == 1
+
+
+def test_ready_probe_flood_hits_the_database_once_per_window(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+
+    class _CountingEngine:
+        @asynccontextmanager
+        async def connect(self) -> Any:
+            nonlocal calls
+            calls += 1
+
+            class _Conn:
+                async def execute(self, *_: Any) -> None:
+                    return None
+
+            yield _Conn()
+
+    monkeypatch.setattr("app.api.v1.health.get_engine", _CountingEngine)
+    monkeypatch.setitem(health._ready_state, "checked_at", float("-inf"))
+    assert all(client.get("/ready").status_code == 200 for _ in range(50))
+    assert calls == 1

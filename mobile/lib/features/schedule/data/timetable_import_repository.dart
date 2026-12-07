@@ -28,7 +28,7 @@ class DeviceTimetableFilePicker implements TimetableFilePicker {
   Future<PickedTimetableFile?> pick() async {
     final res = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg'],
+      allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'csv'],
     );
     final file = res.singleOrNull;
     if (file == null) return null;
@@ -38,6 +38,8 @@ class DeviceTimetableFilePicker implements TimetableFilePicker {
     final mime = switch (ext) {
       'pdf' => 'application/pdf',
       'png' => 'image/png',
+      'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'csv' => 'text/csv',
       _ => 'image/jpeg',
     };
     return PickedTimetableFile(filename: file.name, mimeType: mime, bytes: bytes);

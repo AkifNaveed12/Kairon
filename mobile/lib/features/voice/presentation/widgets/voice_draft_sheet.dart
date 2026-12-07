@@ -67,7 +67,9 @@ class _VoiceDraftSheet extends ConsumerStatefulWidget {
 class _VoiceDraftSheetState extends ConsumerState<_VoiceDraftSheet> {
   static const int _maxSeconds = 120;
 
-  late final VoiceRecorder _recorder = ref.read(voiceRecorderFactoryProvider)();
+  // Created in initState: a lazy `late final` was first read inside dispose() on the typed path,
+  // which uses `ref` after unmount and throws.
+  late final VoiceRecorder _recorder;
   final TextEditingController _manualCtrl = TextEditingController();
   final TextEditingController _titleCtrl = TextEditingController();
   final TextEditingController _draftCtrl = TextEditingController();
@@ -79,6 +81,12 @@ class _VoiceDraftSheetState extends ConsumerState<_VoiceDraftSheet> {
   int _elapsedSeconds = 0;
   Timer? _timer;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _recorder = ref.read(voiceRecorderFactoryProvider)();
+  }
 
   @override
   void dispose() {
