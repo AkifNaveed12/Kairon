@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     rate_limit_window_seconds: int = 60
     rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10, "internal": 30}
     ai_stt_model: str = "whisper-large-v3-turbo"
-    ai_fast_model: str = "llama-3.3-70b-versatile"
-    ai_gemini_model: str = "gemini-2.5-flash"
+    ai_fast_model: str = "openai/gpt-oss-120b"
+    ai_gemini_model: str = "gemini-3.5-flash"
     ai_timeout_seconds: float = 20.0
     ai_max_retries: int = 2
     ai_daily_requests_per_user: int = 40
