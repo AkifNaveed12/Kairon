@@ -171,4 +171,20 @@ void main() {
     expect(repo.rejectedCalled, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('closing the sheet on the typed path never reads ref after unmount', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    await tester.pumpWidget(_wrapS07(recorder: _FakeRecorder(), repo: _FakeVoiceRepository()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Voice draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type instead'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Structure draft'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
