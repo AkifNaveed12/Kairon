@@ -1,6 +1,6 @@
 # Kairon — Manual Testing Guide (APK, founding-user routine)
 
-**Version under test:** `v0.1.0` APK · **Written:** 2026-12-07 · **Tester:** founding user on a real Android phone
+**Version under test:** `v0.1.1` APK · **Written:** 2026-12-07 · **Tester:** founding user on a real Android phone
 
 This guide walks through every screen using one real week:
 
@@ -70,7 +70,7 @@ Smaller per-CPU files: add `--split-per-abi`.
 
 ### 0.4 Install
 - **USB:** `adb install -r mobile/build/app/outputs/flutter-apk/app-release.apk`
-- **Or** download `app-release.apk` from GitHub → Releases → `v0.1.0` on the phone and open it (allow "Install unknown apps").
+- **Or** download `app-release.apk` from GitHub → Releases → `v0.1.1` on the phone and open it (allow "Install unknown apps").
 
 ---
 
@@ -189,7 +189,7 @@ Expected: `/health` all 200; `/ready` all 200 (it hits the DB at most once every
 
 ---
 
-## Known limits in v0.1.0
+## Known limits in v0.1.1
 - The backend runs on your PC, so the phone must be on the same Wi-Fi. A hosted HTTPS API comes with the production release (planning §44).
 - Wake time is one value for all days; late-class mornings are covered by the "Sleep in" commitment (§4.4).
 - Image timetables can be one slot off. Prefer Excel/CSV, and always check the review.
