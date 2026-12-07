@@ -18,7 +18,9 @@ Hamza Ali
 
 Github:
 https://github.com/hamzaali-712
+
 LinkedIn:
 www.linkedin.com/in/hamza-ali-k712
+
 Portfolio:
 https://hamza-ali712-portfolio.vercel.app/
