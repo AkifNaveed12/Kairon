@@ -1,12 +1,14 @@
 # PROGRESS.md — Kairon Build Status
 
-**As of:** 2026-12-07 (QA pass) · **Branches:** `test` / `dev` / `main` (release tag `v0.1.0`) — **All 29 planning phases complete (`v0.29.0`)**
+**As of:** 2026-12-08 (QA pass 2) · **Branches:** `test` / `dev` / `main` (release tag `v0.1.0`) — **All 29 planning phases complete (`v0.29.0`)**
 **Current strategy:** **Phases 1–29 complete (`feature/* → test → dev → main`).** Ready for production infrastructure secrets/provisioning and Founding-User APK/AAB release per `planning.md` §44.
 **Source of truth for order:** `planning.md` (phases), `DESIGN.md` (screens + tokens), `idea.md` (product rules).
 
 > **2026-12-03 — backend roadmap finalized.** `planning.md` is now backend-only: Phase 1 = backend foundation + Supabase + Google/email auth. Phase numbers changed — old numbers in this file and in code `shortcut:` comments translate via `planning.md` §8.3. Firebase is out (decision B7); env files: `backend/.env` (git-ignored, fill values) and `mobile/env/dev.json`.
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
+>
+> **2026-12-08 — QA pass 2 (`fix/qa-timetable-formats-scheduler`):** Excel/CSV timetable import, vision model fallback, 16 h commitment guard, voice-sheet crash fix, `/ready` cache + worker-aware rate limits, founding-user week scenario test, release APK (NDK installed), `MANUAL_TESTING.md`. See HANDOFF §3.3.
 >
 > **2026-12-07 — QA & testing pass (`fix/qa-ai-models-and-env`):** root-caused the five "not configured" screenshots to mis-named `backend/.env` keys (fixed locally), and fixed retired default AI models (`openai/gpt-oss-120b`, `gemini-3.5-flash`) that broke voice parsing and timetable vision. Live-verified Whisper, voice parse, vision, Google OAuth client, Supabase RLS; all backend (`196` + 24 live suites) and Flutter (`55`) tests green. YouTube / Notion / GitHub still need console-side credentials — see HANDOFF §8.
 >
