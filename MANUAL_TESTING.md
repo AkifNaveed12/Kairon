@@ -70,7 +70,7 @@ Smaller per-CPU files: add `--split-per-abi`.
 
 ### 0.4 Install
 - **USB:** `adb install -r mobile/build/app/outputs/flutter-apk/app-release.apk`
-- **Or** download `app-release.apk` from GitHub → Releases → `v0.1.1` on the phone and open it (allow "Install unknown apps").
+- **Or** on the **phone**, open GitHub → Releases → `v0.1.1` → download `Kairon-v0.1.1.apk` → open it → allow "Install unknown apps". (An `.apk` is an Android app: Windows cannot open it.)
 
 ---
 
