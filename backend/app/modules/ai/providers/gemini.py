@@ -5,6 +5,9 @@ import httpx
 
 from app.modules.ai.providers.base import ProviderError, StructuredResult, TranscriptResult, send_with_retries
 
+# Gemini 3 "thinking" tokens count against maxOutputTokens; a small cap cuts the JSON answer off mid-string.
+_MIN_OUTPUT_TOKENS = 8192
+
 
 class GeminiProvider:
     """Google Gemini adapter for fallback structured extraction and future multimodal import."""
@@ -45,7 +48,7 @@ class GeminiProvider:
             "contents": [{"role": "user", "parts": [{"text": user_data}]}],
             "generationConfig": {
                 "temperature": 0.1,
-                "maxOutputTokens": max_tokens,
+                "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
                 "responseMimeType": "application/json",
             },
         }
@@ -85,7 +88,7 @@ class GeminiProvider:
             ],
             "generationConfig": {
                 "temperature": 0.1,
-                "maxOutputTokens": max_tokens,
+                "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
                 "responseMimeType": "application/json",
             },
         }

@@ -33,10 +33,15 @@ class Settings(BaseSettings):
     db_max_overflow: int = 5
     rate_limit_window_seconds: int = 60
     rate_limits: dict[str, int] = {"reads": 120, "writes": 60, "auth": 10, "internal": 30}
+    # uvicorn reads WEB_CONCURRENCY as its worker count; limits are split across workers (see rate_limit.py).
+    web_concurrency: int = 1
     ai_stt_model: str = "whisper-large-v3-turbo"
     ai_fast_model: str = "openai/gpt-oss-120b"
     ai_gemini_model: str = "gemini-3.5-flash"
     ai_timeout_seconds: float = 20.0
+    # Vision reads a whole timetable image; it runs in a background job, so a slow model is fine.
+    ai_vision_timeout_seconds: float = 120.0
+    ai_gemini_vision_fallback_models: list[str] = ["gemini-flash-latest", "gemini-flash-lite-latest"]
     ai_max_retries: int = 2
     ai_daily_requests_per_user: int = 40
     ai_max_audio_bytes: int = 10 * 1024 * 1024

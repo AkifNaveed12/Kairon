@@ -84,3 +84,15 @@ def test_database_url_password_is_percent_encoded() -> None:
     )
     encoded = "postgresql://postgres:p%40ss@db.example.supabase.co:5432/postgres"
     assert Settings._encode_password(encoded) == encoded  # already encoded stays the same
+
+
+def test_rate_limit_is_split_across_worker_processes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With WEB_CONCURRENCY=4 each process allows a quarter, so one user still gets ~the configured total."""
+    monkeypatch.setattr(rate_limit, "_hits", {})
+    settings = rate_limit.get_settings()
+    monkeypatch.setattr(settings, "web_concurrency", 4)
+    share = -(-settings.rate_limits["reads"] // 4)
+    for _ in range(share):
+        rate_limit.check_rate("reads", "u1", now=0.0)
+    with pytest.raises(AppError):
+        rate_limit.check_rate("reads", "u1", now=1.0)

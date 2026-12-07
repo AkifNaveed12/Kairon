@@ -98,9 +98,9 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Import timetable'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose PDF or image'), findsOneWidget);
+    expect(find.text('Choose file'), findsOneWidget);
 
-    await tester.tap(find.text('Choose PDF or image'));
+    await tester.tap(find.text('Choose file'));
     await tester.pumpAndSettle();
 
     expect(find.text('Found 2 classes'), findsOneWidget);
@@ -117,7 +117,7 @@ void main() {
     // Reopen & test discard (reject).
     await tester.tap(find.widgetWithText(FilledButton, 'Import timetable'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose PDF or image'));
+    await tester.tap(find.text('Choose file'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
