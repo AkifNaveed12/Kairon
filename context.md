@@ -504,3 +504,19 @@ Added deployment smoke verification CLI (`backend/scripts/smoke_check.py`) + uni
 
 Affected:
 backend/{README.md,scripts/smoke_check.py,tests/unit/test_smoke_check.py}, Kairon_Documentation/{Developement_Documentation/{HANDOFF,PROGRESS}.md,Versions_Documentation/{README,v0.29.0-production-release}.md}, context.md.
+
+## 2026-12-07 — QA & testing pass (`fix/qa-ai-models-and-env` → `test` → `dev` → `main`)
+
+Changed:
+Updated retired default AI model ids in `backend/app/core/config.py` (`ai_fast_model` → `openai/gpt-oss-120b`, `ai_gemini_model` → `gemini-3.5-flash`) and logged upstream 4xx bodies in `ai/providers/base.py`. Committed the previous session's Phase 7–15 audit tests (`backend/tests/unit/test_audit_phases_7_15.py`, `mobile/test/audit/`, `mobile/integration_test/phases_7_to_15_e2e_test.dart`).
+
+Issue:
+Five screenshots (Voice draft "transcription/parsing is not configured", Google Calendar, YouTube, Notion "not configured on this server").
+
+Resolution:
+- `backend/.env` used names the backend never reads (`GROQ`, `GEMINI`, `YOUTUBE_ANALYTICS_API`, `CLIENT_ID`, `CLIENT_SECRET`); correctly named copies + `GOOGLE_OAUTH_REDIRECT_URI` were appended locally (not committed).
+- With keys loaded, live calls showed Groq `llama-3.3-70b-versatile` and Gemini `gemini-2.5-flash` are retired (404) — voice parsing and timetable vision were broken for every user. Fixed via the model defaults above; verified live (Whisper, parse, vision).
+- Still blocked on credentials, not code: YouTube key `403 PERMISSION_DENIED` (enable YouTube Data API v3), Notion `NOTION_API` is an internal token (OAuth needs the public-integration secret), no GitHub OAuth app. See HANDOFF §8.
+
+Affected:
+backend/app/{core/config.py,modules/ai/providers/base.py}, backend/tests/unit/test_audit_phases_7_15.py, mobile/{test/audit/,integration_test/phases_7_to_15_e2e_test.dart,pubspec.lock}, .gitignore, Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md, context.md.

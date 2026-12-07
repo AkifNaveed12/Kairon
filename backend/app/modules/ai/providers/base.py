@@ -1,9 +1,12 @@
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
+
+log = logging.getLogger(__name__)
 
 
 class ProviderError(Exception):
@@ -51,6 +54,8 @@ async def send_with_retries(
             if resp.status_code in {429, 500, 502, 503, 504}:
                 last_err = ProviderError("AI_PROVIDER_UNAVAILABLE", "AI service is temporarily busy.", status_code=503)
             elif resp.status_code >= 400:
+                # Upstream body names the cause (e.g. a retired model id); never contains our key.
+                log.warning("AI provider rejected request: %s %s", resp.status_code, resp.text[:300])
                 raise ProviderError("AI_PROVIDER_UNAVAILABLE", "AI request could not be processed.", status_code=502)
             else:
                 return resp

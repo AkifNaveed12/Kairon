@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–29 complete (`v0.29.0` / tag `v0.1.0`) on `test`/`dev`/`main`
+**Written:** 2026-12-05 · **Updated:** 2026-12-07 (QA pass) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–29 complete (`v0.29.0` / tag `v0.1.0`) on `test`/`dev`/`main`
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -74,6 +74,8 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 - **External / Device items (`planning.md` §43–§44):** install Android NDK `28.2.13676358` in local SDK & create release keystore (+ Play SHA-1), provision staging/production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), and execute founding-user device testing on real phones.
 
 ### 3.3 Verification state
+
+- **QA pass (2026-12-07, `fix/qa-ai-models-and-env`):** all five "not configured" screenshots traced to `backend/.env` using names the backend does not read (`GROQ`, `GEMINI`, `YOUTUBE_ANALYTICS_API`, `CLIENT_ID`, `CLIENT_SECRET`) — correctly named copies appended (originals kept, backup `backend/.env.bak-qa`). Live calls then exposed a real code bug: both default AI models were retired upstream (Groq `llama-3.3-70b-versatile` → `openai/gpt-oss-120b`; Gemini `gemini-2.5-flash` → `gemini-3.5-flash`), so voice parsing and timetable vision failed even with keys. Upstream 4xx bodies are now logged. Verified live: Groq Whisper STT, Groq/Gemini voice parse, Gemini vision, Google OAuth client valid; Supabase RLS on every `public` table, `handle_new_user` pinned `search_path` + no `anon`/`authenticated` execute. `ruff`/`mypy` clean, `196` backend unit/security/contract/E2E tests (incl. 8 Phase 7–15 audit tests), `24` live integration suites, `flutter analyze` clean, `55` Flutter tests.
 
 - **Backend (Phase 29, `v0.29.0`):** `uv run ruff check app scripts tests` clean, `uv run ruff format --check app scripts tests` (`225` files) clean, `uv run mypy app scripts/smoke_check.py` (`165` files, `0` issues), `uv run pytest -q tests/unit tests/security tests/contract tests/e2e` (`196 passed`), `uvx pip-audit` (`0` vulnerabilities), live `scripts/smoke_check.py` against `uvicorn` + Supabase (`health`, `ready`, `auth_guard`), and live Supabase cross-phase suites (`analytics`, `personalization`, `performance`, `rescheduling`, `internal_triggers`, `scheduler`, `profile`).
 - **Mobile & Web (Phase 29):** `flutter analyze` (`0` issues), `flutter test` (`55` tests passing including Phase 28 `360dp`/`412dp @ 1.3x`, reduced motion, semantics, and Retry recovery), `flutter build web --release --dart-define-from-file=env/example.json` (`Built build\web`). Android APK release build stopped at missing local `NDK 28.2.13676358` in `D:\Android\Sdk`.
@@ -250,6 +252,9 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 | Back-arrow icon renders slightly thinner than Stitch | Cosmetic, open |
 | Fixture plan data & onboarding draft | Resolved in Phases 1–8 (live APIs + Postgres persistence + offline cache in Phase 11) |
 | AI voice & timetable HTTP calls in CI | Covered by unit/integration mocks (`test_ai_voice*`, `test_timetable_import*`); live API smoke test requires keys + `user-uploads` bucket in `.env` |
+| Integrations still "not configured" after the QA pass (needs the user, not code) | **YouTube:** both Google API keys return `403 PERMISSION_DENIED` — enable *YouTube Data API v3* for the key's Cloud project (or lift the key's API restriction). **Notion:** `NOTION_API` is an *internal* integration token (`ntn_…`); OAuth needs the *public* integration's client secret → set `NOTION_OAUTH_CLIENT_ID/SECRET` and `NOTION_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/integrations/notion/callback`. **GitHub:** no OAuth app yet → set `GITHUB_OAUTH_*` (callback `…/integrations/github/callback`). **Google Calendar:** add `http://localhost:8000/api/v1/integrations/google-calendar/callback` as an authorised redirect URI on the OAuth client. Restart `uvicorn` after any `.env` change (settings are cached). |
+| AI model ids get retired upstream | Defaults live in `app/core/config.py` (`ai_fast_model`, `ai_gemini_model`); override with `AI_FAST_MODEL` / `AI_GEMINI_MODEL` in `.env`. A rejected model shows as `AI provider rejected request: 404 …` in the API log. |
+| `backend/.env` lines 22–31 do not parse (python-dotenv warning) | Probably a pasted multi-line `GEMINI_CURL` command; harmless but the user should delete it |
 | Teammate's agent files `.agent/`, `.agents/` and `skills-lock.json` are committed at the repo root | Tooling from the teammate; leave as is |
 
 ---
