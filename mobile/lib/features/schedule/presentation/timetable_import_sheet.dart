@@ -148,7 +148,7 @@ class _TimetableImportSheetState extends ConsumerState<_TimetableImportSheet> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  'Choose a timetable screenshot, photo, or PDF (max 10 MB). Nothing is saved until you review.',
+                  'Choose a timetable screenshot, photo, PDF, Excel or CSV file (max 10 MB). Nothing is saved until you review.',
                   textAlign: TextAlign.center,
                   style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
                 ),
@@ -156,7 +156,7 @@ class _TimetableImportSheetState extends ConsumerState<_TimetableImportSheet> {
                 FilledButton.icon(
                   onPressed: _pickAndExtract,
                   icon: const Icon(Symbols.upload, size: 20),
-                  label: const Text('Choose PDF or image'),
+                  label: const Text('Choose file'),
                 ),
               ],
               _ImportStage.extracting => [

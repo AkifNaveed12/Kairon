@@ -13,6 +13,7 @@ dependencies = [
     "httpx>=0.28",
     "tzdata>=2026.6",
     "python-multipart>=0.0.34",
+    "openpyxl>=3.1",
 ]
 
 [dependency-groups]
@@ -21,6 +22,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
     "mypy>=1.13",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [tool.uv]
