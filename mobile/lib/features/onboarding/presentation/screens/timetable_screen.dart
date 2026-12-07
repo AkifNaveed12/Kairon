@@ -57,7 +57,7 @@ class TimetableScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.lg),
               Text('Upload your timetable', style: AppTypography.headlineSm),
               const SizedBox(height: AppSpacing.xs),
-              Text('Image, screenshot, or PDF', style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
+              Text('Image, PDF, Excel or CSV', style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () => showTimetableImportSheet(context),

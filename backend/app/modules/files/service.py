@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.modules.ai.spreadsheet import CSV_MIME, XLSX_MIME, SpreadsheetError, check_xlsx, decode_csv
 from app.modules.files.models import StoredFile
 from app.modules.files.schemas import FileOut, SignedDownloadOut, SignedUploadIn, SignedUploadOut
 from app.modules.files.storage import PrivateStorageClient
@@ -23,11 +24,15 @@ _EXT_TO_MIME = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
+    ".xlsx": XLSX_MIME,
+    ".csv": CSV_MIME,
 }
 _MIME_TO_EXT = {
     "application/pdf": ".pdf",
     "image/png": ".png",
     "image/jpeg": ".jpg",
+    XLSX_MIME: ".xlsx",
+    CSV_MIME: ".csv",
 }
 _PDF_SCRIPT_MARKERS = re.compile(rb"/(?:JavaScript|JS|Launch|RichMedia)\b", re.IGNORECASE)
 _PDF_PAGE_MARKER = re.compile(rb"/Type\s*/Page\b")
@@ -41,12 +46,17 @@ def assert_safe_filename(filename: str | None) -> str:
         raise AppError(422, "VALIDATION_ERROR", "Path traversal is not allowed.", {"filename": "Unsafe file path."})
     ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext not in _EXT_TO_MIME:
-        raise AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Upload a PDF, PNG, or JPEG timetable.")
+        raise AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Upload a PDF, PNG, JPEG, Excel (.xlsx) or CSV file.")
     return ext
 
 
 def _sniff_magic_and_safety(data: bytes, expected_mime: str) -> None:
-    if expected_mime == "image/png":
+    if expected_mime in (XLSX_MIME, CSV_MIME):
+        try:
+            check_xlsx(data) if expected_mime == XLSX_MIME else decode_csv(data)
+        except SpreadsheetError as exc:
+            raise AppError(422, "VALIDATION_ERROR", str(exc), {"file": "Invalid spreadsheet."}) from exc
+    elif expected_mime == "image/png":
         if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
             raise AppError(
                 422, "VALIDATION_ERROR", "File contents do not match a valid PNG image.", {"file": "Corrupt PNG."}
@@ -93,6 +103,10 @@ def validate_timetable_upload(filename: str | None, content_type: str | None, da
     declared_mime = (content_type or "").split(";")[0].strip().lower()
     if declared_mime == "image/jpg":
         declared_mime = "image/jpeg"
+    if ext == ".csv" and declared_mime in {"application/vnd.ms-excel", "text/plain", "application/csv"}:
+        declared_mime = CSV_MIME  # browsers/Windows label .csv inconsistently
+    if declared_mime == "application/octet-stream":
+        declared_mime = ""  # unknown type: trust the extension + magic check below
     if declared_mime and declared_mime != ext_mime:
         raise AppError(
             422, "VALIDATION_ERROR", "File extension does not match content type.", {"file": "Type mismatch."}

@@ -4,7 +4,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-AllowedMime = Literal["application/pdf", "image/png", "image/jpeg"]
+AllowedMime = Literal[
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "text/csv",
+]
 
 
 class SignedUploadIn(BaseModel):

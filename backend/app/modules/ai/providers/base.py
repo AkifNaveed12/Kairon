@@ -35,6 +35,17 @@ class StructuredResult:
     model: str
 
 
+MAX_RETRY_AFTER_SECONDS = 10.0
+
+
+def _retry_after(resp: httpx.Response) -> float:
+    """Seconds the provider asked us to wait (Groq per-minute token limit); capped so a request never hangs."""
+    try:
+        return min(float(resp.headers.get("retry-after", 0)), MAX_RETRY_AFTER_SECONDS)
+    except ValueError:
+        return 0.0
+
+
 async def send_with_retries(
     send_once: Callable[[httpx.AsyncClient], Awaitable[httpx.Response]],
     *,
@@ -45,6 +56,7 @@ async def send_with_retries(
     """Executes one provider HTTP call with bounded backoff on 429/5xx/timeouts."""
     last_err: ProviderError | None = None
     for attempt in range(max_retries + 1):
+        wait = 0.25 * (attempt + 1)
         try:
             if client is not None:
                 resp = await send_once(client)
@@ -53,6 +65,7 @@ async def send_with_retries(
                     resp = await send_once(owned_client)
             if resp.status_code in {429, 500, 502, 503, 504}:
                 last_err = ProviderError("AI_PROVIDER_UNAVAILABLE", "AI service is temporarily busy.", status_code=503)
+                wait = max(wait, _retry_after(resp))
             elif resp.status_code >= 400:
                 # Upstream body names the cause (e.g. a retired model id); never contains our key.
                 log.warning("AI provider rejected request: %s %s", resp.status_code, resp.text[:300])
@@ -65,7 +78,7 @@ async def send_with_retries(
             last_err = ProviderError("AI_PROVIDER_UNAVAILABLE", "Could not reach AI service.", status_code=503)
 
         if attempt < max_retries:
-            await asyncio.sleep(0.25 * (attempt + 1))
+            await asyncio.sleep(wait)
 
     raise last_err or ProviderError("AI_PROVIDER_UNAVAILABLE", "AI service is unavailable.", status_code=503)
 

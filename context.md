@@ -520,3 +520,18 @@ Resolution:
 
 Affected:
 backend/app/{core/config.py,modules/ai/providers/base.py}, backend/tests/unit/test_audit_phases_7_15.py, mobile/{test/audit/,integration_test/phases_7_to_15_e2e_test.dart,pubspec.lock}, .gitignore, Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md, context.md.
+
+## 2026-12-08 — QA pass 2: timetable formats, founding-user week, load, APK (`fix/qa-timetable-formats-scheduler` → `test` → `dev` → `main`)
+
+Changed:
+Excel/CSV timetable uploads (`ai/spreadsheet.py`, files sniffing, migration `20261207000015`), Gemini vision fallback chain + 120 s timeout + output-token floor, Retry-After aware retries, 16 h repeating-commitment guard, voice draft sheet `initState` fix, `/ready` 5 s cache, rate limits split by `WEB_CONCURRENCY`, httpx INFO logs silenced, release network security config, `MANUAL_TESTING.md`, `scripts/load_check.py`.
+
+Issue:
+Image timetables were read with wrong spans (2–8/12 classes) or timed out; Gemini 503s failed imports; the founding user's 17 h AM/PM-slip commitments left no time to plan; voice "Type instead" crashed on close; a `/ready` flood starved the DB pool; per-process rate limits multiplied with workers; the release APK could not reach a LAN API.
+
+Resolution:
+Spreadsheets bypass vision entirely (12/12 exact); vision retries other models; guard rejects >16 h repeating events; recorder created in `initState`; one cached DB probe; limit share = ceil(limit / workers); cleartext allowed only for emulator + dev LAN IP.
+
+Affected:
+backend/app/{api/v1/health.py,core/{config,logging,rate_limit}.py,modules/{ai,files,calendar,timetable_import}}, backend/scripts/load_check.py, backend/tests/{unit,integration}, supabase/migrations/20261207000015_spreadsheet_uploads.sql, mobile/{lib/features/{voice,schedule,onboarding},test,android}, MANUAL_TESTING.md
+
