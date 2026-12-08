@@ -118,6 +118,8 @@ class SupabaseAuthRepository implements AuthRepository {
     } on AuthFailure {
       rethrow;
     } on GoogleSignInException catch (e) {
+      // The UI message is generic; keep the real code for diagnosis (no tokens or account data in it).
+      debugPrint('GoogleSignInException: ${e.code.name} ${e.description ?? ''}');
       throw AuthFailure(
         e.code == GoogleSignInExceptionCode.canceled
             ? 'Google sign-in was cancelled.'

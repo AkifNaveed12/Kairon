@@ -52,8 +52,9 @@ netsh advfirewall firewall add rule name="Kairon API 8000" dir=in action=allow p
 ```
 
 > The APK talks to `http://192.168.0.103:8000`. If your PC's Wi-Fi IP changes (`ipconfig` → IPv4), put the new IP in
-> **both** `mobile/env/phone.json` (`API_BASE_URL`) and
-> `mobile/android/app/src/main/res/xml/network_security_config.xml`, then rebuild (§0.3).
+> **both** `mobile/env/phone.json` (`API_BASE_URL`) and the dev-only network configs
+> `mobile/android/app/src/{debug,profile}/res/xml/network_security_config.xml`, then rebuild (§0.3).
+> Release builds are HTTPS-only and refuse `APP_ENV=development`, so local-API testing uses a **profile** (or debug) build.
 
 ### 0.3 Build the APK
 
@@ -61,15 +62,18 @@ netsh advfirewall firewall add rule name="Kairon API 8000" dir=in action=allow p
 cd mobile
 flutter pub get
 # env/phone.json = copy of env/dev.json with API_BASE_URL=http://192.168.0.103:8000/api/v1 (git-ignored)
-flutter build apk --release --dart-define-from-file=env/phone.json
-# output: mobile/build/app/outputs/flutter-apk/app-release.apk
+# Profile = release-speed build that may still use plain HTTP to the local API (release builds cannot).
+flutter build apk --profile --dart-define-from-file=env/phone.json
+# output: mobile/build/app/outputs/flutter-apk/app-profile.apk
+# Production (hosted HTTPS API): copy env/production.example.json to env/prod.json, fill it, then
+# flutter build apk --release --dart-define-from-file=env/prod.json
 ```
 
-Emulator instead of a phone: `flutter build apk --release --dart-define-from-file=env/dev.json` (uses `10.0.2.2`).
+Emulator instead of a phone: `flutter build apk --profile --dart-define-from-file=env/dev.json` (uses `10.0.2.2`).
 Smaller per-CPU files: add `--split-per-abi`.
 
 ### 0.4 Install
-- **USB:** `adb install -r mobile/build/app/outputs/flutter-apk/app-release.apk`
+- **USB:** `adb install -r mobile/build/app/outputs/flutter-apk/app-profile.apk` (or `app-release.apk` for a production build)
 - **Or** on the **phone**, open GitHub → Releases → `v0.1.1` → download `Kairon-v0.1.1.apk` → open it → allow "Install unknown apps". (An `.apk` is an Android app: Windows cannot open it.)
 
 ---

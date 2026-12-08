@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain HTTP is allowed only to a local dev API: the emulator host, and the dev PC's Wi-Fi IP for testing a
-     release APK on a real phone (MANUAL_TESTING.md). Every other host must use HTTPS. Replace the LAN IP when
-     the API moves to a hosted HTTPS URL. -->
+<!-- Release (and every build type without its own copy): HTTPS only. Debug and profile builds override this file
+     (src/debug, src/profile) to allow plain HTTP to local dev APIs. Production must use the hosted HTTPS API. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">10.0.2.2</domain>
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">192.168.0.103</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

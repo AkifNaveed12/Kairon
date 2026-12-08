@@ -1,9 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
-from pydantic import AliasChoices, Field, ValidationError, field_validator
+from pydantic import AliasChoices, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -96,6 +96,21 @@ class Settings(BaseSettings):
         user, _, password = creds.partition(":")
         return f"{scheme}://{user}:{quote(unquote(password), safe='')}@{host}"
 
+    @model_validator(mode="after")
+    def _production_urls(self) -> "Settings":
+        """Production must not carry dev callbacks: a localhost/http redirect breaks OAuth on every phone."""
+        if self.app_env != "production":
+            return self
+        bad: list[str] = []
+        for name in ("google_oauth_redirect_uri", "github_oauth_redirect_uri", "notion_oauth_redirect_uri"):
+            url = getattr(self, name)
+            host = urlsplit(url).hostname or ""
+            if url and (not url.startswith("https://") or host in {"localhost", "127.0.0.1", "10.0.2.2"}):
+                bad.append(name.upper())
+        if bad:
+            raise ValueError(f"production requires public https:// values for {', '.join(bad)}")
+        return self
+
     @property
     def supabase_base(self) -> str:
         return self.supabase_url.rstrip("/")
@@ -115,5 +130,8 @@ def get_settings() -> Settings:
         return Settings()
     except ValidationError as e:
         # Report variable names only — never values.
-        names = sorted({str(err["loc"][0]).upper() for err in e.errors()})
-        raise RuntimeError(f"Missing or invalid environment variables: {', '.join(names)}") from None
+        names = sorted({str(err["loc"][0]).upper() for err in e.errors() if err["loc"]})
+        # Model-level checks have no field location; their messages name variables, never values.
+        notes = [str(err["msg"]) for err in e.errors() if not err["loc"]]
+        detail = "; ".join(([f"Missing or invalid environment variables: {', '.join(names)}"] if names else []) + notes)
+        raise RuntimeError(detail) from None
