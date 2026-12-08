@@ -11,7 +11,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import 'package:file_picker/file_picker.dart';
+
+import '../../../../core/networking/api_client.dart';
+import '../../../profile/presentation/profile_avatar.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../auth/domain/auth_models.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
@@ -68,6 +71,28 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _exportData(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Preparing your data…')));
+    try {
+      final bytes = await ref.read(profileRepositoryProvider).exportData();
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      final saved = await FilePicker.saveFile(
+        fileName: 'kairon-export-$today.json',
+        bytes: bytes,
+        mimeType: 'application/json',
+      );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(saved == null ? 'Export cancelled.' : 'Your data was saved.')));
+    } on ApiException catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider);
@@ -79,8 +104,6 @@ class SettingsScreen extends ConsumerWidget {
         integrations.where((i) => i.provider == provider).firstOrNull ??
         IntegrationStatusItem(provider: provider, status: 'disconnected');
     final googleCal = integration('google_calendar');
-    // shortcut: each destination below lands in the planning.md phase named on the row.
-    void notYet(String what) => showNotYetAvailable(context, what);
 
     return Scaffold(
       appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.settings),
@@ -89,7 +112,7 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           Text('Settings', style: AppTypography.headlineLg),
           const SizedBox(height: AppSpacing.lg),
-          _ProfileCard(user: user),
+          _ProfileCard(user: user, onTap: () => context.push(AppRoutes.editProfile)),
           _Section(
             title: 'Account',
             rows: [
@@ -134,9 +157,7 @@ class SettingsScreen extends ConsumerWidget {
               _Row(
                 icon: syncState.isOffline ? Symbols.cloud_off : Symbols.sync,
                 title: 'Offline sync',
-                value: syncState.hasBanner
-                    ? syncState.bannerTitle()
-                    : 'Synced · ${syncState.lastSyncedLabel()}',
+                value: syncState.hasBanner ? syncState.bannerTitle() : 'Synced · ${syncState.lastSyncedLabel()}',
                 onTap: () => ref.read(syncControllerProvider.notifier).flush(forceRetryFailed: true),
               ),
             ],
@@ -185,9 +206,14 @@ class SettingsScreen extends ConsumerWidget {
           _Section(
             title: 'Privacy & data',
             rows: [
-              _Row(icon: Symbols.shield_lock, title: 'Privacy policy', onTap: () => notYet('Privacy policy')),
-              _Row(icon: Symbols.gavel, title: 'Terms of service', onTap: () => notYet('Terms of service')),
-              _Row(icon: Symbols.download, title: 'Export my data', onTap: () => notYet('Data export')),
+              _Row(icon: Symbols.shield_lock, title: 'Privacy policy', onTap: () => context.push(AppRoutes.privacy)),
+              _Row(icon: Symbols.gavel, title: 'Terms of service', onTap: () => context.push(AppRoutes.terms)),
+              _Row(
+                icon: Symbols.download,
+                title: 'Export my data',
+                value: 'Download a JSON copy',
+                onTap: () => _exportData(context, ref),
+              ),
             ],
           ),
           _Section(
@@ -224,47 +250,56 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.user});
+  const _ProfileCard({required this.user, required this.onTap});
   final AuthUser? user;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: AppRadii.lg,
-        border: Border.all(color: AppColors.dividerSubtle),
+        side: const BorderSide(color: AppColors.dividerSubtle),
       ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 26,
-            backgroundColor: AppColors.accent,
-            child: Text(user?.initials ?? '?', style: AppTypography.headlineSm.copyWith(color: AppColors.onAccent)),
-          ),
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user?.displayName ?? 'Guest',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.headlineSm,
+      child: InkWell(
+        borderRadius: AppRadii.lg,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              ProfileAvatar(user: user),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user?.displayName ?? 'Guest',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headlineSm,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user?.email ?? 'Sign in to sync your plan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  user?.email ?? 'Sign in to sync your plan',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
-                ),
-              ],
-            ),
+              ),
+              Text(
+                'Edit',
+                style: AppTypography.labelLg.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              const Icon(Symbols.chevron_right, size: 20, color: AppColors.accent),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

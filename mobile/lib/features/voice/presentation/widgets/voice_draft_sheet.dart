@@ -141,6 +141,14 @@ class _VoiceDraftSheetState extends ConsumerState<_VoiceDraftSheet> {
     });
     try {
       final bytes = await _recorder.stop();
+      if (isSilentPcm16Wav(bytes)) {
+        if (!mounted) return;
+        setState(() {
+          _stage = VoiceSheetStage.idle;
+          _error = 'We didn’t pick up any sound. Check that your microphone is on and not muted, or type instead.';
+        });
+        return;
+      }
       final repo = ref.read(voiceRepositoryProvider);
       final transcript = await repo.transcribe(bytes, durationSeconds: _elapsedSeconds.clamp(1, _maxSeconds).toDouble());
       final proposal = await repo.parseTranscript(

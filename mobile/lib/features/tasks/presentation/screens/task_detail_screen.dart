@@ -156,7 +156,11 @@ class TaskDetailScreen extends ConsumerWidget {
     ScheduleBlock? matchingBlock;
     if (todayPlan != null) {
       for (final b in [...todayPlan.today.blocks, ...todayPlan.tomorrow.blocks]) {
-        if (b.kind == BlockKind.session && b.taskId == task.id && b.status != BlockStatus.completed && b.id != null) {
+        if (b.kind == BlockKind.session &&
+            b.taskId == task.id &&
+            b.status != BlockStatus.completed &&
+            b.status != BlockStatus.missed &&
+            b.id != null) {
           matchingBlock = b;
           break;
         }

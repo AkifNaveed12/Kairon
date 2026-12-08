@@ -43,11 +43,48 @@ class FixtureGoalsRepository implements GoalsRepository {
     return id;
   }
 
+  final List<GoalItem> _archived = [];
+
+  @override
+  Future<List<GoalItem>> fetchArchivedGoals() async => List.of(_archived);
+
+  @override
+  Future<void> updateGoal(String goalId, GoalEdit edit) async {
+    final i = _goals.indexWhere((g) => g.id == goalId);
+    final g = _goals[i];
+    _goals[i] = GoalItem(
+      id: g.id,
+      title: edit.title,
+      shortTitle: edit.title,
+      description: edit.description,
+      status: g.status,
+      priorityLabel: GoalPriority.values.byName(edit.priority).label,
+      targetLabel: g.targetLabel,
+      roadmapTitle: g.roadmapTitle,
+      completedSteps: g.completedSteps,
+      totalSteps: g.totalSteps,
+      nextStepTitle: g.nextStepTitle,
+      nextStepStage: g.nextStepStage,
+      sessionsThisWeek: g.sessionsThisWeek,
+      plannedThisWeek: g.plannedThisWeek,
+      steps: g.steps,
+      resources: g.resources,
+      roadmapId: g.roadmapId,
+      priority: edit.priority,
+      targetDate: edit.targetDate,
+    );
+  }
+
   @override
   Future<void> setStatus(String goalId, GoalLifecycle status) async {
+    final archivedIndex = _archived.indexWhere((g) => g.id == goalId);
+    if (archivedIndex >= 0) {
+      _goals.insert(0, _archived.removeAt(archivedIndex).copyWith(status: GoalStatus.active));
+      return;
+    }
     final i = _goals.indexWhere((g) => g.id == goalId);
     if (status == GoalLifecycle.archived) {
-      _goals.removeAt(i);
+      _archived.add(_goals.removeAt(i));
       return;
     }
     final ui = switch (status) {

@@ -12,7 +12,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/kairon_sheet.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../widgets/edit_goal_sheet.dart';
 import '../../../onboarding/domain/onboarding_models.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
@@ -259,8 +259,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               children: [
                 Expanded(child: Text('Completed', style: AppTypography.headlineSm)),
                 TextButton(
-                  // shortcut: Completed archive view is Wave 2.
-                  onPressed: () => showNotYetAvailable(context, 'Goal archive'),
+                  onPressed: () => showGoalArchiveSheet(context),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   child: const Text('View archive'),
                 ),

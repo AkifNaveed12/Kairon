@@ -18,16 +18,20 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../profile/data/profile_repository.dart';
+import '../../../settings/presentation/widgets/planning_preferences_sheet.dart';
+import '../../../tasks/presentation/widgets/quick_add_sheet.dart';
 import '../../data/plan_repository.dart';
 import '../../domain/plan_models.dart';
 import '../widgets/day_strip.dart';
+import '../widgets/month_calendar.dart';
 import '../widgets/reschedule_sheet.dart';
 import '../widgets/schedule_block_card.dart';
 
 enum PlanHorizon {
   today('Today'),
   week('Week'),
+  month('Month'),
   upcoming('Upcoming');
 
   const PlanHorizon(this.label);
@@ -36,6 +40,7 @@ enum PlanHorizon {
   static PlanHorizon fromParam(String? value) => switch (value) {
     'today' => PlanHorizon.today,
     'upcoming' => PlanHorizon.upcoming,
+    'month' => PlanHorizon.month,
     _ => PlanHorizon.week,
   };
 }
@@ -139,7 +144,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     }
                   },
                 ),
-              if (block.kind == BlockKind.session && block.id != null && block.status != BlockStatus.completed)
+              if (block.kind == BlockKind.session &&
+                  block.id != null &&
+                  block.status != BlockStatus.completed &&
+                  block.status != BlockStatus.missed)
                 ListTile(
                   leading: const Icon(Symbols.edit_calendar),
                   title: const Text('Reschedule window'),
@@ -174,8 +182,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           children: [
             _Header(
               isUpcoming: isUpcoming,
-              // shortcut: Quick add sheet & Settings screen are Wave 2 (DESIGN.md §15).
-              onAction: () => showNotYetAvailable(context, isUpcoming ? 'Plan settings' : 'Quick add'),
+              onAction: () => isUpcoming
+                  ? showPlanningPreferencesSheet(
+                      context,
+                      ref,
+                      initial: ref.read(profileProvider).value?.preferences ?? const PlanningPreferences(),
+                    )
+                  : showQuickAddSheet(context),
             ),
             const SizedBox(height: AppSpacing.md),
             _SegmentedHorizon(
@@ -183,6 +196,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               onChanged: (h) => setState(() => _horizon = h),
             ),
             const SizedBox(height: AppSpacing.lg),
+            if (_horizon == PlanHorizon.month)
+              MonthCalendar(
+                dayBuilder: (day) => _DaySection(
+                  day: day,
+                  isToday: DateUtils.isSameDay(day.date, today),
+                  isTomorrow: DateUtils.isSameDay(day.date, today.add(const Duration(days: 1))),
+                  upcomingStyle: false,
+                  onBlockTap: (b) {
+                    if (b.kind == BlockKind.fixed) return;
+                    context.push(AppRoutes.taskDetailPath(b.taskId ?? b.id!, branchPrefix: AppRoutes.plan));
+                  },
+                  onBlockMore: (b) => _openBlockActions(b, null),
+                  onQuickReschedule: (b) => showBlockRescheduleSheet(context, ref, b),
+                ),
+              )
+            else
             ...planAsync.when(
               loading: () => const [_PlanSkeleton()],
               error: (_, _) => [_PlanError(onRetry: () => ref.invalidate(weekPlanProvider(_weekStart)))],
@@ -193,7 +222,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 final todayIndex = plan.days.indexWhere((d) => DateUtils.isSameDay(d.date, today));
                 final visibleDays = switch (_horizon) {
                   PlanHorizon.today => [plan.days[_selectedDay]],
-                  PlanHorizon.week => plan.days.sublist(_selectedDay),
+                  PlanHorizon.week || PlanHorizon.month => plan.days.sublist(_selectedDay),
                   PlanHorizon.upcoming => plan.days.sublist(_selectedDay),
                 };
 
@@ -682,7 +711,7 @@ class _DaySection extends StatelessWidget {
             children: [
               for (final (i, b) in day.blocks.indexed) ...[
                 if (i > 0) const SizedBox(height: AppSpacing.md),
-                if (b.kind != BlockKind.session)
+                if (b.kind != BlockKind.session || b.status == BlockStatus.missed)
                   ScheduleBlockCard(block: b)
                 else
                   _UpcomingActionBlock(

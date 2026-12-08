@@ -7,6 +7,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 /// In-memory task + focus session fixtures for widget tests (the app uses the API).
 class FixtureTaskRepository implements TaskRepository {
+  ({String title, String? goalId, int minutes, String priority, DateTime? deadline})? lastCreate;
+
   FixtureTaskRepository() : _tasks = _seed();
 
   final Map<String, TaskDetail> _tasks;
@@ -28,7 +30,10 @@ class FixtureTaskRepository implements TaskRepository {
     String? roadmapItemId,
     int estimateMinutes = 45,
     String? description,
+    String priority = 'normal',
+    DateTime? deadline,
   }) async {
+    lastCreate = (title: title, goalId: goalId, minutes: estimateMinutes, priority: priority, deadline: deadline);
     final id = 'task-new-${_seq++}';
     final created = TaskDetail(
       id: id,
@@ -145,7 +150,8 @@ class FixtureTaskRepository implements TaskRepository {
         ),
       ],
       resources: resources,
-      note: 'Remember to verify memory deallocation behavior and handle parent pointer updates when replacing in-order successor.',
+      note:
+          'Remember to verify memory deallocation behavior and handle parent pointer updates when replacing in-order successor.',
       dependsOn: 'Recursive insertion & search algorithms',
       nextTask: 'Tree height and balance factor check (Scheduled Tomorrow · 14:30)',
     );

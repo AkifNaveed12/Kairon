@@ -92,7 +92,8 @@
 
 These are missing implementations, **not** network failures. The team must decide which are in scope for this release.
 
-### K-07 — Google Sign-In fails on emulators and phones — **ROOT CAUSE VERIFIED**
+### K-07 — Google Sign-In fails on emulators and phones — **FIXED 2026-12-08 (console)**
+- **Fixed 2026-12-08 15:57:** the console owner created the Android OAuth client (`com.kairon.kairon` + SHA-1 `CF:F3:…:6A:EC`) in project `821283106222`. On the production release APK (Render API), Continue with Google → account picker → Supabase session → onboarding. The DB shows a new user with provider `google` and an auto-created profile. APKs built on other laptops still need their SHA-1 registered (`docs/GOOGLE_OAUTH_TEAMMATE_HANDOFF.md` §3.1).
 - **Reproduced 2026-12-08 09:55** (debug build, emulator, a team member's Google account added to the emulator):
   1. Tap Continue with Google.
   2. Pick the account.
@@ -117,6 +118,33 @@ These are missing implementations, **not** network failures. The team must decid
 - The current `backend/.env` now has Groq/Gemini/YouTube/Google Calendar values but **no Notion or GitHub OAuth values**, and the Calendar redirect is `http://localhost:8000/...` (a phone's browser cannot reach it).
 - Ownership model is analyzed in Phase 7.
 
+### K-10 — Voice draft: "Couldn't hear speech clearly" — FIXED 2026-12-08 (needs Render deploy for the server half)
+- **Reported** by the team on the emulator (onboarding → roadmap → Voice draft).
+- **Evidence:**
+  - the live STT endpoint transcribes real speech correctly: a 4.2 s WAV gave "Add a task to finish the database report by Friday evening." in 1.7 s
+  - the app's recorder produces valid 16 kHz PCM-16 WAV
+  - the Android emulator's virtual microphone records **silence** unless *Extended controls → Microphone → "Virtual microphone uses host audio input"* is on (the toggle resets on every emulator start)
+  - a second bug was found while testing: a **silent** clip sent to Groq Whisper comes back as the invented text **"Thank you."**, which could become a fake task
+- **Fix:**
+  - app: `isSilentPcm16Wav()` checks the clip before upload and shows "We didn't pick up any sound. Check that your microphone is on and not muted, or type instead." Nothing is uploaded
+  - backend: `is_silent_pcm16_wav()` returns 422 `NO_SPEECH_DETECTED` before calling the provider, which stops the hallucinations
+  - tests: 1 backend unit test, plus 2 Flutter tests (silence detection; a silent clip is never uploaded)
+- **On a device:** use a physical phone, or enable host audio input on the emulator.
+- **Related gap:** voice draft is only reachable from onboarding (roadmap step). The Today "+" says "Quick add isn't available yet" (K-05).
+
+### K-11 — Timetable import: "Timetable extraction timed out" — FIXED 2026-12-08 (app; backend speed-up needs deploy)
+- **Evidence:** `ai_interactions` shows the team's photo import **succeeded server-side after 115 s** (Gemini `gemini-3.5-flash`, 12 events). The app stopped polling after about 78 s (120 polls × 450 ms + round trips), so it reported a timeout for an import that completed.
+- **Measured (synthetic 12-class timetable image, same production prompt):**
+  - default thinking: 46.5 s
+  - `thinkingLevel=low`: 18.7–37.8 s
+  - `minimal`: 33.0 s
+  - under load, `low` once took 88 s
+  - all variants extracted 12/12 classes
+- **Fix:**
+  - app: polls on a **4-minute wall-clock budget** with backoff (0.6 s → 3 s) and tells the user "Photos can take a minute or two. Keep this open."
+  - backend: Gemini 3 requests send `thinkingConfig.thinkingLevel = "low"` (older fallback models are untouched, because they reject the field)
+  - test: a slow extraction is polled until review, then times out on budget
+
 ## 3. Feature test checklist (debug emulator, local API)
 
 | # | Feature | Status | Evidence / note |
@@ -125,7 +153,7 @@ These are missing implementations, **not** network failures. The team must decid
 | 2 | Welcome → auth screen | **PASS** | screenshot 02 |
 | 3 | Google sign-in sheet opens | **PASS** | screenshot 03 |
 | 4 | Google sign-in cancel handled | **PASS** | screenshot 04 |
-| 5 | Google sign-in complete | **FAIL** | `UNREGISTERED_ON_API_CONSOLE`: SHA-1 not registered (K-07) |
+| 5 | Google sign-in complete | **PASS** (2026-12-08, after the console fix) | was `UNREGISTERED_ON_API_CONSOLE` (K-07); now signs in on the release APK against Render |
 | 6 | Email sign-up (confirmation mail) | OPEN | needs an inbox the team controls |
 | 7 | Email sign-in | **PASS** (session existed) | Settings shows "Signed in with Email"; profile, schedule, goals and notifications loaded (all 200) |
 | 8 | Splash → onboarding for new user | OPEN | |

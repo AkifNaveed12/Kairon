@@ -155,7 +155,10 @@ final timetableImportRepositoryProvider = Provider<TimetableImportRepository>(
 );
 
 class ApiTimetableImportRepository implements TimetableImportRepository {
-  ApiTimetableImportRepository(this._api);
+  ApiTimetableImportRepository(this._api, {this.pollBudget = const Duration(minutes: 4)});
+
+  /// How long to wait for the server to finish extracting before reporting a timeout.
+  final Duration pollBudget;
 
   final Dio _api;
   static final _rand = Random.secure();
@@ -175,10 +178,15 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
     });
     final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form);
     var current = TimetableImportResult.fromJson(startRes.data!);
-    for (var attempt = 0; attempt < 120 && current.status == 'processing'; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
+    // Vision extraction runs server-side with a 120 s provider timeout plus retries; on Render a photo has taken
+    // ~115 s. Poll on a wall-clock budget (not a fixed attempt count) with gentle backoff so slow models finish.
+    final deadline = DateTime.now().add(pollBudget);
+    var delay = const Duration(milliseconds: 600);
+    while (current.status == 'processing' && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(delay);
       final pollRes = await _api.get<Map<String, dynamic>>('/timetable/imports/${current.importId}');
       current = TimetableImportResult.fromJson(pollRes.data!);
+      if (delay < const Duration(seconds: 3)) delay *= 1.5;
     }
     if (current.status == 'processing') {
       throw const ApiException('POLL_TIMEOUT', 'Timetable extraction timed out. Try again shortly.');

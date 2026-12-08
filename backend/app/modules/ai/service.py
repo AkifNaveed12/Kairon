@@ -1,5 +1,9 @@
+import io
 import json
+import sys
 import time as pytime
+import wave
+from array import array
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -147,6 +151,32 @@ def _validate_audio_upload(
     return mime
 
 
+_SILENCE_PEAK = 300  # PCM-16 peak below ~-40 dBFS: nothing reached the microphone.
+_NO_SOUND_MESSAGE = "We didn’t pick up any sound. Check that your microphone is on and not muted, or type instead."
+
+
+def is_silent_pcm16_wav(audio: bytes) -> bool:
+    """True only for a well-formed 16-bit PCM WAV whose samples never rise above the noise floor.
+
+    Speech-to-text models invent text ("Thank you.") for silent clips, so silence must never reach the provider.
+    Anything that is not parseable PCM-16 WAV returns False and is left to the provider.
+    """
+    try:
+        with wave.open(io.BytesIO(audio)) as wav:
+            if wav.getsampwidth() != 2 or wav.getcomptype() != "NONE":
+                return False
+            frames = wav.readframes(wav.getnframes())
+    except (wave.Error, EOFError):
+        return False
+    if len(frames) < 2:
+        return True
+    samples = array("h")
+    samples.frombytes(frames[: len(frames) - len(frames) % 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    return max(map(abs, samples)) < _SILENCE_PEAK
+
+
 async def transcribe_voice(
     db: AsyncSession,
     user_id: UUID,
@@ -159,6 +189,8 @@ async def transcribe_voice(
     started = pytime.perf_counter()
     audio = await file.read(get_settings().ai_max_audio_bytes + 1)
     mime = _validate_audio_upload(file.filename, file.content_type, audio, duration_seconds)
+    if is_silent_pcm16_wav(audio):
+        raise AppError(422, "NO_SPEECH_DETECTED", _NO_SOUND_MESSAGE)
     await _enforce_daily_budget(db, user_id, interaction_type="voice_transcribe", provider="groq", model="whisper")
 
     try:

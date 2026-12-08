@@ -31,7 +31,7 @@
     originates in source code.
 -   [x] The Python service has not yet been deployed to a public
     production URL (as reported by the team).
--   [ ] Google Sign-In fails on multiple emulators and physical devices;
+-   [x] Google Sign-In fails on multiple emulators and physical devices;
     therefore do not classify it as only a
     physical-device/release-signing issue.
 -   [ ] The team has used personal API credentials for YouTube, Notion,
@@ -50,8 +50,8 @@
     private LAN IPs, or development-only services.
 -   [ ] Backend and integrations work from a clean environment, not only
     from a developer's machine.
--   [ ] Google Sign-In works using the intended production OAuth
-    configuration.
+-   [x] Google Sign-In works using the intended production OAuth
+    configuration. *(2026-12-08: release APK + Render + Supabase, emulator. Other teammates' SHA-1s still pending)*
 -   [ ] Core user journeys pass on emulator and at least one physical
     Android device.
 -   [ ] A signed release artifact is tested before publishing.
@@ -388,9 +388,9 @@ Firebase instructions with a Supabase-only OAuth flow.
 
 ### 5.2 Android application identity and signing
 
-Record the exact: - \[ \] Android `applicationId` from Gradle (not
-merely the display name). - \[ \] Debug signing certificate SHA-1 and
-SHA-256. - \[ \] Release signing certificate SHA-1 and SHA-256. - \[ \]
+Record the exact: - \[x\] Android `applicationId` from Gradle (not
+merely the display name). - \[x\] Debug signing certificate SHA-1 and
+SHA-256. - \[x\] Release signing certificate SHA-1 and SHA-256 (docs/RELEASE.md). - \[ \]
 Play App Signing certificate fingerprints if the app will be distributed
 through Google Play. - \[ \] OAuth Android client configured with the
 exact package name + matching certificate fingerprint.
@@ -421,6 +421,12 @@ Never share or commit the keystore or its passwords. SHA fingerprints
 are identifiers, not private signing keys.
 
 ### 5.3 Google Cloud Console / provider setup
+
+> **Phase 6 (2026-12-08):** handoff written in `docs/GOOGLE_OAUTH_TEAMMATE_HANDOFF.md`. It covers:
+> project number `821283106222`; an Android client for `com.kairon.kairon` with SHA-1 `CF:F3:…:6A:EC` (plus one per
+> teammate); the existing Web client (shared by app sign-in and Calendar) with the Render callback; the Calendar API;
+> consent-screen test users; and the Supabase Google provider and redirect allow-list. The 5.3/5.4 items stay open
+> until the console owner confirms and the §6 checks pass. Native ID-token flow, so the Supabase `/auth/v1/callback` is not used.
 
 -   [ ] Select the correct Google Cloud project.
 -   [ ] Configure OAuth consent screen / Google Auth Platform branding
@@ -459,7 +465,7 @@ https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
 -   [ ] Configure the mobile app's return/deep-link URL in the Flutter
     OAuth flow and in Supabase Authentication → URL Configuration /
     allowed redirect URLs as applicable.
--   [ ] Ensure the app's Android intent filter and redirect
+-   [x] Ensure the app's Android intent filter and redirect
     scheme/host/path match the URI used in code exactly.
 -   [ ] Test the complete browser → Google → provider callback → app
     deep link → session exchange flow.
@@ -510,6 +516,12 @@ each integration is: 1. A developer-owned application credential used by
 all users, or 2. A user-specific account connection where each user
 grants consent to their own Google/Notion/etc. account.
 
+> **Phase 7 (2026-12-08):** see `docs/THIRD_PARTY_INTEGRATIONS.md`. The matrix (credential owner, flow, scopes,
+> storage) is in its §1. Live results: Calendar connect URL correct (blocked only by test users); GitHub and Notion return a
+> clean 503 (no OAuth apps yet); YouTube, Groq and Gemini work; the roadmap job succeeds. Fixed: `sentry-sdk` added and
+> pinned `<3` (3.x would crash startup); smoke script schedule window. Open: test users, team-owned keys, and the
+> optional GitHub/Notion apps. PKCE is n/a: codes are exchanged server-side by a confidential client.
+
 Create an integration matrix:
 
   ----------------------------------------------------------------------------------
@@ -527,14 +539,14 @@ Create an integration matrix:
   ----------------------------------------------------------------------------------
 
 Checklist: - \[ \] Remove personal access tokens and test credentials
-from source code and release configuration. - \[ \] Determine whether
+from source code and release configuration. - \[x\] Determine whether
 each provider allows the intended multi-user use case. - \[ \] Use OAuth
 authorization-code flow with PKCE where supported/appropriate for mobile
-public clients. - \[ \] For server-side integrations, exchange codes and
-store refresh/access tokens securely on the backend. - \[ \] Never embed
-a client secret or long-lived private token in the APK. - \[ \] Request
-least-privilege scopes. - \[ \] Handle expired/revoked tokens and
-re-consent. - \[ \] Provide a disconnect/revoke action and delete stored
+public clients. - \[x\] For server-side integrations, exchange codes and
+store refresh/access tokens securely on the backend. - \[x\] Never embed
+a client secret or long-lived private token in the APK. - \[x\] Request
+least-privilege scopes. - \[x\] Handle expired/revoked tokens and
+re-consent. - \[x\] Provide a disconnect/revoke action and delete stored
 tokens when appropriate. - \[ \] Verify provider app publishing,
 test-user, quota, and verification requirements. - \[ \] Explain to
 users what account data the integration accesses.
@@ -627,6 +639,31 @@ a successful app launch alone.
   permissions                                                              
   ---------------------------------------------------------------------------------------
 
+### Phase 8 results (2026-12-08) — full detail in `docs/USER_JOURNEY_TEST_REPORT.md`
+
+| Test | Release emulator → Render | Deployed API journey | Physical device |
+|---|---|---|---|
+| Fresh install / first launch | ✅ D1 | — | ⏳ |
+| Existing session restore | ✅ D2 | ✅ refresh token | ⏳ |
+| Google Sign-In | ✅ D6 (after K-07) | — | ⏳ |
+| Sign out | ✅ D5 | — | ⏳ |
+| Profile creation and viewing | ✅ | ✅ trigger-created | ⏳ |
+| Each main navigation destination | ✅ D3 (5 tabs) | ✅ | ⏳ |
+| Basic create/read/update/delete | ✅ onboarding, tasks | ✅ J2–J4, J9 | ⏳ |
+| Each AI feature | ⚠️ voice and timetable fixed (K-10/K-11), deploy pending | ✅ roadmap, voice parse | ⏳ |
+| YouTube integration | ✅ | ✅ | ⏳ |
+| Google Docs/Drive | n/a (not in app) | — | — |
+| Notion / GitHub | 503 "not configured" (team decision, T-items) | — | — |
+| Offline / backend unavailable | ✅ sync status; idempotent replay | ✅ J4 replay | ⏳ airplane mode |
+| Slow network / timeout | ✅ timetable now waits 4 min | — | ⏳ |
+| Expired/revoked OAuth token | ✅ invalid JWT → 401 | ✅ | ⏳ |
+| App restart and session persistence | ✅ D2 | — | ⏳ |
+| Android back / deep links | partial (OAuth return) | — | ⏳ |
+| Upload and permissions | ✅ timetable upload; mic permission | — | ⏳ real mic |
+| Delete account | — | ✅ J9 (auth user removed) | ⏳ |
+
+Open: K-05 quick add stub; voice draft only reachable from onboarding; the physical-device pass is Phase 9.
+
 ### Suggested order
 
 1.  Verify each feature in debug emulator against local services.
@@ -663,17 +700,17 @@ message.
 
 ## 9. Release engineering and GitHub Releases
 
--   [ ] Choose and document the permanent Android `applicationId`.
--   [ ] Choose a permanent release signing keystore and securely back it
-    up.
--   [ ] Never commit the keystore or passwords.
--   [ ] Keep the same signing identity for future APK updates.
--   [ ] Increment `version` / build number in `pubspec.yaml`.
--   [ ] Confirm app label, icon, splash screen, permissions, and package
+-   [x] Choose and document the permanent Android `applicationId` (`com.kairon.kairon`, docs/RELEASE.md).
+-   [x] Choose a permanent release signing keystore (created 2026-12-08, outside the repo).
+-   [ ] Back it up in the team password manager (owner: team).
+-   [x] Never commit the keystore or passwords (`key.properties`, `*.jks` gitignored).
+-   [x] Keep the same signing identity for future APK updates (Gradle never falls back to debug).
+-   [x] Increment `version` / build number in `pubspec.yaml` (0.2.0+3).
+-   [x] Confirm app label, icon, splash screen, permissions, and package
     identity.
--   [ ] Confirm release API URL and environment are correct.
--   [ ] Confirm no debug logging exposes sensitive information.
--   [ ] Build APK:
+-   [x] Confirm release API URL and environment are correct (`env/prod.json`: production, Render HTTPS).
+-   [x] Confirm no debug logging exposes sensitive information.
+-   [x] Build APK (signed with the release key, verified):
 
 ``` bash
 flutter clean
@@ -687,7 +724,7 @@ flutter build apk --release \
 ```
 
 -   [ ] Install the exact output APK on test devices.
--   [ ] Record SHA-256 checksum of the tested artifact.
+-   [x] Record SHA-256 checksum of the tested artifact (docs/RELEASE.md; physical-device run still pending).
 -   [ ] Upload that exact artifact to GitHub Releases.
 -   [ ] Provide release notes, version, known limitations, and minimum
     Android version.

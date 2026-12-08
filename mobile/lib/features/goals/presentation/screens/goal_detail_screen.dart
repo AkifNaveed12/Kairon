@@ -12,7 +12,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../widgets/edit_goal_sheet.dart';
 import '../../../../shared/widgets/resource_item_tile.dart';
 import '../../data/goals_repository.dart';
 import '../../domain/goal_models.dart';
@@ -42,8 +42,7 @@ class GoalDetailScreen extends ConsumerWidget {
         breadcrumb: 'Roadmaps',
         menuItems: [
           PopupMenuItem(
-            // shortcut: Edit goal sheet is Wave 2.
-            value: () => showNotYetAvailable(context, 'Edit goal'),
+            value: () => showEditGoalSheet(context, goal),
             child: const Text('Edit goal'),
           ),
           PopupMenuItem(

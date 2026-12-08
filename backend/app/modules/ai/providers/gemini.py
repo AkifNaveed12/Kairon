@@ -9,6 +9,20 @@ from app.modules.ai.providers.base import ProviderError, StructuredResult, Trans
 _MIN_OUTPUT_TOKENS = 8192
 
 
+def _generation_config(model: str, max_tokens: int) -> dict[str, Any]:
+    """JSON output config. Gemini 3 models default to high thinking (a timetable photo took ~115 s on Render);
+    extraction is transcription-like, so "low" keeps accuracy at a fraction of the latency. Older models reject
+    thinkingLevel, so it is only sent to gemini-3.x."""
+    cfg: dict[str, Any] = {
+        "temperature": 0.1,
+        "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
+        "responseMimeType": "application/json",
+    }
+    if model.startswith("gemini-3"):
+        cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+    return cfg
+
+
 class GeminiProvider:
     """Google Gemini adapter for fallback structured extraction and future multimodal import."""
 
@@ -46,11 +60,7 @@ class GeminiProvider:
         payload: dict[str, Any] = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_data}]}],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": _generation_config(model, max_tokens),
         }
         resp = await send_with_retries(
             lambda c: c.post(url, headers=headers, json=payload),
@@ -86,11 +96,7 @@ class GeminiProvider:
                     ],
                 }
             ],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": _generation_config(model, max_tokens),
         }
         resp = await send_with_retries(
             lambda c: c.post(url, headers=headers, json=payload),

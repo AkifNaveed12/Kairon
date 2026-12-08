@@ -198,8 +198,27 @@ abstract interface class ProfileRepository {
     String? timezone,
     bool? onboardingCompleted,
     PlanningPreferences? preferences,
+    String? displayName,
   });
+
+  /// A displayable photo URL (short-lived for an uploaded photo), or null.
+  Future<String?> avatarUrl();
+
+  /// PNG/JPEG up to 5 MB; returns the new photo's URL.
+  Future<String?> uploadAvatar(Uint8List bytes, {required String filename, required String mimeType});
+  Future<void> removeAvatar();
+
+  /// Everything Kairon stores about the user, as JSON bytes.
+  Future<Uint8List> exportData();
 }
+
+final avatarUrlProvider = FutureProvider.autoDispose<String?>((ref) async {
+  try {
+    return await ref.watch(profileRepositoryProvider).avatarUrl();
+  } on Object {
+    return null; // offline: show initials
+  }
+});
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => ApiProfileRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
@@ -242,8 +261,10 @@ class ApiProfileRepository implements ProfileRepository {
     String? timezone,
     bool? onboardingCompleted,
     PlanningPreferences? preferences,
+    String? displayName,
   }) async {
     final body = {
+      'display_name': ?displayName,
       'domains': ?domains,
       'timezone': ?timezone,
       'onboarding_completed': ?onboardingCompleted,
@@ -279,6 +300,40 @@ class ApiProfileRepository implements ProfileRepository {
         }
         _sync.recordNetworkFailure();
       }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<String?> avatarUrl() => _wrap(() async {
+    final res = await _api.get<Map<String, dynamic>>('/profile/avatar');
+    return res.data!['url'] as String?;
+  });
+
+  @override
+  Future<String?> uploadAvatar(Uint8List bytes, {required String filename, required String mimeType}) =>
+      _wrap(() async {
+        final parts = mimeType.split('/');
+        final form = FormData.fromMap({
+          'file': MultipartFile.fromBytes(bytes, filename: filename, contentType: DioMediaType(parts[0], parts[1])),
+        });
+        final res = await _api.put<Map<String, dynamic>>('/profile/avatar', data: form);
+        return res.data!['url'] as String?;
+      });
+
+  @override
+  Future<void> removeAvatar() => _wrap(() => _api.delete<void>('/profile/avatar'));
+
+  @override
+  Future<Uint8List> exportData() => _wrap(() async {
+    final res = await _api.get<List<int>>('/account/export', options: Options(responseType: ResponseType.bytes));
+    return Uint8List.fromList(res.data!);
+  });
+
+  static Future<T> _wrap<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
   }

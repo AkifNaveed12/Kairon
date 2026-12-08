@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -58,7 +59,9 @@ def run_smoke(
             _require(profile.status_code == 200, f"GET /api/v1/profile failed: {profile.status_code}")
             tasks = client.get("/api/v1/tasks", headers=ah)
             _require(tasks.status_code == 200, f"GET /api/v1/tasks failed: {tasks.status_code}")
-            sched = client.get("/api/v1/schedule", headers=ah)
+            now = datetime.now(UTC)
+            window = {"start": now.isoformat(), "end": (now + timedelta(days=7)).isoformat()}
+            sched = client.get("/api/v1/schedule", headers=ah, params=window)
             _require(sched.status_code == 200, f"GET /api/v1/schedule failed: {sched.status_code}")
             results["checks"].extend(["profile", "tasks", "schedule"])
 
