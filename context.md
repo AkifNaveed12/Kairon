@@ -535,3 +535,17 @@ Spreadsheets bypass vision entirely (12/12 exact); vision retries other models; 
 Affected:
 backend/app/{api/v1/health.py,core/{config,logging,rate_limit}.py,modules/{ai,files,calendar,timetable_import}}, backend/scripts/load_check.py, backend/tests/{unit,integration}, supabase/migrations/20261207000015_spreadsheet_uploads.sql, mobile/{lib/features/{voice,schedule,onboarding},test,android}, MANUAL_TESTING.md
 
+
+## 2026-12-08 — Release-readiness Phases 8–10: team bug reports, release signing, `v0.2.0` (`feat/phase6-7-oauth-integrations` → `main`)
+
+Changed:
+Quick add sheet (Today "+", Plan "Add"), Plan Month calendar, Edit profile (avatar add/change/remove via `/profile/avatar` + private `user-uploads`, name, email change by link), in-app Privacy policy/Terms, Export my data, Edit goal + archived goals, manual roadmap builder, `POST /schedule/catch-up` called on app open/resume, client `missed` block status, permanent release signing (`build.gradle.kts` + gitignored `key.properties`, keystore outside the repo), version `0.2.0+3`, `docs/RELEASE.md`, `docs/release-notes/v0.2.0.md`, GitHub release `v0.2.0`.
+
+Issue:
+"Build manually" and Plan "Add" showed "isn't available"; no month view; Settings Privacy & data rows were stubs; no edit profile; skipped sessions were never folded back into the week; missed sessions rendered as the NOW card and counted as planned; release APKs were signed with each machine's debug key.
+
+Resolution:
+Features above. Catch-up marks planned sessions that ended in the last 14 days as missed and replans once under the daily target. Release builds never fall back to the debug key. Release SHA-1 `BD:4D:7C:5A:…:99:0D` must be added as a second Android OAuth client by the teammate before Google sign-in works on `v0.2.0`.
+
+Affected:
+backend/app/modules/{profile,rescheduling}, backend/tests/integration/{test_profile_avatar_api,test_catch_up_api}.py, mobile/lib/{app,core/routing,features/{auth,goals,onboarding,plan,profile,settings,tasks,today}}, mobile/test, mobile/android/app/build.gradle.kts, mobile/pubspec.yaml, docs/{USER_JOURNEY_TEST_REPORT,RELEASE}.md, docs/release-notes/v0.2.0.md, Kairon_Deployment_Readiness_Checklist.md, HANDOFF.md
