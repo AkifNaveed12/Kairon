@@ -109,7 +109,7 @@ These are missing implementations, **not** network failures. The team must decid
 - **Needed to finish:** a Google test account signed in on the emulator (done by a team member, not by Claude), then capture logcat and the exception code. Phase 6 adds code logging.
 
 ### K-09 — Fixed commitments show impossible times — NEW, OBSERVED
-- Today/Plan show "Further classes **11:00 – 04:30 (17h 30m)**" and "**09:30 – 01:00 (15h 30m)**". These look like afternoon end times (16:30, 13:00) stored as early-morning 12-hour values, which makes the class span overnight. They likely came from a timetable import (Gemini vision / spreadsheet parser) or manual entry.
+- Today/Plan show "Further classes **11:00 – 04:30 (17h 30m)**" and "**09:30 – 01:00 (15h 30m)**". These look like afternoon end times (16:30, 13:00) stored as early-morning 12-hour values, which makes the class span overnight. They are the 8 manual entries with AM/PM mistakes already recorded in HANDOFF.md §8 (new entries over 16 h are rejected since QA pass 2). The founding user must delete them in the app.
 - **To investigate (with approval):** the source row in `fixed_commitments`, and the timetable parser's AM/PM handling (`backend/app/modules/timetable_import/`, `ai/spreadsheet.py`).
 
 ### K-08 — Integrations depend on developer credentials — VERIFIED (config + screenshots)
