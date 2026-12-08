@@ -31,7 +31,7 @@
     originates in source code.
 -   [x] The Python service has not yet been deployed to a public
     production URL (as reported by the team).
--   [ ] Google Sign-In fails on multiple emulators and physical devices;
+-   [x] Google Sign-In fails on multiple emulators and physical devices;
     therefore do not classify it as only a
     physical-device/release-signing issue.
 -   [ ] The team has used personal API credentials for YouTube, Notion,
@@ -50,8 +50,8 @@
     private LAN IPs, or development-only services.
 -   [ ] Backend and integrations work from a clean environment, not only
     from a developer's machine.
--   [ ] Google Sign-In works using the intended production OAuth
-    configuration.
+-   [x] Google Sign-In works using the intended production OAuth
+    configuration. *(2026-12-08: release APK + Render + Supabase, emulator. Other teammates' SHA-1s still pending)*
 -   [ ] Core user journeys pass on emulator and at least one physical
     Android device.
 -   [ ] A signed release artifact is tested before publishing.
@@ -388,8 +388,8 @@ Firebase instructions with a Supabase-only OAuth flow.
 
 ### 5.2 Android application identity and signing
 
-Record the exact: - \[ \] Android `applicationId` from Gradle (not
-merely the display name). - \[ \] Debug signing certificate SHA-1 and
+Record the exact: - \[x\] Android `applicationId` from Gradle (not
+merely the display name). - \[x\] Debug signing certificate SHA-1 and
 SHA-256. - \[ \] Release signing certificate SHA-1 and SHA-256. - \[ \]
 Play App Signing certificate fingerprints if the app will be distributed
 through Google Play. - \[ \] OAuth Android client configured with the
@@ -421,6 +421,12 @@ Never share or commit the keystore or its passwords. SHA fingerprints
 are identifiers, not private signing keys.
 
 ### 5.3 Google Cloud Console / provider setup
+
+> **Phase 6 (2026-12-08):** handoff written in `docs/GOOGLE_OAUTH_TEAMMATE_HANDOFF.md`. It covers:
+> project number `821283106222`; an Android client for `com.kairon.kairon` with SHA-1 `CF:F3:…:6A:EC` (plus one per
+> teammate); the existing Web client (shared by app sign-in and Calendar) with the Render callback; the Calendar API;
+> consent-screen test users; and the Supabase Google provider and redirect allow-list. The 5.3/5.4 items stay open
+> until the console owner confirms and the §6 checks pass. Native ID-token flow, so the Supabase `/auth/v1/callback` is not used.
 
 -   [ ] Select the correct Google Cloud project.
 -   [ ] Configure OAuth consent screen / Google Auth Platform branding
@@ -459,7 +465,7 @@ https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
 -   [ ] Configure the mobile app's return/deep-link URL in the Flutter
     OAuth flow and in Supabase Authentication → URL Configuration /
     allowed redirect URLs as applicable.
--   [ ] Ensure the app's Android intent filter and redirect
+-   [x] Ensure the app's Android intent filter and redirect
     scheme/host/path match the URI used in code exactly.
 -   [ ] Test the complete browser → Google → provider callback → app
     deep link → session exchange flow.
@@ -510,6 +516,12 @@ each integration is: 1. A developer-owned application credential used by
 all users, or 2. A user-specific account connection where each user
 grants consent to their own Google/Notion/etc. account.
 
+> **Phase 7 (2026-12-08):** see `docs/THIRD_PARTY_INTEGRATIONS.md`. The matrix (credential owner, flow, scopes,
+> storage) is in its §1. Live results: Calendar connect URL correct (blocked only by test users); GitHub and Notion return a
+> clean 503 (no OAuth apps yet); YouTube, Groq and Gemini work; the roadmap job succeeds. Fixed: `sentry-sdk` added and
+> pinned `<3` (3.x would crash startup); smoke script schedule window. Open: test users, team-owned keys, and the
+> optional GitHub/Notion apps. PKCE is n/a: codes are exchanged server-side by a confidential client.
+
 Create an integration matrix:
 
   ----------------------------------------------------------------------------------
@@ -527,14 +539,14 @@ Create an integration matrix:
   ----------------------------------------------------------------------------------
 
 Checklist: - \[ \] Remove personal access tokens and test credentials
-from source code and release configuration. - \[ \] Determine whether
+from source code and release configuration. - \[x\] Determine whether
 each provider allows the intended multi-user use case. - \[ \] Use OAuth
 authorization-code flow with PKCE where supported/appropriate for mobile
-public clients. - \[ \] For server-side integrations, exchange codes and
-store refresh/access tokens securely on the backend. - \[ \] Never embed
-a client secret or long-lived private token in the APK. - \[ \] Request
-least-privilege scopes. - \[ \] Handle expired/revoked tokens and
-re-consent. - \[ \] Provide a disconnect/revoke action and delete stored
+public clients. - \[x\] For server-side integrations, exchange codes and
+store refresh/access tokens securely on the backend. - \[x\] Never embed
+a client secret or long-lived private token in the APK. - \[x\] Request
+least-privilege scopes. - \[x\] Handle expired/revoked tokens and
+re-consent. - \[x\] Provide a disconnect/revoke action and delete stored
 tokens when appropriate. - \[ \] Verify provider app publishing,
 test-user, quota, and verification requirements. - \[ \] Explain to
 users what account data the integration accesses.

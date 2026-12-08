@@ -115,7 +115,7 @@ Note: the local `.env` names `GEMINI`, `GROQ`, `YOUTUBE_DATA_API_V3`, `CLIENT_ID
 | Latency | `GET /api/v1/profile` ≈ 0.2 s (laptop → Singapore DB was 1–6 s) |
 | Logs | no tracebacks; no DB URLs or API keys in logs |
 | Restart | `render restart` → `/ready` 200 on first check |
-| App on device (§4 step 4) | **not done yet** — needs `env/prod.json` with the API base URL above |
+| App on device (§4 step 4) | **done 2026-12-08** on the emulator, release APK built with `env/prod.json` (sha256 `f7d471bd…`): config guard passes; email session restored; Today, Plan, Goals, Resources and Settings load from Render (each under 4 s, no errors in logcat); offline sync "Synced · just now"; Google sign-in works (new Google user + profile); Calendar connect gets an auth URL from Render, and Google accepts the Render redirect but blocks untested users (`access_denied`, see handoff §3.3). Not yet run on this build: voice, timetable import, AI roadmap (Phase 8) |
 
 Deployment issue hit: the first deploy timed out because Git Bash rewrote `--health-check-path /health` to `/Program Files/Git/health`. Fixed with `MSYS_NO_PATHCONV=1 render services update … --health-check-path /health`. Use `MSYS_NO_PATHCONV=1` for any Render CLI flag that starts with `/` on Windows.
 

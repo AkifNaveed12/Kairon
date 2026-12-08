@@ -92,7 +92,8 @@
 
 These are missing implementations, **not** network failures. The team must decide which are in scope for this release.
 
-### K-07 — Google Sign-In fails on emulators and phones — **ROOT CAUSE VERIFIED**
+### K-07 — Google Sign-In fails on emulators and phones — **FIXED 2026-12-08 (console)**
+- **Fixed 2026-12-08 15:57:** the console owner created the Android OAuth client (`com.kairon.kairon` + SHA-1 `CF:F3:…:6A:EC`) in project `821283106222`. On the production release APK (Render API), Continue with Google → account picker → Supabase session → onboarding. The DB shows a new user with provider `google` and an auto-created profile. APKs built on other laptops still need their SHA-1 registered (`docs/GOOGLE_OAUTH_TEAMMATE_HANDOFF.md` §3.1).
 - **Reproduced 2026-12-08 09:55** (debug build, emulator, a team member's Google account added to the emulator):
   1. Tap Continue with Google.
   2. Pick the account.
@@ -125,7 +126,7 @@ These are missing implementations, **not** network failures. The team must decid
 | 2 | Welcome → auth screen | **PASS** | screenshot 02 |
 | 3 | Google sign-in sheet opens | **PASS** | screenshot 03 |
 | 4 | Google sign-in cancel handled | **PASS** | screenshot 04 |
-| 5 | Google sign-in complete | **FAIL** | `UNREGISTERED_ON_API_CONSOLE`: SHA-1 not registered (K-07) |
+| 5 | Google sign-in complete | **PASS** (2026-12-08, after the console fix) | was `UNREGISTERED_ON_API_CONSOLE` (K-07); now signs in on the release APK against Render |
 | 6 | Email sign-up (confirmation mail) | OPEN | needs an inbox the team controls |
 | 7 | Email sign-in | **PASS** (session existed) | Settings shows "Signed in with Email"; profile, schedule, goals and notifications loaded (all 200) |
 | 8 | Splash → onboarding for new user | OPEN | |
