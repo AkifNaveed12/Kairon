@@ -332,16 +332,22 @@ successful build. The deployed endpoints must pass functional tests.
 First establish whether Flutter connects directly to Supabase, Python
 connects to Supabase, or both do.
 
--   [ ] Record Supabase project URL and the client-safe publishable/anon
+> **Phase 5 (2026-12-08):** see `docs/SUPABASE_CONFIGURATION.md`. RLS is on for all 38 tables with owner-only
+> policies. The isolation test passed 19/19 against the deployed API and REST (throwaway users deleted). The
+> private bucket has no client policies. Fixed the same day: migration-history drift (history now 26/26),
+> client grants (migration `20261208000016`: anon revoked, no TRUNCATE) and bucket limits (10 MB, 5 MIME types).
+> Re-test: 22/22 passed. One shared project for dev and production (team decision). Dashboard items for the team: backup plan and auth redirect allow-list.
+
+-   [x] Record Supabase project URL and the client-safe publishable/anon
     key location.
--   [ ] Confirm no `service_role` or secret key is bundled in the APK.
--   [ ] Inventory tables, relationships, storage buckets, Edge
+-   [x] Confirm no `service_role` or secret key is bundled in the APK.
+-   [x] Inventory tables, relationships, storage buckets, Edge
     Functions, and migrations.
--   [ ] Review Row Level Security (RLS) on every exposed table.
--   [ ] Test that user A cannot read or modify user B's private records.
--   [ ] Confirm profile rows are created and linked to the authenticated
+-   [x] Review Row Level Security (RLS) on every exposed table.
+-   [x] Test that user A cannot read or modify user B's private records.
+-   [x] Confirm profile rows are created and linked to the authenticated
     user ID.
--   [ ] Confirm storage policies protect private files.
+-   [x] Confirm storage policies protect private files.
 -   [ ] Confirm production and development data are intentionally
     separated.
 -   [ ] Confirm backup and recovery expectations.
