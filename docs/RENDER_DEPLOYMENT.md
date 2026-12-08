@@ -1,7 +1,8 @@
 # Kairon API — Render Deployment (Phase 4)
 
-> Status: **PLANNED — not yet created.** Decisions approved 2026-12-08: Starter plan, Singapore region, current Supabase
-> project (`cnvghdlcwsqxcdmfgyep`), deploy from `main` after merging `chore/production-config`.
+> Status: **LIVE since 2026-12-08** at `https://kairon-api-9inz.onrender.com` (service `kairon-api`, `srv-dcbpb5utlv9c738740h0`).
+> Decisions approved 2026-12-08: Starter plan, Singapore region, current Supabase project (`cnvghdlcwsqxcdmfgyep`),
+> deploy from `main`. Results and open follow-ups: §5 and §6.
 
 ## 1. Service definition
 
@@ -63,6 +64,73 @@ Without the required secrets the service fails at startup with `Missing or inval
 5. Error paths: invalid token → 401 envelope; unknown route → 404 envelope.
 6. Logs: no secrets, no tracebacks. Restart the service and verify it recovers.
 
-## 5. Results
+## 5. Results (2026-12-08)
 
-_To be filled after deployment._
+### 5.1 Service as created
+
+| Setting | Value |
+|---|---|
+| Service | `kairon-api`, id `srv-dcbpb5utlv9c738740h0`, workspace "My Workspace" (`tea-d7mdto1j2pic73cahkqg`; the id in §1 was wrong, same workspace) |
+| Dashboard | https://dashboard.render.com/web/srv-dcbpb5utlv9c738740h0 |
+| Public URL | `https://kairon-api-9inz.onrender.com` |
+| API base URL (mobile `API_BASE_URL`) | `https://kairon-api-9inz.onrender.com/api/v1` |
+| Health / readiness | `https://kairon-api-9inz.onrender.com/health`, `https://kairon-api-9inz.onrender.com/ready` |
+| Runtime | Docker, root directory `backend` (uses `backend/Dockerfile`), branch `main`, auto-deploy on commit |
+| Region / plan / instances | singapore / starter (≈ US $7/month) / 1 |
+| Health check path | `/health` |
+
+### 5.2 Environment variables set on Render
+
+Values copied from `backend/.env` by script (never printed or committed). To view or change: Render → kairon-api → **Environment**.
+
+| Render key | Source | Note |
+|---|---|---|
+| `APP_ENV` | `production` | `/docs` and `/openapi.json` are off |
+| `SUPABASE_URL` | `https://cnvghdlcwsqxcdmfgyep.supabase.co` | |
+| `LOG_LEVEL`, `WEB_CONCURRENCY` | `INFO`, `1` | |
+| `SUPABASE_SERVICE_ROLE_KEY` | `.env` `SUPABASE_SECRET_KEY` | |
+| `DATABASE_URL` | `.env` `DATABASE_URL` | transaction pooler, port 6543 |
+| `TOKEN_ENCRYPTION_KEY` | `.env` `TOKEN_ENCRYPTION_KEY` | **same as dev on purpose** (shared database). Never rotate without re-encrypting `integration_tokens`. |
+| `OAUTH_STATE_SIGNING_KEY` | newly generated | production-only value |
+| `GEMINI_API_KEY` | `.env` `GEMINI` | tested: 200 from Gemini |
+| `GROQ_API_KEY` | `.env` `GROQ` | tested: 200 from Groq |
+| `YOUTUBE_API_KEY` | `.env` `YOUTUBE_DATA_API_V3` | tested: 200 from YouTube Data API |
+| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | `.env` `CLIENT_ID` / `CLIENT_SECRET` | Google Web OAuth client |
+| `GOOGLE_OAUTH_REDIRECT_URI` | `https://kairon-api-9inz.onrender.com/api/v1/integrations/google-calendar/callback` | must also be registered in GCP (§6) |
+| `SENTRY_DSN` | `.env` `SENTRY_DSN` | inactive: `sentry_sdk` is not installed (§6) |
+
+Not set (feature returns 503/404 until added): `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `INTERNAL_API_TOKEN`.
+Note: the local `.env` names `GEMINI`, `GROQ`, `YOUTUBE_DATA_API_V3`, `CLIENT_ID`, `CLIENT_SECRET` are **not read by the code**; locally, rename them to the keys above if those features should work on a laptop backend.
+
+### 5.3 Verification (§4)
+
+| Check | Result |
+|---|---|
+| `GET /health`, `GET /ready` over HTTPS | 200 / 200 (~0.3 s) |
+| `/docs`, `/openapi.json` | 404 (disabled in production) |
+| No token → `/api/v1/profile` | 401 `AUTH_REQUIRED` envelope |
+| Invalid token | 401 `AUTH_INVALID` envelope |
+| Unknown route | 404 `NOT_FOUND` envelope |
+| Authenticated (temporary user, deleted after) | profile, tasks, goals, schedule, integrations, notifications → 200; YouTube search → 200 with 10 results |
+| Latency | `GET /api/v1/profile` ≈ 0.2 s (laptop → Singapore DB was 1–6 s) |
+| Logs | no tracebacks; no DB URLs or API keys in logs |
+| Restart | `render restart` → `/ready` 200 on first check |
+| App on device (§4 step 4) | **not done yet** — needs `env/prod.json` with the API base URL above |
+
+Deployment issue hit: the first deploy timed out because Git Bash rewrote `--health-check-path /health` to `/Program Files/Git/health`. Fixed with `MSYS_NO_PATHCONV=1 render services update … --health-check-path /health`. Use `MSYS_NO_PATHCONV=1` for any Render CLI flag that starts with `/` on Windows.
+
+## 6. Follow-ups for the team (where to add what)
+
+| # | What | Where | Value |
+|---|---|---|---|
+| 1 | Google Calendar OAuth redirect | Google Cloud Console → APIs & Services → Credentials → the **Web** OAuth client whose id is `GOOGLE_OAUTH_CLIENT_ID` → **Authorized redirect URIs** | `https://kairon-api-9inz.onrender.com/api/v1/integrations/google-calendar/callback` |
+| 2 | Mobile production API URL | `mobile/env/prod.json` (git-ignored; copy from `env/production.example.json`) → `API_BASE_URL` | `https://kairon-api-9inz.onrender.com/api/v1` |
+| 3 | GitHub integration (optional) | GitHub → Settings → Developer settings → OAuth Apps → **Authorization callback URL**; then Render → Environment: `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_REDIRECT_URI` | `https://kairon-api-9inz.onrender.com/api/v1/integrations/github/callback` |
+| 4 | Notion integration (optional) | Notion → My integrations → public integration → **Redirect URIs**; then Render → Environment: `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET`, `NOTION_OAUTH_REDIRECT_URI` | `https://kairon-api-9inz.onrender.com/api/v1/integrations/notion/callback` |
+| 5 | n8n triggers (optional) | Render → Environment: `INTERNAL_API_TOKEN` (new random); same token in n8n's Bearer header | n8n calls `https://kairon-api-9inz.onrender.com/api/v1/internal/triggers/{github-sync,calendar-sync,weekly-review}` |
+| 6 | Team-owned API keys (Phase 7) | Render → Environment: replace `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `GOOGLE_OAUTH_*` (currently personal keys) | — |
+| 7 | Crash reporting | add `sentry-sdk` to `backend/pyproject.toml`; `SENTRY_DSN` is already set | — |
+| 8 | Smoke script bug | `backend/scripts/smoke_check.py`: `GET /api/v1/schedule` is called without the required `start`/`end` query params → 422 | — |
+| 9 | Device verification (§4 step 4) | profile/release build with `env/prod.json`: sign-in, Today, Plan, Goals, Settings, voice, timetable import, AI roadmap | — |
+
+After any change in Render → Environment, click **Save, rebuild, and deploy** (or `render deploys create srv-dcbpb5utlv9c738740h0`).
