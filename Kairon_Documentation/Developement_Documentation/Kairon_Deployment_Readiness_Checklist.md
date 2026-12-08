@@ -390,7 +390,7 @@ Firebase instructions with a Supabase-only OAuth flow.
 
 Record the exact: - \[x\] Android `applicationId` from Gradle (not
 merely the display name). - \[x\] Debug signing certificate SHA-1 and
-SHA-256. - \[ \] Release signing certificate SHA-1 and SHA-256. - \[ \]
+SHA-256. - \[x\] Release signing certificate SHA-1 and SHA-256 (docs/RELEASE.md). - \[ \]
 Play App Signing certificate fingerprints if the app will be distributed
 through Google Play. - \[ \] OAuth Android client configured with the
 exact package name + matching certificate fingerprint.
@@ -700,17 +700,17 @@ message.
 
 ## 9. Release engineering and GitHub Releases
 
--   [ ] Choose and document the permanent Android `applicationId`.
--   [ ] Choose a permanent release signing keystore and securely back it
-    up.
--   [ ] Never commit the keystore or passwords.
--   [ ] Keep the same signing identity for future APK updates.
--   [ ] Increment `version` / build number in `pubspec.yaml`.
--   [ ] Confirm app label, icon, splash screen, permissions, and package
+-   [x] Choose and document the permanent Android `applicationId` (`com.kairon.kairon`, docs/RELEASE.md).
+-   [x] Choose a permanent release signing keystore (created 2026-12-08, outside the repo).
+-   [ ] Back it up in the team password manager (owner: team).
+-   [x] Never commit the keystore or passwords (`key.properties`, `*.jks` gitignored).
+-   [x] Keep the same signing identity for future APK updates (Gradle never falls back to debug).
+-   [x] Increment `version` / build number in `pubspec.yaml` (0.2.0+3).
+-   [x] Confirm app label, icon, splash screen, permissions, and package
     identity.
--   [ ] Confirm release API URL and environment are correct.
--   [ ] Confirm no debug logging exposes sensitive information.
--   [ ] Build APK:
+-   [x] Confirm release API URL and environment are correct (`env/prod.json`: production, Render HTTPS).
+-   [x] Confirm no debug logging exposes sensitive information.
+-   [x] Build APK (signed with the release key, verified):
 
 ``` bash
 flutter clean
@@ -724,7 +724,7 @@ flutter build apk --release \
 ```
 
 -   [ ] Install the exact output APK on test devices.
--   [ ] Record SHA-256 checksum of the tested artifact.
+-   [x] Record SHA-256 checksum of the tested artifact (docs/RELEASE.md; physical-device run still pending).
 -   [ ] Upload that exact artifact to GitHub Releases.
 -   [ ] Provide release notes, version, known limitations, and minimum
     Android version.
