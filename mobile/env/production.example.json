@@ -1,0 +1,9 @@
+{
+  "APP_ENV": "production",
+  "API_BASE_URL": "https://YOUR-API-HOST/api/v1",
+  "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
+  "SUPABASE_ANON_KEY": "sb_publishable_...",
+  "GOOGLE_WEB_CLIENT_ID": "YOUR-WEB-CLIENT-ID.apps.googleusercontent.com",
+  "GOOGLE_IOS_CLIENT_ID": "",
+  "SENTRY_DSN": ""
+}

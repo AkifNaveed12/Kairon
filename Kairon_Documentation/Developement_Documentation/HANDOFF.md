@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Updated:** 2026-12-07 (QA pass) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–29 complete (`v0.29.0` / tag `v0.1.0`) on `test`/`dev`/`main`
+**Written:** 2026-12-05 · **Updated:** 2026-12-08 (release-readiness audit, Phases 1–4) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–29 complete (`v0.29.0` / tag `v0.1.0`) on `test`/`dev`/`main`
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -71,9 +71,24 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 ### 3.2 Remaining manual / external release steps
 
+- **Release-readiness track (2026-12-08):** follow `Kairon_Documentation/Developement_Documentation/Kairon_Deployment_Readiness_Checklist.md`. Its evidence lives in `docs/`:
+  - `ARCHITECTURE_AUDIT.md`, `SERVICE_DEPENDENCY_MAP.md`, `ENVIRONMENT_VARIABLES.md`
+  - `BUG_AND_FUNCTIONALITY_AUDIT.md`, `RENDER_DEPLOYMENT.md`
+  - Phases 1–3 are done. Phase 4 (Render) is in progress. Next are Phase 5 (Supabase verification), Phase 6 (Google OAuth teammate handoff) and Phase 7 (integrations).
+- **Google Sign-In (K-07), root cause verified:** Google Play services returns `UNREGISTERED_ON_API_CONSOLE`. The Google Cloud project that owns `GOOGLE_WEB_CLIENT_ID` has no **Android** OAuth client for `com.kairon.kairon` + the signing SHA-1 of the build. Each dev machine's debug key and the release key must be registered. This is fixed in Google Cloud Console by the teammate who owns it, not in code.
+- **Hosting decision:** Render web service `kairon-api`, Docker, **Singapore** (same region as Supabase `ap-southeast-1`), Starter plan, deploys from `main`. Production uses the current Supabase project, so `TOKEN_ENCRYPTION_KEY` on Render must equal the dev value.
+
 - **External / Device items (`planning.md` §43–§44):** create release keystore (NDK installed 2026-12-08) (+ Play SHA-1), provision staging/production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), and execute founding-user device testing on real phones.
 
 ### 3.3 Verification state
+
+- **Release-readiness audit (2026-12-08, `chore/production-config`):**
+  - One FastAPI service is the only thing to host. Dart ships in the APK, and Flutter talks to Supabase only for Auth and the Realtime notifications feed.
+  - `APP_ENV` is now enforced: release builds refuse `development`, and staging/production need public `https://` URLs. Unit-tested, and checked on the emulator: a release APK built with `dev.json` shows "Kairon is not configured".
+  - Release network config is HTTPS-only. LAN cleartext now lives in `src/debug` and `src/profile` (verified with `aapt2` in the built APKs), so local-API phone testing uses `flutter build apk --profile`.
+  - The Dockerfile binds `$PORT`. Production settings reject http/localhost OAuth redirect URIs.
+  - On the emulator: email session, all tabs and sign-out pass. Plan takes ~15 s because each API call takes 1.2–6.2 s from this PC (DB in Singapore).
+  - Tests: `210` backend tests and `63` Flutter tests pass; ruff, mypy and `flutter analyze` are clean.
 
 - **QA pass 2 (2026-12-08, `fix/qa-timetable-formats-scheduler`):** timetable import now takes **Excel/CSV** (cells read exactly, Groq text model, ~6 s, 12/12 classes) as well as images/PDFs (Gemini vision with model fallback on 503, 120 s timeout; 11–12/12 classes, sometimes one slot off → review stays essential). Repeating commitments > 16 h are rejected (AM/PM slips such as 11:00→04:30 starved the planner; the founding user's account still has 8 such entries to remove by hand). Founding-user week verified live (`tests/integration/test_student_week_scenario_api.py`): 2 h/day evening blocks toward 600 min, nothing in sleep/university/gym/family, missed session replanned inside the same week. Chrome E2E on the user's account: login, Today/Plan/Goals/Resources/Settings, analytics, preferences, weekly target, timetable image + xlsx review, voice (mic → Whisper → draft and typed path). Fixed a voice-sheet crash (ref read after unmount). Load: `/health` stays 200 at 100+ req/s; `/ready` cached (1 DB hit / 5 s) after a probe flood failed 89 % of checks; per-user limits split across `WEB_CONCURRENCY` workers (verified 120 reads → then 429). Authenticated endpoints average 0.8–1.5 s from this PC because the DB is in ap-southeast-1 (~350 ms per round trip) — host the API in the same region for real throughput. NDK 28.2.13676358 installed; release APK built; `MANUAL_TESTING.md` added. `205` backend unit/security/contract/E2E tests, `56` Flutter tests.
 
@@ -256,7 +271,10 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 | AI voice & timetable HTTP calls in CI | Covered by unit/integration mocks (`test_ai_voice*`, `test_timetable_import*`); live API smoke test requires keys + `user-uploads` bucket in `.env` |
 | Integrations still "not configured" after the QA pass (needs the user, not code) | **YouTube:** both Google API keys return `403 PERMISSION_DENIED` — enable *YouTube Data API v3* for the key's Cloud project (or lift the key's API restriction). **Notion:** `NOTION_API` is an *internal* integration token (`ntn_…`); OAuth needs the *public* integration's client secret → set `NOTION_OAUTH_CLIENT_ID/SECRET` and `NOTION_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/integrations/notion/callback`. **GitHub:** no OAuth app yet → set `GITHUB_OAUTH_*` (callback `…/integrations/github/callback`). **Google Calendar:** add `http://localhost:8000/api/v1/integrations/google-calendar/callback` as an authorised redirect URI on the OAuth client. Restart `uvicorn` after any `.env` change (settings are cached). |
 | Founding user's account has 8 manual commitments with AM/PM mistakes (e.g. Tue 11:00→04:30) | They block whole days, so 0 sessions get planned and timetable imports show overlaps. Remove them in the app (MANUAL_TESTING §2); new ones over 16 h are now rejected |
-| Release APK points at the dev PC's LAN IP (`192.168.0.103`) | Change `mobile/env/phone.json` + `android/app/src/main/res/xml/network_security_config.xml` if the IP changes; replace with the hosted HTTPS API at production release |
+| APKs built from `env/phone.json` point at the dev PC's LAN IP (`192.168.0.103`) | Since 2026-12-08 only debug/profile builds may use it (`android/app/src/{debug,profile}/res/xml/network_security_config.xml`); release builds need `env/prod.json` (copy `env/production.example.json`) with the hosted HTTPS API. The GitHub release `v0.1.1` APK uses the LAN IP and works only on that network. Replace it at the next release |
+| Windows Firewall has no inbound rule for TCP 8000 | Physical phones on the LAN can't reach the dev API until it is added (`MANUAL_TESTING.md` §0.2) |
+| Google Sign-In fails with `UNREGISTERED_ON_API_CONSOLE` | Register package `com.kairon.kairon` + every signing SHA-1 as Android OAuth clients in the same GCP project as the Web client ID (teammate; Phase 6 handoff) |
+| Release builds are signed with the building machine's debug key | Builds from different laptops cannot upgrade each other ("App not installed"). Create one shared release keystore (Phase 9) |
 | AI model ids get retired upstream | Defaults live in `app/core/config.py` (`ai_fast_model`, `ai_gemini_model`); override with `AI_FAST_MODEL` / `AI_GEMINI_MODEL` in `.env`. A rejected model shows as `AI provider rejected request: 404 …` in the API log. |
 | `backend/.env` lines 22–31 do not parse (python-dotenv warning) | Probably a pasted multi-line `GEMINI_CURL` command; harmless but the user should delete it |
 | Teammate's agent files `.agent/`, `.agents/` and `skills-lock.json` are committed at the repo root | Tooling from the teammate; leave as is |
