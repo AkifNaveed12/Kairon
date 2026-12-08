@@ -38,6 +38,9 @@ abstract interface class PlanRepository {
     String? taskId,
     int? planningVersion,
   });
+
+  /// Marks sessions that ended without being done as missed and replans; returns how many were missed.
+  Future<int> catchUp();
 }
 
 final planRepositoryProvider = Provider<PlanRepository>(
@@ -432,6 +435,12 @@ class ApiPlanRepository implements PlanRepository {
     );
   });
 
+  @override
+  Future<int> catchUp() => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>('/schedule/catch-up');
+    return res.data!['missed_count'] as int;
+  });
+
   static List<ScheduleChangeItem> _parseChanges(Map<String, dynamic> body) {
     final raw = (body['items'] as List? ?? const []).cast<Map<String, dynamic>>();
     return [
@@ -474,6 +483,7 @@ class ApiPlanRepository implements PlanRepository {
           rawStatus == 'planned' && !markCurrentNow.isBefore(start) && markCurrentNow.isBefore(end);
       final status = switch (rawStatus) {
         'completed' => BlockStatus.completed,
+        'missed' => BlockStatus.missed,
         _ when isActiveNow => BlockStatus.current,
         _ => BlockStatus.upcoming,
       };
@@ -522,7 +532,11 @@ class ApiPlanRepository implements PlanRepository {
               kind: BlockKind.fixed,
               start: start,
               end: end,
-              context: 'Fixed commitment',
+              context: switch (occ['source']) {
+                'google' => 'Google Calendar',
+                'import' => 'Imported timetable',
+                _ => 'Fixed commitment',
+              },
             ),
           );
     }

@@ -167,6 +167,8 @@ class GoalItem {
     this.queuedHint,
     this.completedDateLabel,
     this.roadmapId,
+    this.priority = 'normal',
+    this.targetDate,
   });
 
   final String id;
@@ -192,6 +194,10 @@ class GoalItem {
 
   /// The goal's roadmap on the server (planning.md Phase 4); null until the first step or roadmap is added.
   final String? roadmapId;
+
+  /// Raw server values, for the edit sheet.
+  final String priority;
+  final DateTime? targetDate;
 
   int get percent => totalSteps == 0 ? 0 : ((completedSteps / totalSteps) * 100).round();
 
@@ -223,5 +229,7 @@ class GoalItem {
     queuedHint: queuedHint,
     completedDateLabel: completedDateLabel,
     roadmapId: roadmapId,
+    priority: priority,
+    targetDate: targetDate,
   );
 }

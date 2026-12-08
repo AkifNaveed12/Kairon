@@ -74,6 +74,17 @@ class SupabaseAuthRepository implements AuthRepository {
       _guard(() => _auth.resetPasswordForEmail(email, redirectTo: Env.authRedirectUrl));
 
   @override
+  Future<AuthUser> updateDisplayName(String name) => _guard(() async {
+    final response = await _auth.updateUser(UserAttributes(data: {'display_name': name}));
+    return _require(response.user);
+  });
+
+  @override
+  Future<void> requestEmailChange(String email) => _guard(() async {
+    await _auth.updateUser(UserAttributes(email: email), emailRedirectTo: Env.authRedirectUrl);
+  });
+
+  @override
   Future<void> signOut() async {
     await _auth.signOut(); // revokes the refresh token server-side
     if (_googleInit != null) await GoogleSignIn.instance.signOut();
@@ -133,6 +144,8 @@ class SupabaseAuthRepository implements AuthRepository {
         'email_not_confirmed' => 'Confirm your email first — check your inbox for the link.',
         'user_already_exists' || 'email_exists' => 'An account with this email already exists. Sign in instead.',
         'weak_password' => 'Choose a stronger password.',
+        'email_address_invalid' || 'validation_failed' => 'Enter a valid email address.',
+        'same_email' => 'That’s already your email.',
         'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Too many attempts. Wait a minute and try again.',
         _ => 'Sign-in didn’t complete. Try again.',
       });

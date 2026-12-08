@@ -33,6 +33,7 @@ from app.modules.rescheduling.schemas import (
     BlockMissOut,
     BlockPartialIn,
     BlockPartialOut,
+    CatchUpOut,
     ReschedulingSummaryOut,
     ScheduleBlockUpdate,
     ScheduleChangeOut,
@@ -522,6 +523,87 @@ async def update_block(
     profile.planning_version += 1
     await db.flush()
     return block
+
+
+CATCH_UP_LOOKBACK = timedelta(days=14)
+
+
+async def catch_up_missed(db: AsyncSession, user_id: UUID) -> CatchUpOut:
+    """Marks planned sessions that ended without being done as missed, then replans the rest once.
+
+    A skipped day otherwise stays "planned" in the past. Each missed session keeps its task's remaining effort,
+    so one reschedule spreads that work over the free time ahead (soft-capped at the daily target).
+    """
+    profile = await scheduling_service.lock_profile(db, user_id)
+    tz = ZoneInfo(profile.timezone)
+    now = datetime.now(UTC)
+    stale = list(
+        (
+            await db.execute(
+                select(ScheduleBlock)
+                .where(
+                    ScheduleBlock.user_id == user_id,
+                    ScheduleBlock.kind == "session",
+                    ScheduleBlock.status == "planned",
+                    ScheduleBlock.end_at <= now,
+                    ScheduleBlock.end_at > now - CATCH_UP_LOOKBACK,
+                )
+                .order_by(ScheduleBlock.start_at)
+            )
+        ).scalars()
+    )
+    if not stale:
+        return CatchUpOut(missed_count=0, planning_version=profile.planning_version)
+
+    drafts: list[ChangeDraft] = []
+    for block in stale:
+        block.status = "missed"
+        block.version += 1
+        task = await _task_for(db, user_id, block.task_id)
+        await progress_service.record_progress(
+            db,
+            user_id,
+            task_id=block.task_id,
+            goal_id=task.goal_id if task is not None else None,
+            schedule_block_id=block.id,
+            planned_minutes=_block_minutes(block),
+            actual_minutes=0,
+            remaining_minutes=task.remaining_minutes if task is not None else _block_minutes(block),
+            status="missed",
+            recorded_at=now,
+        )
+        drafts.append(
+            ChangeDraft(
+                action="missed",
+                block_id=block.id,
+                task_id=block.task_id,
+                before_start_at=block.start_at,
+                before_end_at=block.end_at,
+                reason=format_change_reason("missed", block.title, before_start=block.start_at, tz=tz),
+            )
+        )
+    await progress_service.record_activity(
+        db, user_id, "session_skipped", metadata={"auto_catch_up": True, "count": len(stale)}
+    )
+    await db.flush()
+    n = len(stale)
+    run_opt, count = await _reschedule_locked(
+        db,
+        profile,
+        reason="missed_session",
+        trigger_label=f"{n} missed session{'s' if n != 1 else ''}",
+        pivot_at=round_up_5m(now),
+        record_noop_run=True,
+        extra_changes=drafts,
+    )
+    run = _require_run(run_opt)
+    return CatchUpOut(
+        missed_count=n,
+        rescheduling=ReschedulingSummaryOut(
+            triggered=True, status="completed", schedule_run_id=run.id, changes_count=count
+        ),
+        planning_version=profile.planning_version,
+    )
 
 
 async def _task_for(db: AsyncSession, user_id: UUID, task_id: UUID | None) -> Task | None:

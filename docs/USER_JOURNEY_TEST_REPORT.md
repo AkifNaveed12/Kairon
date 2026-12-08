@@ -80,3 +80,21 @@ No request in the journey took longer than 2 s, except the asynchronous AI and v
 **Not completed.** The run was stopped part-way by Claude Code because the machine ran low on memory; this is not a test failure.
 The `auth.users` count went from 19 to 21, so the interrupted run probably left 2 test users behind (they are normally removed in teardown). They need to be deleted once the team approves.
 To re-run when memory allows: `KAIRON_TEST_ENV=real uv run pytest tests/integration -q`.
+
+## 6. Follow-up fixes (2026-12-08, branch `feat/phase6-7-oauth-integrations`, not yet deployed)
+
+Reported by the team after Phase 8 and fixed:
+
+| Report | Fix | Evidence |
+|---|---|---|
+| "Build manually" on the roadmap step said "isn't available" | Step-by-step roadmap builder sheet; steps saved with the roadmap | widget test `describeSteps`; analyzer clean |
+| Plan "Add" / Today "+" said "isn't available" | Quick add sheet (title, duration, priority, goal, due date); the task create triggers a replan | `new_features_test.dart` |
+| No calendar view beyond week | Plan → Month grid (sessions + classes/Google Calendar events), day list below; fixed events labelled by source | widget test + emulator screenshot |
+| Settings Privacy & data rows were stubs | In-app Privacy policy and Terms (written from actual data flows; team should review), JSON export via `GET /account/export` | widget test |
+| No edit profile | Edit profile: photo add/change/remove (private `user-uploads` bucket, signed URLs, PNG/JPEG ≤ 5 MB), name, email change by confirmation link (email accounts only; Google accounts read-only) | `test_profile_avatar_api.py` (real Supabase) + widget test |
+| Edit goal / View archive were stubs | Edit goal sheet; archived goals sheet with Restore | widget test |
+| Skipped days were never folded back in | `POST /schedule/catch-up` on app open/resume (throttled 10 min): past planned sessions (≤ 14 days) → missed, one replan into free slots under the daily target | `test_catch_up_api.py` (real Supabase) + emulator |
+| Missed sessions showed as "NOW" and counted as planned (found during device check) | Client maps `missed` status: dimmed "Missed" pill, excluded from counts, no reschedule actions | emulator screenshot |
+
+Not verified on the deployed API: `/profile/avatar` and `/schedule/catch-up` need a Render deploy. Email change also needs Supabase "Secure email change" and the redirect allow-list confirmed (S5/S6).
+Still stubbed: Focus options, resource Link import, review "Save as draft".

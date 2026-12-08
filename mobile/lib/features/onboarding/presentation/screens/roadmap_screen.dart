@@ -15,7 +15,7 @@ import '../../../roadmaps/presentation/roadmap_proposal_sheet.dart';
 import '../../../voice/presentation/widgets/voice_draft_sheet.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../widgets/roadmap_builder_sheet.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S07 — step 4: how the user wants to reach a goal.
@@ -74,6 +74,34 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
           id: applied.roadmapId,
         );
     ref.invalidate(goalsProvider);
+  }
+
+  Future<void> _buildManually() async {
+    final steps = await showRoadmapBuilderSheet(context, goalTitle: _goalTitle);
+    if (!mounted || steps == null) return;
+    final description = describeSteps(steps, RoadmapDraft.maxDescriptionLength);
+    final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
+    String? id;
+    if (goal?.id != null) {
+      setState(() => _saving = true);
+      final saved = await runGuarded(context, () async {
+        id = await ref
+            .read(goalsProvider.notifier)
+            .saveOnboardingRoadmap(
+              goalId: goal!.id!,
+              title: goal.title,
+              description: description,
+              replacing: _aiRoadmapId ?? ref.read(onboardingControllerProvider).roadmap?.id,
+              steps: steps,
+            );
+      });
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (!saved) return;
+    }
+    _description.text = description;
+    ref.read(onboardingControllerProvider.notifier).setRoadmap(description: description, goalTitle: _goalTitle, id: id);
+    OnboardingScaffold.advance(context, AppRoutes.onboardingResources);
   }
 
   Future<void> _addRoadmap() async {
@@ -221,7 +249,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
         const SizedBox(height: AppSpacing.md),
         Center(
           child: TextButton.icon(
-            onPressed: () => showNotYetAvailable(context, 'Step-by-step roadmap builder'),
+            onPressed: _saving ? null : _buildManually,
             icon: const Icon(Symbols.add_circle, size: 20),
             label: const Text('Create manually step by step'),
             style: TextButton.styleFrom(foregroundColor: AppColors.accent),
