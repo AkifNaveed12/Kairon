@@ -639,6 +639,31 @@ a successful app launch alone.
   permissions                                                              
   ---------------------------------------------------------------------------------------
 
+### Phase 8 results (2026-12-08) — full detail in `docs/USER_JOURNEY_TEST_REPORT.md`
+
+| Test | Release emulator → Render | Deployed API journey | Physical device |
+|---|---|---|---|
+| Fresh install / first launch | ✅ D1 | — | ⏳ |
+| Existing session restore | ✅ D2 | ✅ refresh token | ⏳ |
+| Google Sign-In | ✅ D6 (after K-07) | — | ⏳ |
+| Sign out | ✅ D5 | — | ⏳ |
+| Profile creation and viewing | ✅ | ✅ trigger-created | ⏳ |
+| Each main navigation destination | ✅ D3 (5 tabs) | ✅ | ⏳ |
+| Basic create/read/update/delete | ✅ onboarding, tasks | ✅ J2–J4, J9 | ⏳ |
+| Each AI feature | ⚠️ voice and timetable fixed (K-10/K-11), deploy pending | ✅ roadmap, voice parse | ⏳ |
+| YouTube integration | ✅ | ✅ | ⏳ |
+| Google Docs/Drive | n/a (not in app) | — | — |
+| Notion / GitHub | 503 "not configured" (team decision, T-items) | — | — |
+| Offline / backend unavailable | ✅ sync status; idempotent replay | ✅ J4 replay | ⏳ airplane mode |
+| Slow network / timeout | ✅ timetable now waits 4 min | — | ⏳ |
+| Expired/revoked OAuth token | ✅ invalid JWT → 401 | ✅ | ⏳ |
+| App restart and session persistence | ✅ D2 | — | ⏳ |
+| Android back / deep links | partial (OAuth return) | — | ⏳ |
+| Upload and permissions | ✅ timetable upload; mic permission | — | ⏳ real mic |
+| Delete account | — | ✅ J9 (auth user removed) | ⏳ |
+
+Open: K-05 quick add stub; voice draft only reachable from onboarding; the physical-device pass is Phase 9.
+
 ### Suggested order
 
 1.  Verify each feature in debug emulator against local services.
