@@ -169,6 +169,12 @@ class _TimetableImportSheetState extends ConsumerState<_TimetableImportSheet> {
                   textAlign: TextAlign.center,
                   style: AppTypography.bodyMd,
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Photos can take a minute or two. Keep this open.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                ),
                 const SizedBox(height: AppSpacing.md),
               ],
               _ImportStage.review => [

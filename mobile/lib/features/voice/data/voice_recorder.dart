@@ -82,3 +82,16 @@ Uint8List encodeWavPcm16(Uint8List pcm, {int sampleRate = 16000, int channels = 
 
   return Uint8List.fromList([...header.buffer.asUint8List(), ...pcm]);
 }
+
+/// True when a PCM-16 WAV built by [encodeWavPcm16] never rises above the noise floor (about -40 dBFS).
+///
+/// A muted or unavailable microphone (for example an emulator without host audio input) records pure zeros.
+/// Speech-to-text models invent words for silence, so such a clip is rejected before upload.
+bool isSilentPcm16Wav(Uint8List wav, {int peakThreshold = 300}) {
+  if (wav.lengthInBytes <= 44) return true;
+  final data = ByteData.sublistView(wav, 44);
+  for (var i = 0; i + 1 < data.lengthInBytes; i += 2) {
+    if (data.getInt16(i, Endian.little).abs() >= peakThreshold) return false;
+  }
+  return true;
+}

@@ -112,3 +112,29 @@ async def test_router_raises_503_when_unconfigured() -> None:
     with pytest.raises(ProviderError) as exc:
         await router.transcribe(b"RIFF", mime_type="audio/wav", filename="a.wav")
     assert exc.value.status_code == 503
+
+
+def _wav(samples: list[int], rate: int = 16000) -> bytes:
+    import io
+    import struct
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+    return buf.getvalue()
+
+
+def test_silent_wav_is_detected_before_reaching_the_stt_provider() -> None:
+    from app.modules.ai.service import is_silent_pcm16_wav
+
+    assert is_silent_pcm16_wav(_wav([0] * 48000))  # emulator mic with host input off: pure zeros
+    assert is_silent_pcm16_wav(_wav([12, -40, 55] * 16000))  # faint hiss
+    assert is_silent_pcm16_wav(_wav([]))  # header only
+    assert not is_silent_pcm16_wav(_wav([0, 4000, -6000, 2500] * 4000))  # speech-level signal
+    # Not parseable PCM-16 WAV: never blocked here, the provider decides.
+    assert not is_silent_pcm16_wav(b"RIFF0000")
+    assert not is_silent_pcm16_wav(b"ftypM4A0000")
