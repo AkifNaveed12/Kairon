@@ -22,6 +22,7 @@ class PlanningPreferencesPatch(BaseModel):
     latest_work_time: str | None = None
     sleep_start: str | None = None
     sleep_end: str | None = None
+    max_sleep_delay_minutes: int | None = Field(default=None, ge=0, le=120)
 
     @field_validator("latest_work_time", "sleep_start", "sleep_end")
     @classmethod

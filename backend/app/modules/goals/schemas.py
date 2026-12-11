@@ -20,6 +20,7 @@ class GoalCreate(BaseModel):
     target_date: date | None = None
     priority: Priority = "normal"
     status: Literal["active", "planned"] = "active"
+    weekly_target_minutes: int | None = Field(default=None, ge=15, le=5040)  # e.g. 600 = 10 h/week
 
 
 class GoalUpdate(BaseModel):
@@ -31,6 +32,7 @@ class GoalUpdate(BaseModel):
     target_date: date | None = None
     priority: Priority | None = None
     status: Status | None = None
+    weekly_target_minutes: int | None = Field(default=None, ge=15, le=5040)  # e.g. 600 = 10 h/week
     version: int | None = Field(default=None, ge=1)
 
 
@@ -45,6 +47,7 @@ class GoalOut(BaseModel):
     priority: str
     status: str
     completed_at: datetime | None
+    weekly_target_minutes: int | None = None
     version: int
     created_at: datetime
     updated_at: datetime

@@ -17,6 +17,7 @@ class OnboardingGoalIn(BaseModel):
     priority: Priority = "normal"
     roadmap_description: str | None = Field(default=None, max_length=400)
     task_titles: list[Title] = Field(default_factory=list, max_length=20)
+    weekly_target_minutes: int | None = Field(default=None, ge=15, le=5040)  # e.g. 600 = 10 h/week
 
 
 class OnboardingCompleteIn(BaseModel):
