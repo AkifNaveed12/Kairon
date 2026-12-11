@@ -592,3 +592,14 @@ Resolution:
 
 Affected:
 website/** (src/app/{layout.tsx,page.tsx,globals.css,icon.png,apple-icon.png,fonts/*}, src/components/{Nav,Hero,Story,Chapters,Loop,Features,Demo,Install,Faq,Closing,Phone,Icons,SmoothScroll}.tsx, src/components/reactbits/*, src/lib/site.ts, public/{screens/*.webp,media/kairon-demo.mp4,og.png,kairon-emblem.svg,robots.txt,sitemap.xml,llms.txt}, next.config.ts, package.json, README.md), PRODUCT.md, .impeccable/surfaces/website.md, Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md
+
+## 2026-12-11 — Website not updating on Vercel (fix on `main`)
+
+Issue / Root Cause:
+After the Vercel GitHub integration was reconnected, every push to `main` started a production build, but the project's Root Directory was still `.` (repo root, no `package.json` with `next`), so builds failed in 3–4 s with `NO_VERSION` ("No Next.js version detected") and Node defaulted to 26.x. The live site stayed on the last CLI deploy.
+
+Resolution:
+Project `kairon` patched with `vercel api /v9/projects/kairon -X PATCH -F rootDirectory=website -F nodeVersion=22.x` (Git Bash needs `MSYS_NO_PATHCONV=1`). Push-to-`main` deploys now build `website/`; HANDOFF §3.4/§8 updated (they described CLI-only deploys).
+
+Affected:
+Vercel project settings, Kairon_Documentation/Developement_Documentation/HANDOFF.md, context.md

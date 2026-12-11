@@ -141,7 +141,7 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 | Static build | `npm run build` → `out/` (`npx serve out` to preview the real export) |
 | Deploy production | `vercel deploy --prod --yes` (uploads `website/` only; Vercel builds it) |
 
-The Vercel Git integration is **disconnected on purpose** (`vercel git disconnect`): it had linked the repo with root directory `.`, which would fail a build on every push to `main`. If you want push-to-deploy, reconnect it in the Vercel dashboard **and** set Root Directory = `website`. `.vercel/` and `.env.local` (Vercel OIDC token) are gitignored.
+**Deploys happen on every push to `main`** through the Vercel GitHub integration (project settings: Root Directory = `website`, Node.js 22.x, framework Next.js). Pushes that don't touch `website/` still trigger a build of the same site, which is harmless. Manual deploy: `vercel deploy --prod --yes` from `website/`. If builds fail with `NO_VERSION` ("No Next.js version detected"), the Root Directory was reset to `.`: fix it with `MSYS_NO_PATHCONV=1 vercel api /v9/projects/kairon -X PATCH -F rootDirectory=website -F nodeVersion=22.x`. `.vercel/` and `.env.local` (Vercel OIDC token) are gitignored.
 
 **Page structure** (`src/app/page.tsx` → `src/components/`):
 
@@ -362,7 +362,8 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 | AI model ids get retired upstream | Defaults live in `app/core/config.py` (`ai_fast_model`, `ai_gemini_model`); override with `AI_FAST_MODEL` / `AI_GEMINI_MODEL` in `.env`. A rejected model shows as `AI provider rejected request: 404 …` in the API log. |
 | `backend/.env` lines 22–31 do not parse (python-dotenv warning) | Probably a pasted multi-line `GEMINI_CURL` command; harmless but the user should delete it |
 | Teammate's agent files `.agent/`, `.agents/` and `skills-lock.json` are committed at the repo root | Tooling from the teammate; leave as is |
-| Website deploys don't happen on push | By design: Vercel Git integration disconnected; run `vercel deploy --prod --yes` in `website/` (see §3.4) |
+| Vercel build fails with `NO_VERSION` / "No Next.js version detected" | Project Root Directory is `.` instead of `website`; patch it (command in §3.4). Happened 2026-12-11 after the Git integration was reconnected |
+| Git Bash mangles API paths (`/v9/...` → `C:/Program Files/Git/v9/...`) | Prefix with `MSYS_NO_PATHCONV=1` (also needed for `adb` device paths) |
 | `kairon.vercel.app` is not ours | Owned by another Vercel account; the site is `getkairon.vercel.app` |
 | Headless Chrome/Edge reports `prefers-reduced-motion: reduce` | Website tests in headless browsers must emulate `no-preference` (CDP `Emulation.setEmulatedMedia`) or the video/animations look "broken" |
 | `adb` text taps hit headings ("Sign in" matches "Sign in with email") | Tap by coordinates: Sign in `540,1358`, Allow notifications `540,1314`, Get started `540,1846`, Continue with email `540,1600`; bottom nav y = 2253 (x 108/324/540/756/972) |
