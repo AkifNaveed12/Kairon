@@ -19,6 +19,7 @@ DEFAULT_BREAK_MINUTES = 10
 DEFAULT_LATEST_WORK_TIME = "22:00"
 DEFAULT_SLEEP_START = "23:00"
 DEFAULT_SLEEP_END = "07:00"
+DEFAULT_MAX_SLEEP_DELAY_MINUTES = 0
 
 _VALID_DAY_MODES = frozenset({"minimum", "normal", "deep_work"})
 _MIN_SLEEP_MINUTES = 240
@@ -65,6 +66,8 @@ class PlanningPreferences:
     latest_work_time: str = DEFAULT_LATEST_WORK_TIME
     sleep_start: str = DEFAULT_SLEEP_START
     sleep_end: str = DEFAULT_SLEEP_END
+    # Minutes past sleep_start the planner may use, only to keep a weekly goal from falling short.
+    max_sleep_delay_minutes: int = DEFAULT_MAX_SLEEP_DELAY_MINUTES
 
     @property
     def active_day_budget_minutes(self) -> int:
@@ -97,6 +100,7 @@ class PlanningPreferences:
             "latest_work_time": self.latest_work_time,
             "sleep_start": self.sleep_start,
             "sleep_end": self.sleep_end,
+            "max_sleep_delay_minutes": self.max_sleep_delay_minutes,
             "active_day_budget_minutes": self.active_day_budget_minutes,
         }
 
@@ -119,6 +123,7 @@ class PlanningPreferences:
             latest_work_time=str(data.get("latest_work_time", DEFAULT_LATEST_WORK_TIME)),
             sleep_start=str(data.get("sleep_start", DEFAULT_SLEEP_START)),
             sleep_end=str(data.get("sleep_end", DEFAULT_SLEEP_END)),
+            max_sleep_delay_minutes=int(data.get("max_sleep_delay_minutes", DEFAULT_MAX_SLEEP_DELAY_MINUTES)),
         )
 
 
@@ -137,6 +142,8 @@ def validate_preferences(prefs: PlanningPreferences) -> dict[str, str]:
         errors["deep_work_day_minutes"] = "Deep-work day length must be at least normal day length."
     if not (25 <= prefs.preferred_session_minutes <= 120):
         errors["preferred_session_minutes"] = "Preferred session length must be between 25 and 120 minutes."
+    if not (0 <= prefs.max_sleep_delay_minutes <= 120):
+        errors["max_sleep_delay_minutes"] = "Bedtime extension must be between 0 and 120 minutes."
     if not (0 <= prefs.break_minutes <= 60):
         errors["break_minutes"] = "Break length must be between 0 and 60 minutes."
 
@@ -198,10 +205,17 @@ def sleep_intervals_for_range(
     return intervals
 
 
-def block_ends_before_cutoff(start_at: datetime, end_at: datetime, cutoff: time, tz: ZoneInfo) -> bool:
-    """Return True if `[start_at, end_at)` finishes at or before local `cutoff` on its start day."""
-    start_day = start_at.astimezone(tz).date()
-    return end_at <= local_datetime(start_day, cutoff, tz)
+def waking_day(at: datetime, wake: time, tz: ZoneInfo) -> date:
+    """The day a moment belongs to for a person: 00:30 before a 07:30 wake-up is still the previous evening."""
+    local = at.astimezone(tz)
+    return local.date() - timedelta(days=1) if local.time() < wake else local.date()
+
+
+def block_ends_before_cutoff(start_at: datetime, end_at: datetime, cutoff: time, tz: ZoneInfo, wake: time) -> bool:
+    """Return True if `[start_at, end_at)` ends by `cutoff` of its waking day (cutoffs after midnight included)."""
+    day = waking_day(start_at, wake, tz)
+    limit = local_datetime(day + timedelta(days=1) if cutoff < wake else day, cutoff, tz)
+    return end_at <= limit
 
 
 def local_cutoff_datetime(day: date, cutoff: time, tz: ZoneInfo) -> datetime:
