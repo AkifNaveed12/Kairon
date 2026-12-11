@@ -114,9 +114,12 @@ void main() {
     expect((await goalsRepo.fetchGoals()).first.title, 'Finish backend course'); // saved server-side
     await tapText(tester, 'Continue');
 
-    // S07: Add roadmap needs a description; the goal selector defaults to the goal just added.
+    // S07: Add roadmap needs a description; the goal selector defaults to the goal just added. Without one the
+    // button explains what is missing instead of sitting greyed out (user feedback, 2026-12-11).
     expect(find.text('Finish backend course'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add roadmap')).onPressed, isNull);
+    await tapText(tester, 'Add roadmap');
+    expect(find.textContaining('Describe your roadmap first'), findsOneWidget);
+    expect(find.text('How do you want to get there?'), findsOneWidget); // still on S07
     await tester.enterText(find.byType(TextField), 'Node basics, then REST APIs, then a capstone.');
     await tester.pump();
     await tapText(tester, 'Add roadmap');

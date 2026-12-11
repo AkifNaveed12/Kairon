@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../../core/networking/api_client.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
@@ -30,15 +31,40 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   late final _draft = ref.read(onboardingControllerProvider);
   late final _description = TextEditingController(text: _draft.roadmap?.description);
   late String? _goalTitle = _draft.roadmap?.goalTitle ?? _draft.goals.firstOrNull?.title;
+  final _descriptionFocus = FocusNode();
 
   @override
   void dispose() {
     _description.dispose();
+    _descriptionFocus.dispose();
     super.dispose();
   }
 
   bool _saving = false;
-  String? _aiRoadmapId;
+
+  /// The roadmap already saved on the server for [_savedRoadmapGoal] (by AI stages, or an earlier pass through this
+  /// step). "Add roadmap" updates it instead of deleting and recreating it, which would drop its AI-generated stages.
+  late String? _savedRoadmapId = _draft.roadmap?.id;
+  late String? _savedRoadmapGoal = _draft.roadmap?.goalTitle;
+
+  String? get _roadmapIdForGoal => _savedRoadmapGoal == _goalTitle ? _savedRoadmapId : null;
+
+  /// Runs a save with the buttons disabled, and always re-enables them, even on an unexpected error.
+  Future<bool> _guardedSave(Future<void> Function() action) async {
+    setState(() => _saving = true);
+    try {
+      return await runGuarded(context, action);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Couldn’t save your roadmap. Try again.')));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   Future<void> _openVoiceDraft() async {
     final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
@@ -67,7 +93,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
         : text;
     _description.text = bounded;
     _description.selection = TextSelection.collapsed(offset: bounded.length);
-    _aiRoadmapId = applied.roadmapId;
+    _savedRoadmapId = applied.roadmapId;
+    _savedRoadmapGoal = _goalTitle;
     ref.read(onboardingControllerProvider.notifier).setRoadmap(
           description: bounded,
           goalTitle: _goalTitle,
@@ -83,56 +110,77 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
     final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
     String? id;
     if (goal?.id != null) {
-      setState(() => _saving = true);
-      final saved = await runGuarded(context, () async {
+      final saved = await _guardedSave(() async {
         id = await ref
             .read(goalsProvider.notifier)
             .saveOnboardingRoadmap(
               goalId: goal!.id!,
               title: goal.title,
               description: description,
-              replacing: _aiRoadmapId ?? ref.read(onboardingControllerProvider).roadmap?.id,
+              replacing: _savedRoadmapId ?? ref.read(onboardingControllerProvider).roadmap?.id,
               steps: steps,
             );
       });
-      if (!mounted) return;
-      setState(() => _saving = false);
-      if (!saved) return;
+      if (!mounted || !saved) return;
+      _savedRoadmapId = id;
+      _savedRoadmapGoal = _goalTitle;
     }
     _description.text = description;
     ref.read(onboardingControllerProvider.notifier).setRoadmap(description: description, goalTitle: _goalTitle, id: id);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     OnboardingScaffold.advance(context, AppRoutes.onboardingResources);
   }
 
   Future<void> _addRoadmap() async {
     final description = _description.text.trim();
+    if (description.isEmpty) {
+      // A greyed-out button gave no hint of what was missing; say it instead.
+      _descriptionFocus.requestFocus();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Describe your roadmap first: type it, use Voice draft, or import one. Or tap Skip for now.'),
+          ),
+        );
+      return;
+    }
     final goal = ref.read(onboardingControllerProvider).goals.where((g) => g.title == _goalTitle).firstOrNull;
     final bounded = description.length > RoadmapDraft.maxDescriptionLength
         ? description.substring(0, RoadmapDraft.maxDescriptionLength)
         : description;
-    var id = _aiRoadmapId;
+    var id = _roadmapIdForGoal;
     if (goal?.id != null) {
-      setState(() => _saving = true);
-      final saved = await runGuarded(context, () async {
+      final saved = await _guardedSave(() async {
         if (id != null) {
-          await ref.read(goalsRepositoryProvider).updateRoadmap(roadmapId: id!, description: bounded);
-          ref.invalidate(goalsProvider);
-        } else {
+          try {
+            await ref.read(goalsRepositoryProvider).updateRoadmap(roadmapId: id!, description: bounded);
+            ref.invalidate(goalsProvider);
+            return;
+          } on ApiException catch (e) {
+            if (e.statusCode != 404) rethrow;
+            id = null; // deleted elsewhere (e.g. from the Goals tab): save a fresh one below
+          }
           id = await ref
               .read(goalsProvider.notifier)
-              .saveOnboardingRoadmap(
-                goalId: goal!.id!,
-                title: goal.title,
-                description: bounded,
-                replacing: ref.read(onboardingControllerProvider).roadmap?.id,
-              );
+              .saveOnboardingRoadmap(goalId: goal!.id!, title: goal.title, description: bounded);
+          return;
         }
+        id = await ref
+            .read(goalsProvider.notifier)
+            .saveOnboardingRoadmap(
+              goalId: goal!.id!,
+              title: goal.title,
+              description: bounded,
+              replacing: ref.read(onboardingControllerProvider).roadmap?.id,
+            );
       });
-      if (!mounted) return;
-      setState(() => _saving = false);
-      if (!saved) return;
+      if (!mounted || !saved) return;
+      _savedRoadmapId = id;
+      _savedRoadmapGoal = _goalTitle;
     }
     ref.read(onboardingControllerProvider.notifier).setRoadmap(description: description, goalTitle: _goalTitle, id: id);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // an earlier hint must not cover the next step's buttons
     OnboardingScaffold.advance(context, AppRoutes.onboardingResources);
   }
 
@@ -188,6 +236,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _description,
+                focusNode: _descriptionFocus,
                 minLines: 4,
                 maxLines: 6,
                 maxLength: RoadmapDraft.maxDescriptionLength,
@@ -263,13 +312,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
         ),
       ],
       footer: [
-        ValueListenableBuilder(
-          valueListenable: _description,
-          builder: (_, value, _) => OnboardingContinueButton(
-            label: 'Add roadmap',
-            onPressed: value.text.trim().isEmpty || _saving ? null : _addRoadmap,
-          ),
-        ),
+        OnboardingContinueButton(label: 'Add roadmap', onPressed: _saving ? null : _addRoadmap),
         const SizedBox(height: AppSpacing.xs),
         TextButton(
           onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingResources),

@@ -39,6 +39,11 @@ class ApiException implements Exception {
 
 bool isNetworkDioError(DioException e) => e.response == null && e.type != DioExceptionType.cancel;
 
+/// Per-request options for multipart file uploads: the 15 s default can cut off a multi-MB PDF or photo sent over a
+/// mobile connection, and the server then forwards the file to private storage before it answers.
+Options fileUploadOptions() =>
+    Options(sendTimeout: const Duration(minutes: 2), receiveTimeout: const Duration(seconds: 60));
+
 final apiClientProvider = Provider<Dio>((_) => createApiClient(Supabase.instance.client.auth));
 
 /// Dio for the Kairon API: bearer token, request id, timeouts, and 401 → refresh once → retry once → sign out.

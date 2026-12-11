@@ -176,10 +176,10 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
         contentType: DioMediaType(parts[0], parts[1]),
       ),
     });
-    final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form);
+    final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form, options: fileUploadOptions());
     var current = TimetableImportResult.fromJson(startRes.data!);
-    // Vision extraction runs server-side with a 120 s provider timeout plus retries; on Render a photo has taken
-    // ~115 s. Poll on a wall-clock budget (not a fixed attempt count) with gentle backoff so slow models finish.
+    // Vision extraction runs server-side: usually 17-36 s, capped at ~150 s across fallback models. Poll on a
+    // wall-clock budget (not a fixed attempt count) with gentle backoff so a slow model still finishes.
     final deadline = DateTime.now().add(pollBudget);
     var delay = const Duration(milliseconds: 600);
     while (current.status == 'processing' && DateTime.now().isBefore(deadline)) {

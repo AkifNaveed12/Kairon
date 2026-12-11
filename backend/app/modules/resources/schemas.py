@@ -60,3 +60,30 @@ class ResourceOut(BaseModel):
     roadmap_item_ids: list[UUID]
     created_at: datetime
     updated_at: datetime
+
+
+class ResourceImportIn(BaseModel):
+    """S08 "Import links or bookmarks": a pasted reading list / bookmarks export, or an uploaded file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str | None = Field(default=None, min_length=1, max_length=50_000)
+    file_id: UUID | None = None
+    goal_id: UUID | None = None
+
+
+class ImportedResource(BaseModel):
+    id: UUID
+    title: str
+    url: str | None
+    type: str
+
+
+class ResourceImportOut(BaseModel):
+    """Returned at once for pasted text; for a file, `job_id` is set and the same shape is the job's result."""
+
+    status: str
+    job_id: UUID | None = None
+    resources: list[ImportedResource] = []
+    created_count: int = 0
+    linked_count: int = 0

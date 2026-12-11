@@ -11,9 +11,9 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../../shared/widgets/or_divider.dart';
 import '../../../goals/data/goals_repository.dart';
+import '../../../resources/presentation/resource_import_sheet.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
 import '../widgets/onboarding_scaffold.dart';
 
 /// S08 — step 5: the material the user will learn from.
@@ -38,6 +38,39 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
 
   bool _saving = false;
 
+  /// The goal new resources attach to: the roadmap's goal, else the first goal.
+  GoalDraft? _targetGoal() {
+    final onboarding = ref.read(onboardingControllerProvider);
+    return onboarding.goals.where((g) => g.title == onboarding.roadmap?.goalTitle).firstOrNull ??
+        onboarding.goals.firstOrNull;
+  }
+
+  /// Bulk-imports links (pasted, bookmarks, PDF or image) and lists every saved resource once.
+  Future<void> _import() async {
+    final result = await showResourceImportSheet(context, goalId: _targetGoal()?.id);
+    if (!mounted || result == null) return;
+    final controller = ref.read(onboardingControllerProvider.notifier);
+    final listed = {for (final r in ref.read(onboardingControllerProvider).resources) ?r.id};
+    for (final r in result.resources) {
+      if (listed.contains(r.id)) continue;
+      final url = r.url == null ? null : Uri.tryParse(r.url!);
+      final type = ResourceType.values.where((t) => t.name == r.type).firstOrNull ?? ResourceType.website;
+      controller.addResource(ResourceDraft(title: r.title, type: type, url: url, id: r.id));
+    }
+    ref.invalidate(goalsProvider);
+    final saved = result.createdCount + result.linkedCount;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Imported $saved resource${saved == 1 ? '' : 's'}'
+            '${result.linkedCount > 0 ? ' (${result.linkedCount} already saved)' : ''}.',
+          ),
+        ),
+      );
+  }
+
   /// Saves the resource linked to the roadmap's goal (or the first goal), then lists it.
   Future<void> _add() async {
     final text = _input.text.trim();
@@ -46,10 +79,7 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
       return;
     }
     var draft = ResourceDraft.fromInput(text, _type);
-    final onboarding = ref.read(onboardingControllerProvider);
-    final goal =
-        onboarding.goals.where((g) => g.title == onboarding.roadmap?.goalTitle).firstOrNull ??
-        onboarding.goals.firstOrNull;
+    final goal = _targetGoal();
     if (goal?.id != null) {
       setState(() => _saving = true);
       String? id;
@@ -169,8 +199,7 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
         ImportCard(
           title: 'Import links or bookmarks',
           subtitle: 'Paste reading list, syllabus links, or PDF',
-          // shortcut: bulk link import needs the backend resource API (PLANNING.md Phase 6).
-          onTap: () => showNotYetAvailable(context, 'Link import'),
+          onTap: _saving ? () {} : _import,
         ),
         const SizedBox(height: AppSpacing.lg),
         const OnboardingNote(

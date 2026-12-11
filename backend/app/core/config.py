@@ -39,9 +39,13 @@ class Settings(BaseSettings):
     ai_fast_model: str = "openai/gpt-oss-120b"
     ai_gemini_model: str = "gemini-3.5-flash"
     ai_timeout_seconds: float = 20.0
-    # Vision reads a whole timetable image; it runs in a background job, so a slow model is fine.
-    ai_vision_timeout_seconds: float = 120.0
-    ai_gemini_vision_fallback_models: list[str] = ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    # Vision reads a whole timetable/syllabus; successful calls measured 17-50 s. A timed-out model is not retried:
+    # the router moves on to the next model, and the whole chain stops after `ai_vision_budget_seconds`.
+    ai_vision_timeout_seconds: float = 60.0
+    ai_vision_budget_seconds: float = 150.0
+    # Measured on a real grid timetable: gemini-3.6-flash read every class correctly in ~21 s; flash-lite answers in
+    # ~5 s as a last resort. ("gemini-flash-latest" took 80-180 s and misread spans, so it is no longer a fallback.)
+    ai_gemini_vision_fallback_models: list[str] = ["gemini-3.6-flash", "gemini-3.1-flash-lite"]
     ai_max_retries: int = 2
     ai_daily_requests_per_user: int = 40
     ai_max_audio_bytes: int = 10 * 1024 * 1024

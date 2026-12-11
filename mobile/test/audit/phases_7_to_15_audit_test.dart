@@ -526,7 +526,7 @@ void main() {
         bytes: Uint8List.fromList(const [0x25, 0x50, 0x44, 0x46]),
       );
 
-      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'))).thenAnswer(
+      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'), options: any(named: 'options'))).thenAnswer(
         (_) async => _ok<Map<String, dynamic>>({
           'import_id': 'imp-1',
           'status': 'failed',
@@ -553,7 +553,7 @@ void main() {
         'events': const [],
         'errors': const [],
       };
-      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'))).thenAnswer(
+      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'), options: any(named: 'options'))).thenAnswer(
         (_) async => _ok<Map<String, dynamic>>(body('processing'), '/timetable/import'),
       );
       var polls = 0;
@@ -584,7 +584,7 @@ void main() {
       );
 
       when(
-        () => dio.post<Map<String, dynamic>>('/files', data: any(named: 'data')),
+        () => dio.post<Map<String, dynamic>>('/files', data: any(named: 'data'), options: any(named: 'options')),
       ).thenAnswer((_) async => _ok<Map<String, dynamic>>({'id': 'f1'}, '/files', status: 201));
       when(
         () => dio.post<Map<String, dynamic>>('/ai/extract-roadmap', data: any(named: 'data')),
