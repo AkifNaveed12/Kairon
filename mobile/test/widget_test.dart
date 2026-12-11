@@ -95,6 +95,16 @@ void main() {
     expect(find.textContaining('Mon, Wed · 09:00 – 10:00'), findsOneWidget);
     await tapText(tester, 'Continue');
 
+    // Routine & sleep: a suggested routine opens pre-filled for every day; bedtime extension is saved.
+    expect(find.text('Your daily rhythm.'), findsOneWidget);
+    await tapText(tester, 'Dinner');
+    await tapText(tester, 'Add routine');
+    expect(calendar.items.last.weekdays, [1, 2, 3, 4, 5, 6, 7]);
+    expect(find.textContaining('20:00 – 20:30'), findsOneWidget);
+    await tapText(tester, 'Up to 1 h');
+    await tapText(tester, 'Continue');
+    expect(profile.preferences.maxSleepDelayMinutes, 60);
+
     // S06: blank titles are rejected; real ones are trimmed and listed.
     await tapText(tester, 'Add goal');
     expect(find.byTooltip('Remove goal'), findsNothing);
@@ -124,7 +134,7 @@ void main() {
     // S09 reflects the draft, and Edit returns here instead of moving on.
     expect(find.text('Ready to build your plan?'), findsOneWidget);
     expect(find.text('1 Active'), findsOneWidget);
-    expect(find.text('1 Fixed'), findsOneWidget);
+    expect(find.text('2 Fixed'), findsOneWidget); // the class + the dinner routine
     await tester.tap(find.bySemanticsLabel('Edit goals'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Continue');

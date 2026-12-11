@@ -105,10 +105,10 @@ class TimetableScreen extends ConsumerWidget {
       ],
       footer: [
         if (hasAny)
-          OnboardingContinueButton(onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingGoals))
+          OnboardingContinueButton(onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingRoutine))
         else
           TextButton(
-            onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingGoals),
+            onPressed: () => OnboardingScaffold.advance(context, AppRoutes.onboardingRoutine),
             child: const Text('Skip for now'),
           ),
         const SizedBox(height: AppSpacing.md),

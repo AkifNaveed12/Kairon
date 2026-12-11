@@ -22,6 +22,7 @@ import '../../features/onboarding/presentation/screens/plan_review_screen.dart';
 import '../../features/onboarding/presentation/screens/resources_screen.dart';
 import '../../features/onboarding/presentation/screens/review_screen.dart';
 import '../../features/onboarding/presentation/screens/roadmap_screen.dart';
+import '../../features/onboarding/presentation/screens/routine_screen.dart';
 import '../../features/onboarding/presentation/screens/timetable_screen.dart';
 import '../../features/plan/domain/plan_models.dart';
 import '../../features/plan/presentation/screens/plan_screen.dart';
@@ -40,6 +41,7 @@ abstract final class AppRoutes {
   static const emailAuth = '/auth/email';
   static const onboardingDomains = '/onboarding/domains';
   static const onboardingTimetable = '/onboarding/timetable';
+  static const onboardingRoutine = '/onboarding/routine';
   static const onboardingGoals = '/onboarding/goals';
   static const onboardingRoadmap = '/onboarding/roadmap';
   static const onboardingResources = '/onboarding/resources';
@@ -105,6 +107,7 @@ GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
     ),
     GoRoute(path: AppRoutes.onboardingDomains, builder: (_, _) => const DomainsScreen()),
     GoRoute(path: AppRoutes.onboardingTimetable, builder: (_, _) => const TimetableScreen()),
+    GoRoute(path: AppRoutes.onboardingRoutine, builder: (_, _) => const RoutineScreen()),
     GoRoute(path: AppRoutes.onboardingGoals, builder: (_, _) => const onboarding_goals.GoalsScreen()),
     GoRoute(path: AppRoutes.onboardingRoadmap, builder: (_, _) => const RoadmapScreen()),
     GoRoute(path: AppRoutes.onboardingResources, builder: (_, _) => const ResourcesScreen()),
