@@ -36,11 +36,13 @@ class GeminiProvider:
         timeout_seconds: float = 20.0,
         max_retries: int = 2,
         client: httpx.AsyncClient | None = None,
+        retry_timeouts: bool = True,
     ) -> None:
         self._api_key = api_key
         self._timeout = timeout_seconds
         self._max_retries = max_retries
         self._client = client
+        self._retry_timeouts = retry_timeouts
 
     async def transcribe(
         self, audio: bytes, *, mime_type: str, filename: str, language: str | None = None
@@ -103,6 +105,7 @@ class GeminiProvider:
             timeout_seconds=self._timeout,
             max_retries=self._max_retries,
             client=self._client,
+            retry_timeouts=self._retry_timeouts,
         )
         try:
             text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]

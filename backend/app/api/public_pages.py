@@ -68,7 +68,8 @@ OAuth tokens are stored server-side and are never shown in the app.</p>
 <ul>
   <li>Disconnect Google Calendar at any time from the app's Integrations settings, or revoke access at
       <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-  <li>Delete your account from the app's Profile settings; this removes your data, including stored calendar data and tokens.</li>
+  <li>Delete your account from the app's Profile settings; this removes your data,
+      including stored calendar data and tokens.</li>
 </ul>
 
 <h2>Contact</h2>

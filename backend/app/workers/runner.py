@@ -15,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import get_settings
 from app.core.context import job_id_var
 from app.core.database import get_sessionmaker
+from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.core.telemetry import app_metrics, init_sentry
 from app.modules.ai import roadmap_service
+from app.modules.ai.providers.base import ProviderError
 from app.modules.ai.providers.router import ModelRouter, get_model_router
 from app.modules.analytics import service as analytics_service
 from app.modules.files.storage import PrivateStorageClient, get_storage_client
@@ -28,9 +30,16 @@ from app.modules.integrations.providers.google_calendar.adapter import get_googl
 from app.modules.integrations.providers.notion.adapter import get_notion_adapter
 from app.modules.integrations.schemas import GoogleSyncIn
 from app.modules.jobs import service as jobs_service
-from app.modules.jobs.domain import JOB_POOLS, SCHEDULE_STAGES, is_permanent_failure, provider_for_job_type
+from app.modules.jobs.domain import (
+    INTERACTIVE_JOB_TYPES,
+    JOB_POOLS,
+    SCHEDULE_STAGES,
+    is_permanent_failure,
+    provider_for_job_type,
+)
 from app.modules.jobs.models import Job
 from app.modules.rescheduling import service as rescheduling_service
+from app.modules.resources import importer as resources_importer
 from app.modules.scheduling import service as scheduling_service
 from app.modules.timetable_import import service as timetable_service
 
@@ -123,6 +132,14 @@ async def _execute_job(
             storage=storage or get_storage_client(),
             router=ai_router or get_model_router(),
         )
+    if job.type == resources_importer.JOB_TYPE:
+        return await resources_importer.import_file_job(
+            db,
+            job.user_id,
+            dict(payload),
+            storage=storage or get_storage_client(),
+            router=ai_router or get_model_router(),
+        )
     if job.type == "calendar.sync":
         out_sync = await integrations_service.sync_google_calendar(
             db, job.user_id, GoogleSyncIn(), adapter=get_google_calendar_adapter()
@@ -169,6 +186,15 @@ async def _execute_job(
         "planning_version": out.planning_version,
         "unscheduled_minutes": out.summary.unscheduled_minutes,
     }
+
+
+def _job_error_message(job_type: str, exc: BaseException) -> str:
+    """Interactive jobs show `error` to the user: keep it to a readable message and never leak internals."""
+    if job_type not in INTERACTIVE_JOB_TYPES:
+        return f"{type(exc).__name__}: {exc}"
+    if isinstance(exc, (AppError, ProviderError)):
+        return exc.message
+    return "Something went wrong while processing that. Try again."
 
 
 async def process_one(
@@ -227,14 +253,14 @@ async def process_one(
                 await jobs_service.mark_succeeded(db, row, result)
         app_metrics.record_job(job_type, succeeded=True)
     except Exception as exc:
-        permanent = is_permanent_failure(exc)
+        permanent = is_permanent_failure(exc) or job_type in INTERACTIVE_JOB_TYPES
         will_dead = permanent or attempts >= max_attempts
         app_metrics.record_job(job_type, succeeded=False, dead=will_dead)
         log.exception("job failed", extra={"fields": {"job_id": str(claimed_id), "worker": worker_id}})
         async with sessionmaker.begin() as db:
             failed = (await db.execute(select(Job).where(Job.id == claimed_id))).scalar_one_or_none()
             if failed is not None:
-                err_msg = f"{type(exc).__name__}: {exc}"
+                err_msg = _job_error_message(job_type, exc)
                 if permanent:
                     await jobs_service.mark_failed(db, failed, err_msg, permanent=True)
                 else:
