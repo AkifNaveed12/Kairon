@@ -28,6 +28,7 @@ from app.modules.integrations.schemas import (
     GitHubLinkOut,
     GitHubLinksIn,
     GitHubRepoOut,
+    GoogleIcalIn,
     GoogleSyncIn,
     GoogleSyncOut,
     IntegrationOut,
@@ -106,6 +107,13 @@ async def sync_google_calendar(
     if out.status == "reauthorization_required":
         raise AppError(409, "REAUTHORIZATION_REQUIRED", "Google Calendar needs reconnection.")
     return out
+
+
+@router.post("/google-calendar/ical", response_model=GoogleSyncOut)
+async def connect_google_calendar_ical(body: GoogleIcalIn, user: CurrentUser = Writes) -> GoogleSyncOut:
+    """Read-only Google Calendar via its secret iCal link: no OAuth consent screen. Later syncs use `/sync`."""
+    async with get_sessionmaker().begin() as db:
+        return await service.connect_google_ical(db, user.id, body.url)
 
 
 @router.post("/google-calendar/disconnect", response_model=DisconnectOut)

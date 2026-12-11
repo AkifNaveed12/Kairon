@@ -155,3 +155,11 @@ class TokenConnectIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     token: str | None = Field(default=None, min_length=8, max_length=500)
+
+
+class GoogleIcalIn(BaseModel):
+    """Google Calendar → Settings → your calendar → "Secret address in iCal format"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=20, max_length=1000)

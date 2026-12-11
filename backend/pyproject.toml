@@ -15,6 +15,7 @@ dependencies = [
     "python-multipart>=0.0.34",
     "openpyxl>=3.1",
     "sentry-sdk>=2.20,<3",
+    "python-dateutil>=4.0.0",
 ]
 
 [dependency-groups]
@@ -24,6 +25,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "types-openpyxl>=3.1.5.20261204",
+    "types-python-dateutil>=2.9.0.20261122",
 ]
 
 [tool.uv]

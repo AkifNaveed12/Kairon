@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.calendar.models import CalendarEvent
+from app.modules.integrations import ical
 from app.modules.integrations.models import CalendarExportMapping, Integration, IntegrationToken
 from app.modules.integrations.providers.errors import (
     ProviderUnavailableError,
@@ -241,6 +243,8 @@ async def sync_google_calendar(
         integration.last_error = "Missing stored credentials."
         await db.flush()
         return GoogleSyncOut(status="reauthorization_required")
+    if ICAL in (integration.scopes or []):
+        return await _sync_ical(db, user_id, integration, decrypt_token(tok.encrypted_access_token))
 
     now = datetime.now(UTC)
     time_min = body.start or (now - timedelta(days=7))
@@ -427,6 +431,82 @@ async def sync_google_calendar(
     )
 
 
+ICAL = "ical"  # scopes marker: connected through the secret iCal link (read-only, no Google grant)
+
+
+async def connect_google_ical(db: AsyncSession, user_id: UUID, url: str) -> GoogleSyncOut:
+    """Connect Google Calendar read-only via its secret iCal address, then import right away."""
+    url = ical.check_url(url)
+    await ical.fetch(url)  # fail before storing anything if Google rejects the link
+    integration = await _get_or_create_integration(db, user_id, _GOOGLE)
+    await _store_tokens(db, integration, OAuthTokenBundle(url, None, None, []))
+    integration.status, integration.scopes, integration.sync_cursor = "connected", [ICAL], None
+    integration.external_account_id = "iCal link"
+    await db.flush()
+    return await _sync_ical(db, user_id, integration, url)
+
+
+async def _sync_ical(db: AsyncSession, user_id: UUID, integration: Integration, url: str) -> GoogleSyncOut:
+    now = datetime.now(UTC)
+    lo, hi = ical.window(now)
+    try:
+        text = await ical.fetch(url)
+    except AppError as exc:
+        integration.status = "reauthorization_required" if exc.code == "INVALID_TOKEN" else "error"
+        integration.last_error = exc.message[:500]
+        await db.flush()
+        return GoogleSyncOut(status=integration.status)
+    tz = ZoneInfo((await profile_service.get_profile(db, user_id)).timezone)
+    events = {e.external_id: e for e in ical.parse(text, tz, lo, hi)}
+    rows = {
+        r.external_id: r
+        for r in (
+            await db.execute(
+                select(CalendarEvent).where(
+                    CalendarEvent.user_id == user_id,
+                    CalendarEvent.source == "google",
+                    CalendarEvent.external_id.like("ics:%"),
+                    CalendarEvent.end_at > lo,
+                )
+            )
+        ).scalars()
+        if r.external_id
+    }
+    created = updated = deleted = 0
+    for ext_id, stale in rows.items():
+        if ext_id not in events:
+            await db.delete(stale)
+            deleted += 1
+    for ext_id, ev in events.items():
+        row = rows.get(ext_id)
+        if row is None:
+            db.add(
+                CalendarEvent(
+                    user_id=user_id,
+                    title=ev.title,
+                    location=ev.location,
+                    start_at=ev.start_at,
+                    end_at=ev.end_at,
+                    timezone=ev.timezone,
+                    is_fixed=True,
+                    source="google",
+                    external_id=ext_id,
+                )
+            )
+            created += 1
+        elif (row.title, row.location, row.end_at, row.timezone) != (ev.title, ev.location, ev.end_at, ev.timezone):
+            row.title, row.location, row.end_at, row.timezone = ev.title, ev.location, ev.end_at, ev.timezone
+            row.version += 1
+            updated += 1
+    integration.status, integration.last_sync_at, integration.last_error = "connected", now, None
+    await db.flush()
+    if created + updated + deleted:
+        await rescheduling_service.trigger_for_mutation(
+            db, user_id, reason="calendar_changed", trigger_label="synced Google Calendar events", notify_user=True
+        )
+    return GoogleSyncOut(status="completed", created=created, updated=updated, deleted=deleted)
+
+
 async def disconnect_google_calendar(db: AsyncSession, user_id: UUID, *, adapter: GoogleCalendarPort) -> DisconnectOut:
     integration = (
         await db.execute(select(Integration).where(Integration.user_id == user_id, Integration.provider == _GOOGLE))
@@ -438,7 +518,8 @@ async def disconnect_google_calendar(db: AsyncSession, user_id: UUID, *, adapter
         if tok is not None:
             raw_revoke = tok.encrypted_refresh_token or tok.encrypted_access_token
             try:
-                await adapter.revoke_token(decrypt_token(raw_revoke))
+                if ICAL not in (integration.scopes or []):
+                    await adapter.revoke_token(decrypt_token(raw_revoke))
             except AppError:
                 pass
             await db.execute(delete(IntegrationToken).where(IntegrationToken.id == tok.id))
