@@ -26,6 +26,7 @@ import '../../features/onboarding/presentation/screens/routine_screen.dart';
 import '../../features/onboarding/presentation/screens/timetable_screen.dart';
 import '../../features/plan/domain/plan_models.dart';
 import '../../features/plan/presentation/screens/plan_screen.dart';
+import '../../features/plan/presentation/screens/timetable_chart_screen.dart';
 import '../../features/resources/presentation/screens/resource_library_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
@@ -51,6 +52,7 @@ abstract final class AppRoutes {
 
   static const today = '/today';
   static const plan = '/plan';
+  static const timetable = '/plan/timetable';
   static const goals = '/goals';
   static const resources = '/resources';
   static const settings = '/settings';
@@ -137,7 +139,10 @@ GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
               path: AppRoutes.plan,
               builder: (_, state) =>
                   PlanScreen(initialHorizon: PlanHorizon.fromParam(state.uri.queryParameters['horizon'])),
-              routes: [_taskSubroute()],
+              routes: [
+                _taskSubroute(),
+                GoRoute(path: 'timetable', builder: (_, _) => const TimetableChartScreen()),
+              ],
             ),
           ],
         ),

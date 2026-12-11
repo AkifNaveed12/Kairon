@@ -11,11 +11,11 @@ import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
+import '../../../../shared/widgets/segmented_tabs.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../profile/data/profile_repository.dart';
@@ -410,6 +410,11 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        IconButton(
+          onPressed: () => context.push(AppRoutes.timetable),
+          tooltip: 'Timetable chart',
+          icon: const Icon(Symbols.view_timeline, size: 22),
+        ),
         if (isUpcoming)
           TextButton.icon(
             onPressed: onAction,
@@ -451,46 +456,12 @@ class _SegmentedHorizon extends StatelessWidget {
   final ValueChanged<PlanHorizon> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
-      child: Row(
-        children: [
-          for (final h in PlanHorizon.values)
-            Expanded(
-              child: Semantics(
-                selected: horizon == h,
-                button: true,
-                child: InkWell(
-                  onTap: () => onChanged(h),
-                  borderRadius: AppRadii.sm,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: horizon == h ? AppColors.surface : Colors.transparent,
-                      borderRadius: AppRadii.sm,
-                      boxShadow: horizon == h ? AppElevation.level2 : null,
-                    ),
-                    child: Text(
-                      h.label,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelLg.copyWith(
-                        fontWeight: horizon == h ? FontWeight.w600 : FontWeight.w500,
-                        color: horizon == h ? AppColors.textPrimary : AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SegmentedTabs<PlanHorizon>(
+    values: PlanHorizon.values,
+    selected: horizon,
+    label: (h) => h.label,
+    onChanged: onChanged,
+  );
 }
 
 class _UpcomingSummaryCard extends StatelessWidget {
