@@ -948,6 +948,7 @@ DELETE /api/v1/account          → 204; deletes the Supabase auth user, which c
   - `preferred_session_minutes` (`25–120`, default `60`), `break_minutes` (`0–60`, default `10`)
   - `latest_work_time` (`HH:MM`, default `"22:00"`), `sleep_start` (`"23:00"`), `sleep_end` (`"07:00"`) with 4–14h sleep duration and cutoff outside sleep
   - Server computes `active_day_budget_minutes` and rejects conflicting settings or unknown fields (`extra="forbid"`) with `422 VALIDATION_ERROR`.
+  - `max_sleep_delay_minutes` (`0–120`, default `0`, 2026-12-11): how far past `sleep_start` the planner may put weekly-target catch-up work, used only when the rest of the week is full.
 - Updating `preferences` triggers selective future rescheduling if an active schedule exists. Soft preference scoring guides daily pacing, break spacing, session split size, cutoff preference, and emits `DAY_OVERLOAD` warnings when days exceed budget.
 
 ## 31.3 Offline Cache & Sync Queue Support (planning.md Phase 11, `feature/offline-sync`)
@@ -1131,6 +1132,8 @@ DELETE /api/v1/goals/{id}                           204; removes the goal and ev
 planned → active · active → planned/paused/completed · paused → active · completed → active (reopen) ·
 archived → active (restore) · anything → archived. Anything else → `409 INVALID_STATUS_TRANSITION`.
 `completed_at` is set on completion and cleared when reopened.
+
+`weekly_target_minutes` (2026-12-11, optional, `15–5040`, `null` = none) on create/PATCH/response and in `POST /onboarding/complete` goals: the scheduler keeps the goal's remaining minutes for the current week spread over the days left, refilling missed time inside the same week.
 
 ---
 
@@ -3157,6 +3160,8 @@ No OAuth: the server's `YOUTUBE_API_KEY` is used for public data only; without i
 - `GET /api/v1/integrations/youtube/search?q=(2–200)&kind=video|playlist` → up to 10 `{ kind, id, title, channel, url, thumbnail_url, duration_seconds?, item_count?, saved_resource_id }`. Cached 6 h per normalized query (shared).
 - `GET /api/v1/integrations/youtube/metadata?url=` → one item. Non-YouTube URL → `422`; private/deleted/unknown → `404 YOUTUBE_NOT_FOUND`; quota or outage with nothing cached → `503 PROVIDER_UNAVAILABLE`. Metadata cached 7 days, misses 1 day; stale cache is served during outages.
 - `POST /api/v1/integrations/youtube/resources` `{ url, goal_id? }` → create-or-get: `201` new resource (`type` `video` or `course` for playlists, `metadata.youtube = { kind, id, channel, duration_seconds, item_count }`), or `200` with the resource already saved for that video/playlist id.
+- `POST /api/v1/integrations/{notion|github|youtube}/token` `{ token? }` (2026-12-11) → connect with a pasted key (Notion internal-integration token, GitHub personal access token, YouTube Data API key). The key is checked with the provider first (`422 INVALID_TOKEN` if rejected), stored encrypted like OAuth tokens and never revoked on disconnect. Notion with an empty body uses the shared demo workspace (`NOTION_API_TOKEN`; `503 INTEGRATION_NOT_CONFIGURED` if unset). A user YouTube key replaces the server key for that user's searches.
+- `POST /api/v1/integrations/google-calendar/ical` `{ url }` (2026-12-11) → read-only Google Calendar import from the calendar's "Secret address in iCal format". Only `https://calendar.google.com/calendar/ical/….ics` is accepted (`422` otherwise), fetched without redirects, ≤ 5 MB. Events from 7 days back to 60 days ahead (recurrences, exceptions, cancellations) become blocked `calendar_events`; `/google-calendar/sync` refreshes them; no export back to Google.
 - `POST /api/v1/integrations/youtube/resources/{resource_id}/enrich` → fills type and `metadata.youtube` on an existing YouTube link; replaces the title only if it is still the default host name. Other users' ids → `404`; non-YouTube link → `422`.
 - SSRF guard: URLs are never fetched. `parse_youtube_url` accepts only `youtube.com` / `www.` / `m.` / `music.` / `youtu.be` over http(s) on the default port, without credentials, and extracts a strictly validated id; only `googleapis.com` is called. Thumbnails are kept only from `i.ytimg.com`. `progress_percent` is never touched (user-reported).
 

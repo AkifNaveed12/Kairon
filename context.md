@@ -549,3 +549,17 @@ Features above. Catch-up marks planned sessions that ended in the last 14 days a
 
 Affected:
 backend/app/modules/{profile,rescheduling}, backend/tests/integration/{test_profile_avatar_api,test_catch_up_api}.py, mobile/lib/{app,core/routing,features/{auth,goals,onboarding,plan,profile,settings,tasks,today}}, mobile/test, mobile/android/app/build.gradle.kts, mobile/pubspec.yaml, docs/{USER_JOURNEY_TEST_REPORT,RELEASE}.md, docs/release-notes/v0.2.0.md, Kairon_Deployment_Readiness_Checklist.md, HANDOFF.md
+
+## 2026-12-11 — Weekly-target compensation, integration keys, iCal import, routine step, Timetable chart, speed (`feat/weekly-compensation` → `main`)
+
+Changed:
+Goals take `weekly_target_minutes` (migration `20261211000017`). The scheduler spreads each goal's remaining weekly minutes over the waking days left in the week; anything a day can't hold moves into the rest of the same week (weekends absorb it) and, only as a last resort, into up to `max_sleep_delay_minutes` (0/30/60) past bedtime. A missed session returns its time to the week; completed/partial work reduces it. A "weekly practice" task is kept topped up so the target never runs dry. New `POST /integrations/{notion|github|youtube}/token` (pasted key, checked with the provider, stored encrypted; empty Notion body = shared demo workspace from `NOTION_API_TOKEN`) and `POST /integrations/google-calendar/ical` (read-only import from Google's secret iCal address; later syncs via the existing `/sync`). Mobile: paste-key/iCal forms in Settings, bedtime extension, onboarding step 3 "Your daily rhythm" (routines + sleep), hours/week on goals, `/plan/timetable` Gantt chart (week/month, layer filters, sleep band, now line). Splash fetches the profile during a 0.9 s animation; Today/Plan/profile keep data for 3–5 min across tab switches.
+
+Issue / Root Cause:
+Missed days silently shrank the week; Notion/GitHub OAuth can't work with the team's credentials (`invalid_client`, no GitHub app) and Google OAuth is blocked in Testing mode; `backend/.env` stored AI/YouTube/OAuth keys under names the code doesn't read; `mobile/env/prod.json` was empty; the app re-fetched on every tab switch and waited for the splash animation before its first request. API latency on Render is ~200 ms per call, so the slowness was client-side.
+
+Resolution:
+Quotas computed in `scheduling.service.build_context` (per week the window touches, prorated for a partial week), placed first by `allocator._place_weekly_quotas`, cutoff scoring uses the waking day so 00:30 counts as the evening before. Keys and the iCal URL reuse `integration_tokens` (scopes marker `token`/`ical`; never revoked through our OAuth apps). iCal fetch only from `https://calendar.google.com/calendar/ical/….ics`, no redirects, 5 MB cap; RRULE/EXDATE/RECURRENCE-ID expanded with `python-dateutil`. Env aliases appended to `backend/.env`; `prod.json` filled for Render; `NOTION_API_TOKEN` added on Render (16 vars).
+
+Affected:
+supabase/migrations/20261211000017_goal_weekly_hours.sql, backend/app/modules/{goals,onboarding,profile,scheduling,integrations}, backend/app/core/config.py, backend/pyproject.toml, backend/tests/{unit/test_weekly_compensation,unit/test_ical_import,integration/test_weekly_compensation_api,integration/test_integration_tokens_api,integration/test_google_ical_api}.py, mobile/lib/{core/routing,core/utilities/cache_for.dart,shared/widgets/segmented_tabs.dart,features/{auth,goals,onboarding,plan,profile,schedule,settings}}, mobile/test, timetable_BSE-5B.png

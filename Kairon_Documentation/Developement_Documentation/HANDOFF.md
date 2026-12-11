@@ -69,6 +69,7 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 | Env templates & CI | ✅ `backend/.env.example`, `mobile/env/example.json`, `.github/workflows/ci.yml` |
 | Backend & Release roadmap | ✅ `planning.md` Phases 1–29 complete (`v0.29.0` / tag `v0.1.0`) |
 | Release-readiness checklist (Phases 1–10) | ✅ Render live, Supabase verified, OAuth handoff, integrations audit, user-journey test (Phase 8), permanent release signing (Phase 9), GitHub release `v0.2.0` (Phase 10). Open: physical-device sign-off, release Android OAuth client |
+| Weekly compensation & integrations (2026-12-11) | ✅ Hours/week per goal with same-week compensation (weekend-heavy, optional ≤ 1 h past bedtime), onboarding step "Your daily rhythm", Gantt Timetable (`/plan/timetable`), paste-a-key Notion/GitHub/YouTube + shared Notion demo workspace, read-only Google Calendar via secret iCal link, faster splash and tab switches |
 | Post-Phase-8 features (2026-12-08) | ✅ Quick add, Plan Month calendar, Edit profile (photo/name/email), Privacy/Terms/Export, Edit goal + archive, manual roadmap builder, missed-session auto catch-up (`POST /schedule/catch-up`), avatar API (`/profile/avatar`) |
 
 ### 3.2 Remaining manual / external release steps
@@ -99,6 +100,8 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 - **External / Device items (`planning.md` §43–§44):** release keystore ✅ (2026-12-08, `docs/RELEASE.md`; Play SHA-1 only if publishing to Play), provision staging/production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), and execute founding-user device testing on real phones.
 
 ### 3.3 Verification state
+
+- **Weekly compensation & integrations (2026-12-11, `feat/weekly-compensation`):** `225` backend unit/security/contract/E2E tests, ruff + mypy (`167` files) clean; live suites pass: weekly compensation, integration tokens, Google iCal (public PK holidays feed), catch-up, goals, rescheduling, scheduler, GitHub/Google/Notion/YouTube, weekly targets, student week (made date-independent: it assumed a Monday run). `flutter analyze` clean, `75` Flutter tests. Emulator against a local API with a seeded BSE-5B account (`kairon-demo-bse5b@example.com`, classes + dinner/parents/personal routines, sleep 01:00–07:30, bedtime extension 1 h, FastAPI 10 h/week): Fri–Sun absorb the 600 min, next week ~70 min/day after classes; Timetable week/month, bar detail sheet, filters; Notion demo workspace connect + sync; session reminders scheduled (`dumpsys alarm`). Fixed on device: 30-min bars overflowed (labels now hidden under 40 px).
 
 - **Post-Phase-8 features + release (2026-12-08, `feat/phase6-7-oauth-integrations` → `main` `1be7b2b`, tag `v0.2.0`):** `flutter analyze` clean, `72` Flutter tests (6 new in `test/features/workspace/new_features_test.dart`), `192` backend unit tests, ruff + mypy clean; `test_profile_avatar_api.py` and `test_catch_up_api.py` pass against real Supabase. Emulator: Today/Week/Month/Settings/Edit profile against a local API; found and fixed missed sessions showing as NOW (client now maps `missed`). Render redeployed from `main`; `/schedule/catch-up` and `/profile/avatar` live (401 unauthenticated). Release APK signed with the release key (`keytool -printcert` → `CN=Kairon, O=Kairon`), installs and launches on the emulator.
 
@@ -145,10 +148,11 @@ mobile/lib/
 | `/welcome` | S02 Welcome |
 | `/auth` | S03 sign-in method (Google / email) |
 | `/auth/email` (`?mode=signup`) | Email sign-in / sign-up / forgot password |
-| `/onboarding/domains` · `/timetable` · `/goals` · `/roadmap` · `/resources` | S04–S08 (append `?edit=1` to return to Review after Continue) |
+| `/onboarding/domains` · `/timetable` · `/routine` · `/goals` · `/roadmap` · `/resources` | Onboarding steps 1–6 (append `?edit=1` to return to Review after Continue) |
 | `/onboarding/review` · `/generating` · `/plan-review` | S09–S11 |
 | `/today` (`?changed=1` = S20) | Tab 1 |
 | `/plan` (`?horizon=week\|month\|upcoming`; upcoming = S21) | Tab 2 |
+| `/plan/timetable` | Gantt chart of the week/month (layers: sessions, fixed, done, sleep) |
 | `/goals` · `/goals/:goalId` · `/goals/:goalId/steps/:stepId` | Tab 3, S14–S16 |
 | `/resources` | Tab 4 |
 | `/settings` | Tab 5 |
@@ -231,6 +235,7 @@ Out of scope: **Google Sheets** (removed), **remote push / Firebase**, shared wo
 | `INTERNAL_API_TOKEN` (n8n) | Phase 17 |
 | `NOTION_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI` | Phase 18 |
 | `YOUTUBE_API_KEY` | Phase 19 |
+| `NOTION_API_TOKEN` (shared demo workspace, internal-integration token) | 2026-12-11 |
 | `SENTRY_DSN` | Phase 25 |
 
 Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is a default in `app/core/config.py` (to be written).

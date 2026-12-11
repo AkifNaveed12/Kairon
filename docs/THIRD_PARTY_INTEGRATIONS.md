@@ -9,10 +9,10 @@
 |---|---|---|---|---|
 | **Supabase Auth** | sign-in (email, Google), sessions | publishable key + user JWT | app: publishable key only. Render: service-role key | publishable key only (safe by design) |
 | **Google Sign-In** | "Continue with Google" | native ID token → Supabase | GCP Android + Web clients (`GOOGLE_OAUTH_TEAMMATE_HANDOFF.md`) | Web client ID only (public) |
-| **Google Calendar** | import busy events | per-user OAuth (server-side, offline) | Render `GOOGLE_OAUTH_CLIENT_ID/SECRET` | no |
-| **GitHub** | link repos and commit activity | per-user OAuth, scope `read:user` | Render `GITHUB_OAUTH_*` (**not set**) | no |
-| **Notion** | import pages/tasks | per-user OAuth (public integration) | Render `NOTION_OAUTH_*` (**not set**) | no |
-| **YouTube Data API v3** | search and metadata for learning resources | app API key | Render `YOUTUBE_API_KEY` | no |
+| **Google Calendar** | import busy events | per-user OAuth (server-side, offline), or the user's secret iCal link (read-only, no OAuth; works while the consent screen is in Testing) | Render `GOOGLE_OAUTH_CLIENT_ID/SECRET`; iCal needs nothing | no |
+| **GitHub** | link repos and commit activity | user's personal access token (app UI); per-user OAuth when `GITHUB_OAUTH_*` is set | PAT: nothing; OAuth: Render `GITHUB_OAUTH_*` (**not set**) | no |
+| **Notion** | import pages/tasks | shared demo workspace or the user's internal-integration token (app UI); OAuth when `NOTION_OAUTH_*` is set | Render `NOTION_API_TOKEN` (set 2026-12-11); `NOTION_OAUTH_*` (**not set**) | no |
+| **YouTube Data API v3** | search and metadata for learning resources | app API key; a user's own key (Settings) replaces it for that user | Render `YOUTUBE_API_KEY` | no |
 | **Groq** | voice transcription and fast LLM parsing | app API key | Render `GROQ_API_KEY` | no |
 | **Gemini** | roadmap extraction and vision (timetable images) | app API key | Render `GEMINI_API_KEY` | no |
 | **Sentry** | backend crash reporting | DSN | Render `SENTRY_DSN` | no |

@@ -35,6 +35,7 @@ Local files that exist (git-ignored): `env/dev.json` (emulator), `env/phone.json
 | `GOOGLE_OAUTH_CLIENT_ID` / `_SECRET` | for Calendar | secret: **YES** | | Web OAuth client | |
 | `GOOGLE_OAUTH_REDIRECT_URI` | for Calendar (prod startup rejects http/localhost) | no | `http://localhost:8000/api/v1/integrations/google-calendar/callback` | `https://<api-host>/api/v1/integrations/google-calendar/callback` | Must match GCP exactly |
 | `GITHUB_OAUTH_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | optional | secret: **YES** | unset | `https://<api-host>/api/v1/integrations/github/callback` | |
+| `NOTION_API_TOKEN` | optional | **YES** | unset | Notion internal-integration token for the shared demo workspace; unset → "demo workspace" returns 503 | |
 | `NOTION_OAUTH_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | optional | secret: **YES** | unset | `https://<api-host>/api/v1/integrations/notion/callback` | |
 | `INTERNAL_API_TOKEN` | only with n8n | **YES** | random | new random | Unset → `/internal/*` returns 404 |
 | `SENTRY_DSN` | optional | yes | | | |

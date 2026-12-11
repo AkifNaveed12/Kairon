@@ -672,6 +672,8 @@ goals  id, user_id → auth.users (cascade), title 1–200, description ≤ 5000
 
 Archive is a status (soft delete); `DELETE` hard-deletes and cascades.
 
+`weekly_target_minutes int null check (between 15 and 5040)` added by `20261211000017_goal_weekly_hours.sql` (hours per week the scheduler keeps for the goal).
+
 ---
 
 # 13. Roadmaps Table
