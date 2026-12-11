@@ -18,20 +18,34 @@ import '../data/calendar_repository.dart';
 /// A routine suggestion the form opens pre-filled with (e.g. dinner every day 20:00–20:30).
 typedef CommitmentPreset = ({String title, Set<int> days, TimeOfDay start, TimeOfDay end});
 
-Future<Commitment?> showCommitmentSheet(BuildContext context, {CommitmentPreset? preset, bool routine = false}) =>
-    showKaironSheet<Commitment>(
-      context,
-      title: routine ? 'Add a daily routine' : 'Add a commitment',
-      intro: routine
-          ? 'Something you do at the same time most days. Kairon keeps that time free.'
-          : 'Something with a fixed time. Kairon plans around it and never moves it.',
-      builder: (_) => CommitmentForm(preset: preset, submitLabel: routine ? 'Add routine' : 'Add commitment'),
-    );
+/// With [existing], edits that commitment (new time, days or name) instead of adding one.
+Future<Commitment?> showCommitmentSheet(
+  BuildContext context, {
+  CommitmentPreset? preset,
+  bool routine = false,
+  Commitment? existing,
+}) => showKaironSheet<Commitment>(
+  context,
+  title: existing != null
+      ? (routine ? 'Edit routine' : 'Edit commitment')
+      : (routine ? 'Add a daily routine' : 'Add a commitment'),
+  intro: existing != null
+      ? 'Kairon re-plans your sessions around the new time.'
+      : routine
+      ? 'Something you do at the same time most days. Kairon keeps that time free.'
+      : 'Something with a fixed time. Kairon plans around it and never moves it.',
+  builder: (_) => CommitmentForm(
+    preset: preset,
+    existing: existing,
+    submitLabel: existing != null ? 'Save changes' : (routine ? 'Add routine' : 'Add commitment'),
+  ),
+);
 
 class CommitmentForm extends ConsumerStatefulWidget {
-  const CommitmentForm({super.key, this.preset, this.submitLabel = 'Add commitment'});
+  const CommitmentForm({super.key, this.preset, this.existing, this.submitLabel = 'Add commitment'});
 
   final CommitmentPreset? preset;
+  final Commitment? existing;
   final String submitLabel;
 
   @override
@@ -39,12 +53,19 @@ class CommitmentForm extends ConsumerStatefulWidget {
 }
 
 class _CommitmentFormState extends ConsumerState<CommitmentForm> {
-  late final _title = TextEditingController(text: widget.preset?.title);
-  bool _weekly = true;
-  late final Set<int> _days = {...?widget.preset?.days};
-  DateTime _date = DateUtils.dateOnly(DateTime.now());
-  late TimeOfDay _start = widget.preset?.start ?? const TimeOfDay(hour: 9, minute: 0);
-  late TimeOfDay _end = widget.preset?.end ?? const TimeOfDay(hour: 10, minute: 0);
+  late final Commitment? _existing = widget.existing;
+  late final _title = TextEditingController(text: _existing?.title ?? widget.preset?.title);
+  late bool _weekly = _existing == null || _existing.weekdays != null;
+  late final Set<int> _days = {...?_existing?.weekdays, ...?widget.preset?.days};
+  late DateTime _date = _existing == null || _existing.startAt.isBefore(DateTime.now())
+      ? DateUtils.dateOnly(DateTime.now()) // the date picker can't open on a past day
+      : DateUtils.dateOnly(_existing.startAt);
+  late TimeOfDay _start = _existing != null
+      ? TimeOfDay.fromDateTime(_existing.startAt)
+      : widget.preset?.start ?? const TimeOfDay(hour: 9, minute: 0);
+  late TimeOfDay _end = _existing != null
+      ? TimeOfDay.fromDateTime(_existing.endAt)
+      : widget.preset?.end ?? const TimeOfDay(hour: 10, minute: 0);
   bool _busy = false;
   String? _error;
 
@@ -106,16 +127,16 @@ class _CommitmentFormState extends ConsumerState<CommitmentForm> {
     });
     final day = _firstDay;
     final startAt = DateTime(day.year, day.month, day.day, _start.hour, _start.minute);
+    final repo = ref.read(calendarRepositoryProvider);
+    final title = _title.text.trim();
+    final endAt = startAt.add(Duration(minutes: _minutes));
+    final weekdays = _weekly ? (_days.toList()..sort()) : null;
     try {
-      final saved = await ref
-          .read(calendarRepositoryProvider)
-          .create(
-            title: _title.text.trim(),
-            startAt: startAt,
-            endAt: startAt.add(Duration(minutes: _minutes)),
-            weekdays: _weekly ? (_days.toList()..sort()) : null,
-          );
-      ref.invalidate(commitmentsProvider);
+      final existing = _existing;
+      final saved = existing == null
+          ? await repo.create(title: title, startAt: startAt, endAt: endAt, weekdays: weekdays)
+          : await repo.update(existing.id, title: title, startAt: startAt, endAt: endAt, weekdays: weekdays);
+      refreshAfterScheduleChange(ref);
       if (mounted) Navigator.pop(context, saved);
     } on ApiException catch (e) {
       setState(() {
@@ -136,7 +157,7 @@ class _CommitmentFormState extends ConsumerState<CommitmentForm> {
         const FieldLabel('Name'),
         TextField(
           controller: _title,
-          autofocus: widget.preset == null,
+          autofocus: widget.preset == null && _existing == null,
           maxLength: 200,
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.done,

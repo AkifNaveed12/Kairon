@@ -13,16 +13,20 @@ import '../data/timetable_import_repository.dart';
 enum _ImportStage { idle, extracting, review }
 
 /// S05 Timetable image/PDF import & extraction review sheet (`planning.md` §28).
-Future<bool?> showTimetableImportSheet(BuildContext context) => showModalBottomSheet<bool>(
-  context: context,
-  isScrollControlled: true,
-  backgroundColor: AppColors.surface,
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => const SafeArea(child: _TimetableImportSheet()),
-);
+/// [replacePrevious]: the new timetable replaces earlier imported classes (Settings → Update my plan).
+Future<bool?> showTimetableImportSheet(BuildContext context, {bool replacePrevious = false}) =>
+    showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SafeArea(child: _TimetableImportSheet(replacePrevious: replacePrevious)),
+    );
 
 class _TimetableImportSheet extends ConsumerStatefulWidget {
-  const _TimetableImportSheet();
+  const _TimetableImportSheet({this.replacePrevious = false});
+
+  final bool replacePrevious;
 
   @override
   ConsumerState<_TimetableImportSheet> createState() => _TimetableImportSheetState();
@@ -47,7 +51,7 @@ class _TimetableImportSheetState extends ConsumerState<_TimetableImportSheet> {
       _error = null;
     });
     try {
-      final result = await ref.read(timetableImportRepositoryProvider).uploadAndExtract(picked);
+      final result = await ref.read(timetableImportRepositoryProvider).uploadAndExtract(picked, replacePrevious: widget.replacePrevious);
       if (!mounted) return;
       setState(() {
         _importId = result.importId;
@@ -75,8 +79,10 @@ class _TimetableImportSheetState extends ConsumerState<_TimetableImportSheet> {
       _error = null;
     });
     try {
-      await ref.read(timetableImportRepositoryProvider).confirm(id, selected);
-      ref.invalidate(commitmentsProvider);
+      await ref
+          .read(timetableImportRepositoryProvider)
+          .confirm(id, selected, replacePrevious: widget.replacePrevious);
+      refreshAfterScheduleChange(ref);
       if (!mounted) return;
       Navigator.pop(context, true);
     } on ApiException catch (e) {
@@ -152,6 +158,14 @@ class _TimetableImportSheetState extends ConsumerState<_TimetableImportSheet> {
                   textAlign: TextAlign.center,
                   style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary),
                 ),
+                if (widget.replacePrevious) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'When you confirm, this timetable replaces your current classes. Routines stay.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton.icon(
                   onPressed: _pickAndExtract,

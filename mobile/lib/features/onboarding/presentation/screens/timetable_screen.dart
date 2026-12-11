@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/networking/api_client.dart';
@@ -24,7 +25,7 @@ class TimetableScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(calendarRepositoryProvider).delete(c.id);
-      ref.invalidate(commitmentsProvider);
+      refreshAfterScheduleChange(ref);
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -34,6 +35,8 @@ class TimetableScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final commitments = ref.watch(commitmentsProvider);
     final hasAny = commitments.value?.isNotEmpty ?? false;
+    // Opened from Settings → Update my plan: a new upload replaces the current timetable.
+    final replacing = GoRouterState.of(context).uri.queryParameters['replace'] == '1';
     return OnboardingScaffold(
       step: 2,
       title: 'Let’s start with your schedule.',
@@ -60,7 +63,7 @@ class TimetableScreen extends ConsumerWidget {
               Text('Image, PDF, Excel or CSV', style: AppTypography.bodyMd.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: () => showTimetableImportSheet(context),
+                onPressed: () => showTimetableImportSheet(context, replacePrevious: replacing),
                 icon: const Icon(Symbols.upload, size: 20),
                 label: const Text('Import timetable'),
               ),
@@ -77,7 +80,12 @@ class TimetableScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         ...switch (commitments) {
           AsyncData(:final value) => [
-            for (final c in value) CommitmentRow(commitment: c, onRemove: () => _remove(context, ref, c)),
+            for (final c in value)
+              CommitmentRow(
+                commitment: c,
+                onRemove: () => _remove(context, ref, c),
+                onEdit: () => showCommitmentSheet(context, existing: c),
+              ),
             if (value.isNotEmpty) const SizedBox(height: AppSpacing.sm),
           ],
           AsyncError() => [

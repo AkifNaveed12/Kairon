@@ -397,7 +397,9 @@ class ApiGoalsRepository implements GoalsRepository {
   ) {
     if (roadmap == null) return goal;
     final id = roadmap['id'] as String;
-    return withSteps(goal, stepsFromApi(itemsByRoadmap[id]!), roadmapId: id, roadmapTitle: roadmap['title'] as String);
+    // A roadmap saved from a description alone ("Add roadmap") has no items; it must not fail the whole list.
+    final items = itemsByRoadmap[id] ?? const <Map<String, dynamic>>[];
+    return withSteps(goal, stepsFromApi(items), roadmapId: id, roadmapTitle: roadmap['title'] as String);
   }
 
   @override

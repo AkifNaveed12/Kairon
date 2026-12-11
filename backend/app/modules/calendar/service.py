@@ -139,7 +139,8 @@ async def update_event(db: AsyncSession, user_id: UUID, event_id: UUID, body: Ca
     version = changes.pop("version", None)
     if version is not None and version != event.version:
         raise AppError(409, "VERSION_CONFLICT", "This event changed elsewhere. Refresh and try again.")
-    if event.source != "manual" and changes.keys() - {"is_fixed"}:
+    timetable_class = event.source == "import" and (event.external_id or "").startswith("timetable:")
+    if event.source != "manual" and not timetable_class and changes.keys() - {"is_fixed"}:
         raise AppError(409, "PROVIDER_OWNED", "Edit this event in its source calendar.")
     for key in ("title", "start_at", "end_at", "timezone", "is_fixed"):
         if key in changes and changes[key] is None:

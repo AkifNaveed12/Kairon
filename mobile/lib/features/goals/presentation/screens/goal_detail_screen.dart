@@ -21,8 +21,21 @@ import '../widgets/step_sheet.dart';
 import '../widgets/weekly_target_sheet.dart';
 import '../../data/weekly_targets_repository.dart';
 import '../../../resources/presentation/link_sheet.dart';
+import '../../../resources/presentation/resource_import_sheet.dart';
+import '../../../roadmaps/presentation/roadmap_proposal_sheet.dart';
 import '../../../resources/presentation/youtube_sheet.dart';
 import '../../../../shared/widgets/open_link.dart';
+
+/// AI roadmap from text, voice, a PDF/image or a link. A goal shows one roadmap, so the new one replaces the old.
+Future<void> _generateRoadmap(BuildContext context, WidgetRef ref, GoalItem goal) async {
+  final applied = await showRoadmapProposalSheet(context, goalId: goal.id, goalTitle: goal.title);
+  if (applied == null || !context.mounted) return;
+  final old = goal.roadmapId;
+  if (old != null && old != applied.roadmapId) {
+    await runGuarded(context, () => ref.read(goalsRepositoryProvider).deleteRoadmap(old));
+  }
+  ref.invalidate(goalsProvider);
+}
 
 /// S15 — Goal detail & Roadmap progression (DESIGN.md §14 S15).
 class GoalDetailScreen extends ConsumerWidget {
@@ -99,7 +112,16 @@ class GoalDetailScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _generateRoadmap(context, ref, goal),
+              style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: EdgeInsets.zero),
+              icon: const Icon(Symbols.auto_awesome, size: 18),
+              label: Text(goal.roadmapId == null ? 'Create roadmap with AI' : 'Replace roadmap with AI'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           if (goal.steps.isEmpty)
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
@@ -135,6 +157,15 @@ class GoalDetailScreen extends ConsumerWidget {
                   ),
                   style: TextButton.styleFrom(foregroundColor: AppColors.accent),
                   child: const Text('Add link'),
+                ),
+                IconButton(
+                  tooltip: 'Import links or bookmarks',
+                  onPressed: () async {
+                    final result = await showResourceImportSheet(context, goalId: goal.id);
+                    if (result != null) ref.invalidate(goalsProvider);
+                  },
+                  color: AppColors.accent,
+                  icon: const Icon(Symbols.playlist_add),
                 ),
                 IconButton(
                   tooltip: 'Find on YouTube',

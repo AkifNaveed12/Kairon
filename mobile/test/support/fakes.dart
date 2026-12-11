@@ -137,6 +137,19 @@ class FakeCalendarRepository implements CalendarRepository {
   }
 
   @override
+  Future<Commitment> update(
+    String id, {
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+    List<int>? weekdays,
+  }) async {
+    final c = Commitment(id: id, title: title, startAt: startAt, endAt: endAt, weekdays: weekdays);
+    items[items.indexWhere((e) => e.id == id)] = c;
+    return c;
+  }
+
+  @override
   Future<void> delete(String id) async => items.removeWhere((c) => c.id == id);
 }
 

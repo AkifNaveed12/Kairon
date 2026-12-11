@@ -123,6 +123,7 @@ async def _execute_job(
             import_id,
             storage=storage or get_storage_client(),
             router=ai_router or get_model_router(),
+            replace_previous=bool(payload.get("replace_previous")),
         )
     if job.type == "roadmap.extract":
         return await roadmap_service.extract_roadmap_job(

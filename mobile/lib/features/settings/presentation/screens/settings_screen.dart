@@ -26,6 +26,7 @@ import '../widgets/google_calendar_sheet.dart';
 import '../../../analytics/presentation/analytics_sheet.dart';
 import '../../../notifications/presentation/notifications_sheet.dart';
 import '../../../personalization/presentation/personalization_sheet.dart';
+import '../../../plan/presentation/widgets/reschedule_sheet.dart';
 import '../widgets/notion_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
 import '../widgets/youtube_key_sheet.dart';
@@ -125,6 +126,43 @@ class SettingsScreen extends ConsumerWidget {
                   AuthProvider.email => 'Email',
                   null => '—',
                 },
+              ),
+            ],
+          ),
+          // Everything set up during sign-up can be changed here; the server re-plans after each change.
+          _Section(
+            title: 'Update my plan',
+            rows: [
+              _Row(
+                icon: Symbols.calendar_month,
+                title: 'Timetable',
+                value: 'Upload a new one or edit classes',
+                onTap: () => context.push('${AppRoutes.onboardingTimetable}?edit=1&replace=1'),
+              ),
+              _Row(
+                icon: Symbols.routine,
+                title: 'Daily routines & sleep',
+                value: 'Dinner, gym, bedtime and other fixed times',
+                onTap: () => context.push('${AppRoutes.onboardingRoutine}?edit=1'),
+              ),
+              _Row(
+                icon: Symbols.flag,
+                title: 'Goals & roadmaps',
+                value: 'Add, change or import',
+                onTap: () => context.go(AppRoutes.goals),
+              ),
+              _Row(
+                icon: Symbols.autorenew,
+                title: 'Rebuild my plan',
+                value: 'Re-plan upcoming sessions around every change',
+                onTap: () => showHorizonRescheduleSheet(
+                  context,
+                  ref,
+                  title: 'Rebuild my plan',
+                  intro:
+                      'Re-plans all upcoming sessions around your current timetable, routines and goals. '
+                      'Completed work, fixed times and locked sessions stay as they are.',
+                ),
               ),
             ],
           ),

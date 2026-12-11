@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Header, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, Header, Request, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import CurrentUser
@@ -31,12 +31,15 @@ async def start_timetable_import(
     background_tasks: BackgroundTasks,
     response: Response,
     file: UploadFile | None = File(default=None),
+    replace: bool = Form(default=False),
     user: CurrentUser = Writes,
     storage: PrivateStorageClient = StorageDep,
     ai_router: ModelRouter = RouterDep,
 ) -> TimetableImportOut:
     async with get_sessionmaker().begin() as db:
-        out = await service.start_import_from_upload(db, user.id, upload=file, storage=storage)
+        out = await service.start_import_from_upload(
+            db, user.id, upload=file, storage=storage, replace_previous=replace
+        )
     if out.status == "processing" and out.job_id is not None:
         response.status_code = 202
         background_tasks.add_task(process_job_in_background, out.job_id, storage=storage, ai_router=ai_router)

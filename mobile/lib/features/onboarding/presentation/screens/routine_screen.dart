@@ -85,7 +85,7 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(calendarRepositoryProvider).delete(c.id);
-      ref.invalidate(commitmentsProvider);
+      refreshAfterScheduleChange(ref);
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -98,6 +98,7 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
       final ok = await runGuarded(context, () async {
         await ref.read(profileRepositoryProvider).update(preferences: next);
         ref.invalidate(profileProvider);
+        refreshAfterScheduleChange(ref); // the server re-planned around the new sleep window
       });
       if (!mounted) return;
       setState(() => _saving = false);
@@ -179,7 +180,12 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        for (final r in routines) CommitmentRow(commitment: r, onRemove: () => _remove(r)),
+        for (final r in routines)
+          CommitmentRow(
+            commitment: r,
+            onRemove: () => _remove(r),
+            onEdit: () => showCommitmentSheet(context, existing: r, routine: true),
+          ),
         OutlinedButton.icon(
           onPressed: () => showCommitmentSheet(context, routine: true),
           icon: const Icon(Symbols.add, size: 20),

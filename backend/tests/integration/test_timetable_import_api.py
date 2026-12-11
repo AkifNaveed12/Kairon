@@ -251,3 +251,107 @@ async def test_timetable_import_security_dedupe_conflicts_and_confirm(
             assert await conn.fetchval("select count(*) from public.timetable_imports where user_id = $1", a.id) == 0
     finally:
         await conn.close()
+
+
+async def test_new_timetable_replaces_the_old_one_and_keeps_routines(
+    api: AsyncClient, users: tuple[TestUser, TestUser]
+) -> None:
+    """Re-uploading a timetable from "Update my plan": old imported classes go, manual routines stay."""
+    a, _ = users
+    storage = _MemoryStorage()
+    assert isinstance(api._transport, ASGITransport)
+    target_app = api._transport.app
+    assert isinstance(target_app, FastAPI)
+    target_app.dependency_overrides[get_storage_client] = lambda: storage
+    await api.patch("/api/v1/profile", headers=a.headers, json={"timezone": "UTC"})
+
+    def router_for(events: list[dict[str, object]]) -> ModelRouter:
+        return ModelRouter(
+            stt_provider=None,
+            primary_llm=None,
+            fallback_llm=_StubVision(json.dumps({"events": events})),
+            fast_model="none",
+            fallback_model="gemini-vision-test",
+        )
+
+    async def import_and_confirm(tag: bytes, events: list[dict[str, object]], *, replace: bool) -> dict[str, object]:
+        target_app.dependency_overrides[get_model_router] = lambda: router_for(events)
+        start = await api.post(
+            "/api/v1/timetable/import",
+            headers=a.headers,
+            data={"replace": "true"} if replace else {},
+            files={"file": ("week.png", _png_bytes(tag), "image/png")},
+        )
+        assert start.status_code == 202, start.text
+        imp_id = start.json()["import_id"]
+        reviewed = (await api.get(f"/api/v1/timetable/imports/{imp_id}", headers=a.headers)).json()
+        assert reviewed["status"] == "review_required", reviewed
+        body: dict[str, object] = {"event_ids": [e["id"] for e in reviewed["events"] if e["status"] == "ok"]}
+        if replace:
+            body["replace_previous"] = True
+        conf = await api.post(f"/api/v1/timetable/imports/{imp_id}/confirm", headers=a.headers, json=body)
+        return {"review": reviewed, "confirm": conf}
+
+    old_week = [
+        {"title": "Old Physics", "weekday": 2, "start_time": "09:00", "end_time": "10:30"},
+        {"title": "Old Chemistry", "weekday": 5, "start_time": "11:00", "end_time": "12:00"},
+    ]
+    new_week = [
+        {"title": "New Physics", "weekday": 2, "start_time": "09:30", "end_time": "11:00"},  # overlaps Old Physics
+        {"title": "New Maths", "weekday": 4, "start_time": "14:00", "end_time": "15:00"},
+    ]
+    try:
+        first = await import_and_confirm(b"OLD", old_week, replace=False)
+        assert first["confirm"].status_code == 200, first["confirm"].text  # type: ignore[attr-defined]
+
+        now = datetime.now(UTC)
+        dinner = datetime(now.year, now.month, now.day, 20, 0, tzinfo=UTC) + timedelta(days=1)
+        routine = await api.post(
+            "/api/v1/calendar/events",
+            headers=a.headers,
+            json={
+                "title": "Dinner",
+                "start_at": dinner.isoformat(),
+                "end_at": (dinner + timedelta(minutes=30)).isoformat(),
+                "timezone": "UTC",
+                "recurrence_weekdays": [1, 2, 3, 4, 5, 6, 7],
+                "is_fixed": True,
+            },
+        )
+        assert routine.status_code == 201, routine.text
+
+        # Without replace, the overlapping class is flagged and left out (onboarding behaviour, unchanged).
+        kept = await import_and_confirm(b"NEW-KEEP", new_week, replace=False)
+        flagged = {e["title"]: e["status"] for e in kept["review"]["events"]}  # type: ignore[index]
+        assert flagged == {"New Physics": "conflict", "New Maths": "ok"}
+
+        # With replace, nothing is flagged against the old timetable, and confirming swaps it out.
+        swapped = await import_and_confirm(b"NEW-REPLACE", new_week, replace=True)
+        assert {e["status"] for e in swapped["review"]["events"]} == {"ok"}, swapped["review"]  # type: ignore[index]
+        assert swapped["confirm"].status_code == 200, swapped["confirm"].text  # type: ignore[attr-defined]
+        assert swapped["confirm"].json()["created_count"] == 2  # type: ignore[attr-defined]
+
+        listed = await api.get("/api/v1/calendar/events", headers=a.headers, params={"fixed": True, "limit": 100})
+        titles = {e["title"] for e in listed.json()["items"]}
+        assert {"Dinner", "New Maths", "New Physics"} <= titles  # the routine survives the swap
+        assert not titles & {"Old Physics", "Old Chemistry", "Algorithms Lab"}  # every earlier imported class is gone
+
+        # Imported classes can now be edited in the app (they used to be locked like Google Calendar events).
+        maths = next(e for e in listed.json()["items"] if e["title"] == "New Maths")
+        moved = await api.patch(
+            f"/api/v1/calendar/events/{maths['id']}", headers=a.headers, json={"title": "New Maths (Room 2)"}
+        )
+        assert moved.status_code == 200, moved.text
+        routine_id = routine.json()["id"]
+        dinner_moved = await api.patch(
+            f"/api/v1/calendar/events/{routine_id}",
+            headers=a.headers,
+            json={
+                "start_at": (dinner + timedelta(hours=1)).isoformat(),
+                "end_at": (dinner + timedelta(hours=1, minutes=30)).isoformat(),
+            },
+        )
+        assert dinner_moved.status_code == 200, dinner_moved.text
+    finally:
+        target_app.dependency_overrides.pop(get_storage_client, None)
+        target_app.dependency_overrides.pop(get_model_router, None)

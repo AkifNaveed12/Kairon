@@ -145,8 +145,9 @@ class TimetableImportResult {
 }
 
 abstract interface class TimetableImportRepository {
-  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file);
-  Future<void> confirm(String importId, List<ExtractedClassItem> selected);
+  /// [replacePrevious]: this timetable replaces the classes of earlier imports (routines and manual entries stay).
+  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file, {bool replacePrevious = false});
+  Future<void> confirm(String importId, List<ExtractedClassItem> selected, {bool replacePrevious = false});
   Future<void> reject(String importId);
 }
 
@@ -167,7 +168,8 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
       'tt-${DateTime.now().microsecondsSinceEpoch}-${_rand.nextInt(1 << 20).toRadixString(16)}';
 
   @override
-  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file) => _guard(() async {
+  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file, {bool replacePrevious = false}) =>
+      _guard(() async {
     final parts = file.mimeType.split('/');
     final form = FormData.fromMap({
       'file': MultipartFile.fromBytes(
@@ -175,6 +177,7 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
         filename: file.filename,
         contentType: DioMediaType(parts[0], parts[1]),
       ),
+      if (replacePrevious) 'replace': 'true',
     });
     final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form, options: fileUploadOptions());
     var current = TimetableImportResult.fromJson(startRes.data!);
@@ -199,11 +202,15 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
   });
 
   @override
-  Future<void> confirm(String importId, List<ExtractedClassItem> selected) => _guard(() async {
+  Future<void> confirm(String importId, List<ExtractedClassItem> selected, {bool replacePrevious = false}) =>
+      _guard(() async {
     await _api.post<void>(
       '/timetable/imports/$importId/confirm',
       options: Options(headers: {'Idempotency-Key': _idempotencyKey()}),
-      data: {'events': [for (final item in selected) item.toConfirmJson()]},
+      data: {
+        'events': [for (final item in selected) item.toConfirmJson()],
+        if (replacePrevious) 'replace_previous': true,
+      },
     );
   });
 
