@@ -584,7 +584,8 @@ class _Track extends StatelessWidget {
               width: ((bar.endMin - bar.startMin) * pxPerMin).clamp(3, double.infinity),
               top: inset,
               bottom: inset,
-              child: _Bar(bar: bar, compact: compact),
+              // Too narrow for icon + text: the title lives in semantics and the detail sheet.
+              child: _Bar(bar: bar, compact: compact || (bar.endMin - bar.startMin) * pxPerMin < 40),
             ),
           if (nowMin != null && nowMin! >= 0 && nowMin! < 1440)
             Positioned(
