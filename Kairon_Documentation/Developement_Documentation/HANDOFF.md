@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Updated:** 2026-12-08 (release-readiness Phases 1–10 done; GitHub release `v0.2.0`) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** backend 1–29 complete; release-readiness checklist 1–10 done, physical-device sign-off pending · **Latest release:** `v0.2.0` (build 3, tag on `1be7b2b`)
+**Written:** 2026-12-05 · **Updated:** 2026-12-11 (release `v0.3.0`; marketing website live at https://getkairon.vercel.app) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** backend 1–29 complete; release-readiness checklist 1–10 done, physical-device sign-off pending · **Latest release:** `v0.3.0` (build 4) · **Website:** https://getkairon.vercel.app (`website/`)
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -27,7 +27,8 @@ Non-negotiable product rules (from `idea.md`):
 | AI | Gemini (structured extraction, vision) + Groq (fast LLM, Whisper speech-to-text) |
 | Automation | n8n (triggers jobs only; no business logic) |
 | Notifications | **Supabase only — no Firebase** (in-app + local device reminders) |
-| Distribution | Private Android APK → Google Play later |
+| Distribution | Signed Android APK on GitHub Releases → Google Play later |
+| Marketing website | Next.js 16 static export + GSAP/Framer Motion/Lenis (`website/`), hosted on Vercel at https://getkairon.vercel.app |
 
 ---
 
@@ -41,6 +42,8 @@ All under `Kairon_Documentation/`.
 | `../context.md` (repo root) | **First** | Chronological change log; newest entries at the bottom |
 | `Developement_Documentation/PROGRESS.md` | **First** | What is built, what is fake, % progress |
 | `Developement_Documentation/planning.md` | **Before any backend work** | Backend-only roadmap. §8 status, §9 decisions B1–B12, §10 folder structure, §11 env/secrets, §12 auth & session design, §13 API/schema gaps, §14 per-phase rules, §15 phase list, §16–§44 phases, §46–§53 git/commit/PR/clean-code rules |
+| `../PRODUCT.md` (repo root) | Website / design-tool work | Product truth for marketing and design tools: users, positioning, capabilities, allowed claims, principles |
+| `../website/README.md` + `../.impeccable/surfaces/website.md` | Any website change | How to run/build/deploy the site; the page brief and its direction contract |
 | `Developement_Documentation/idea.md` | Product questions | Product + architecture baseline; everything else is subordinate to it |
 | `Developement_Documentation/DESIGN.md` | Any UI work | Design system v2 (tokens, components, every screen spec, Wave 2 list) |
 | `Developement_Documentation/architecture.md` | Backend design | Layers, auth, scheduler, AI, jobs, security, scaling |
@@ -69,7 +72,7 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 | Env templates & CI | ✅ `backend/.env.example`, `mobile/env/example.json`, `.github/workflows/ci.yml` |
 | Backend & Release roadmap | ✅ `planning.md` Phases 1–29 complete (`v0.29.0` / tag `v0.1.0`) |
 | Release-readiness checklist (Phases 1–10) | ✅ Render live, Supabase verified, OAuth handoff, integrations audit, user-journey test (Phase 8), permanent release signing (Phase 9), GitHub release `v0.2.0` (Phase 10). Open: physical-device sign-off, release Android OAuth client |
-| Marketing website (2026-12-11) | ✅ `website/` (Next.js static export, GSAP + Framer Motion + Lenis + React Bits), live at https://getkairon.vercel.app (Vercel project `kairon`, CLI deploys only — `kairon` and `kairon-app` subdomains were taken). Real v0.3.0 screens + screen recording, APK download from the GitHub release, SEO files (`robots.txt`, `sitemap.xml`, `llms.txt`, OG image, JSON-LD). Independent of `mobile/` and `backend/`; see `website/README.md` |
+| Marketing website (2026-12-11) | ✅ `website/` live at https://getkairon.vercel.app — full details in §3.4 |
 | Weekly compensation & integrations (2026-12-11) | ✅ Hours/week per goal with same-week compensation (weekend-heavy, optional ≤ 1 h past bedtime), onboarding step "Your daily rhythm", Gantt Timetable (`/plan/timetable`), paste-a-key Notion/GitHub/YouTube + shared Notion demo workspace, read-only Google Calendar via secret iCal link, faster splash and tab switches |
 | Post-Phase-8 features (2026-12-08) | ✅ Quick add, Plan Month calendar, Edit profile (photo/name/email), Privacy/Terms/Export, Edit goal + archive, manual roadmap builder, missed-session auto catch-up (`POST /schedule/catch-up`), avatar API (`/profile/avatar`) |
 
@@ -103,6 +106,7 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 ### 3.3 Verification state
 
+- **Marketing website (2026-12-11):** `npm run build` clean (TypeScript strict); impeccable detector: only intentional notes left (cream canvas = DESIGN.md, FAQ ruled list); captures at 1440×900 and 390×844 (full page) reviewed; headless Edge over CDP: chapters 1/4/6 activate and swap to `plan`/`replan`/`integrations`, video plays when scrolled into view (100.3 s) and stays paused under reduced motion; hero phone fully visible when scrolled. Live: `/`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/og.png`, `/icon.png`, video and screens return 200; canonical and `og:image` correct; the APK link returns `200`, `Content-Length: 65941973`, `attachment; filename=kairon-v0.3.0.apk`.
 - **Weekly compensation & integrations (2026-12-11, `feat/weekly-compensation`):** `225` backend unit/security/contract/E2E tests, ruff + mypy (`167` files) clean; live suites pass: weekly compensation, integration tokens, Google iCal (public PK holidays feed), catch-up, goals, rescheduling, scheduler, GitHub/Google/Notion/YouTube, weekly targets, student week (made date-independent: it assumed a Monday run). `flutter analyze` clean, `75` Flutter tests. Emulator against a local API with a seeded BSE-5B account (`kairon-demo-bse5b@example.com`, classes + dinner/parents/personal routines, sleep 01:00–07:30, bedtime extension 1 h, FastAPI 10 h/week): Fri–Sun absorb the 600 min, next week ~70 min/day after classes; Timetable week/month, bar detail sheet, filters; Notion demo workspace connect + sync; session reminders scheduled (`dumpsys alarm`). Fixed on device: 30-min bars overflowed (labels now hidden under 40 px).
 
 - **Post-Phase-8 features + release (2026-12-08, `feat/phase6-7-oauth-integrations` → `main` `1be7b2b`, tag `v0.2.0`):** `flutter analyze` clean, `72` Flutter tests (6 new in `test/features/workspace/new_features_test.dart`), `192` backend unit tests, ruff + mypy clean; `test_profile_avatar_api.py` and `test_catch_up_api.py` pass against real Supabase. Emulator: Today/Week/Month/Settings/Edit profile against a local API; found and fixed missed sessions showing as NOW (client now maps `missed`). Render redeployed from `main`; `/schedule/catch-up` and `/profile/avatar` live (401 unauthenticated). Release APK signed with the release key (`keytool -printcert` → `CN=Kairon, O=Kairon`), installs and launches on the emulator.
@@ -121,6 +125,55 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 - **Backend (Phase 29, `v0.29.0`):** `uv run ruff check app scripts tests` clean, `uv run ruff format --check app scripts tests` (`225` files) clean, `uv run mypy app scripts/smoke_check.py` (`165` files, `0` issues), `uv run pytest -q tests/unit tests/security tests/contract tests/e2e` (`196 passed`), `uvx pip-audit` (`0` vulnerabilities), live `scripts/smoke_check.py` against `uvicorn` + Supabase (`health`, `ready`, `auth_guard`), and live Supabase cross-phase suites (`analytics`, `personalization`, `performance`, `rescheduling`, `internal_triggers`, `scheduler`, `profile`).
 - **Mobile & Web (Phase 29):** `flutter analyze` (`0` issues), `flutter test` (`55` tests passing including Phase 28 `360dp`/`412dp @ 1.3x`, reduced motion, semantics, and Retry recovery), `flutter build web --release --dart-define-from-file=env/example.json` (`Built build\web`). Android APK release build stopped at missing local `NDK 28.2.13676358` in `D:\Android\Sdk`.
+
+### 3.4 Marketing website (`website/`)
+
+**Live:** https://getkairon.vercel.app (also `kairon-psi.vercel.app`). `kairon.vercel.app` and `kairon-app.vercel.app` belong to other Vercel accounts, so `getkairon` (the user's third choice) is the public domain. Vercel project `kairon` in team `akifnaveed12s-projects` (CLI logged in as `akifnaveed12`). The site never calls the API and shares no code with `mobile/` or `backend/`; it only copies fonts and logos from `mobile/assets`.
+
+**Stack:** Next.js 16.5 App Router + TypeScript, `output: "export"` (plain static files in `out/`), `images.unoptimized`. Motion: GSAP 3 + ScrollTrigger, `@gsap/react`, Framer Motion 12, Lenis (driven by the GSAP ticker so smooth scroll and ScrollTrigger share one clock). React Bits components (SplitText, ScrollReveal, Magnet) were copied verbatim from `https://reactbits.dev/r/<Name>-TS-CSS.json` into `src/components/reactbits/` — edit them like our own code. Node 22 (`engines`). Note `website/AGENTS.md`: this Next.js version differs from older training data; read `node_modules/next/dist/docs/` before changing framework APIs.
+
+**Run / build / deploy** (from `website/`):
+
+| Task | Command |
+|---|---|
+| Install | `npm install` |
+| Dev server | `npm run dev` → http://localhost:3000 |
+| Static build | `npm run build` → `out/` (`npx serve out` to preview the real export) |
+| Deploy production | `vercel deploy --prod --yes` (uploads `website/` only; Vercel builds it) |
+
+The Vercel Git integration is **disconnected on purpose** (`vercel git disconnect`): it had linked the repo with root directory `.`, which would fail a build on every push to `main`. If you want push-to-deploy, reconnect it in the Vercel dashboard **and** set Root Directory = `website`. `.vercel/` and `.env.local` (Vercel OIDC token) are gitignored.
+
+**Page structure** (`src/app/page.tsx` → `src/components/`):
+
+| Section | Component | Notes |
+|---|---|---|
+| Header | `Nav.tsx` | Anchor links, "Get the APK"; becomes solid `--canvas` + shadow after 8 px of scroll |
+| Hero | `Hero.tsx` | h1 = two SplitText lines; Magnet on the primary button; Framer `useScroll` straightens the tilted phone; two decorative facts (`aria-hidden`) |
+| Problem | `Story.tsx` | ScrollReveal h2 (words un-blur on scroll) + three scraps from the real BSE-5B week |
+| How it works | `Chapters.tsx` | **Signature interaction.** CSS `position: sticky` phone + six chapters; an IntersectionObserver picks the active chapter (`-48%` band desktop, `-62%/-30%` mobile); `AnimatePresence` swaps the screenshot with a clip-path wipe; progress rail via `useScroll` + spring. Edit the `chapters` array to change copy/screens |
+| Loop | `Loop.tsx` | Dark band; ScrollTrigger scrubs the line and lights steps; vertical on mobile |
+| Features | `Features.tsx` | Ruled list (not cards) — 8 items, each claim checked against the app |
+| Demo | `Demo.tsx` | `preload="none"`, plays only while ≥35 % visible, never autoplays with reduced motion, explicit Play/Pause button |
+| Install | `Install.tsx` | Values from `src/lib/site.ts` `RELEASE`; SHA-256 copy button with fallback |
+| FAQ | `Faq.tsx` | `faqs` array also feeds the `FAQPage` JSON-LD in `page.tsx` |
+| Closing + footer | `Closing.tsx` | CTA, links, "Free to use, source public on GitHub. Android only for now." |
+
+Shared: `Phone.tsx` (device frame, `--w` sets width, 9:19.5), `Icons.tsx` (hand-drawn 24 px outline icons, 1.75 stroke), `SmoothScroll.tsx`, `src/lib/site.ts` (`SITE_URL`, `REPO_URL`, `RELEASE`).
+
+**Design:** inherits DESIGN.md tokens (canvas `#FAF8F4`, surface `#FFFEFC`, espresso `#171513`, terracotta, sage only for done, dark Focus band `#171513`), Hanken Grotesk 400–700, radii 12/16, no gradients/glass/glow. Deliberate deviation: button fills and small accent text use `#A85F33` (`--accent-strong`) for AA contrast with white; `#C97B4A` stays for dots, rails and large marks. Motion grammar: one ease `cubic-bezier(0.16,1,0.3,1)`, 600–900 ms; everything respects `prefers-reduced-motion` (Lenis off, reveals render final state, video doesn't autoplay). Browser surfaces are themed (selection, focus ring, scrollbar, caret). Direction contract: `.impeccable/surfaces/website.md`.
+
+**Assets and how to recapture them:**
+- `public/screens/*.webp` (720 px): `plan`, `timetable-week`, `today`, `replan`, `timetable-month`, `integrations`. Source PNGs live in `website/assets-src/` (gitignored). Recipe: install the release APK on `emulator-5554`, sign in as the demo account, enable status-bar demo mode (`settings put global sysui_demo_allowed 1`, `am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941`), `adb exec-out screencap -p`, convert with sharp (`resize(720).webp({quality: 82})`), then exit demo mode.
+- `public/media/kairon-demo.mp4`: 100 s, 720×1600, 5.8 MB, one take with `adb shell screenrecord --size 720x1600 --bit-rate 3000000`. Before recording: `pm clear com.kairon.kairon` (signs out locally only), `pm grant com.kairon.kairon android.permission.POST_NOTIFICATIONS`, set `settings put secure autofill_service null` (restore the saved value after — default `com.google.android.gms/.autofill.service.AutofillService`), launch with `monkey -p com.kairon.kairon 1`, and **assert `dumpsys activity activities | grep topResumedActivity` shows `com.kairon.kairon`**. Always review frames before shipping (no ffmpeg on this PC; render a contact sheet by seeking the video in headless Edge).
+- `public/og.png`: 1200×630 capture of the hero. `public/kairon-emblem.svg`, `src/app/icon.png`, `src/app/apple-icon.png` come from `mobile/assets`.
+
+**SEO:** title "Kairon: adaptive study planner for Android", description, keywords, canonical `/`, OG/Twitter (`/og.png`), `SoftwareApplication` + `FAQPage` JSON-LD, `public/robots.txt` (allow all + sitemap), `public/sitemap.xml` (single URL), `public/llms.txt` (product summary, APK + checksum, feature list). All use `https://getkairon.vercel.app`; if the domain changes, update `src/lib/site.ts` and those three files.
+
+**Claims policy:** only "free", "Android 7.0+ / Android only for now", "source public on GitHub", and features the app really has. Never "open source" (the repo has no LICENSE), no user counts, ratings, testimonials, press, or team credits (not confirmed by the user).
+
+**On a new app release:** update `RELEASE` in `src/lib/site.ts` (version, date, APK URL, notes URL, size, SHA-256), the "What's new" list in `Install.tsx`, the download block in `public/llms.txt`, `lastmod` in `public/sitemap.xml`, `softwareVersion` comes from `RELEASE`; re-capture screens/video if the UI changed; `npm run build && vercel deploy --prod --yes`.
+
+**Open / nice-to-have:** onboarding and timetable-import screens aren't captured (described in text only); the video's Timetable segment opens Planning preferences instead of a bar's detail sheet (coordinate tap); the demo email `kairon-demo-bse5b@example.com` is visible in the video (password masked); no custom domain; no analytics (deliberately none).
 
 ---
 
@@ -309,6 +362,11 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 | AI model ids get retired upstream | Defaults live in `app/core/config.py` (`ai_fast_model`, `ai_gemini_model`); override with `AI_FAST_MODEL` / `AI_GEMINI_MODEL` in `.env`. A rejected model shows as `AI provider rejected request: 404 …` in the API log. |
 | `backend/.env` lines 22–31 do not parse (python-dotenv warning) | Probably a pasted multi-line `GEMINI_CURL` command; harmless but the user should delete it |
 | Teammate's agent files `.agent/`, `.agents/` and `skills-lock.json` are committed at the repo root | Tooling from the teammate; leave as is |
+| Website deploys don't happen on push | By design: Vercel Git integration disconnected; run `vercel deploy --prod --yes` in `website/` (see §3.4) |
+| `kairon.vercel.app` is not ours | Owned by another Vercel account; the site is `getkairon.vercel.app` |
+| Headless Chrome/Edge reports `prefers-reduced-motion: reduce` | Website tests in headless browsers must emulate `no-preference` (CDP `Emulation.setEmulatedMedia`) or the video/animations look "broken" |
+| `adb` text taps hit headings ("Sign in" matches "Sign in with email") | Tap by coordinates: Sign in `540,1358`, Allow notifications `540,1314`, Get started `540,1846`, Continue with email `540,1600`; bottom nav y = 2253 (x 108/324/540/756/972) |
+| Emulator recordings can capture the wrong app | Assert `topResumedActivity` is `com.kairon.kairon` before `screenrecord`; Google Password Manager / notification prompts appear after `pm clear` (see §3.4) |
 
 ---
 
@@ -325,5 +383,6 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 9. **Phase 14 (`384157f` on `main`):** `ai_proposals` constraint extension, `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL sanitization, atomic confirm), `POST /ai/assistant`, and S07 AI Roadmap Proposal & Import sheet (`115` backend tests, `30` Flutter tests).
 10. **Phase 15 (`feature/google-calendar` → `test`):** `integrations` + Fernet `integration_tokens` + `calendar_export_mappings` migration, PKCE/signed `state`, `GoogleCalendarPort` cursor sync/outage/revocation isolation, idempotent export, and Settings Google Calendar UI (`89` unit + `31` Flutter tests + web build; live Auth HTTPS test awaits `*.supabase.co:443` network connectivity).
 11. **Release-readiness track (2026-12-08):** checklist Phases 1–10 — Render deploy, Supabase verification, Google OAuth handoff, integrations audit, user-journey test, then the team's bug reports (manual roadmap, Quick add, Month calendar, Edit profile, legal pages, goal edit, missed-session catch-up), permanent release signing, and GitHub release `v0.2.0`.
+12. **Release `v0.3.0` + website (2026-12-11):** weekly-target compensation, integration keys, iCal import, routine onboarding, Timetable chart; CI pinned to Flutter 3.44.1; GitHub release `v0.3.0`; marketing website `website/` deployed to https://getkairon.vercel.app (real screens, real recording, APK install section, SEO files).
 
 Details of each step: `context.md`.
