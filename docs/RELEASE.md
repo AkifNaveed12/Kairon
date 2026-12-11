@@ -51,6 +51,7 @@ Bump `version:` in `pubspec.yaml` (name+build) for every release; the build numb
 | Version | SHA-256 of APK | Emulator | Physical device | Published |
 |---|---|---|---|---|
 | 0.2.0+3 | `f3dffc14e2effb7037acbbb6212a2cd7d9229e10f2cfb95ac30651cd47fbfd08` | installs, launches (API 36) | in progress | GitHub v0.2.0 (2026-12-08), asset checksum re-verified |
+| 0.3.0+4 | `15c2b89794a33ca96a331a25be112ac9cbc9b54d497d8e512016458321f70ee0` | installs, launches, sign-in + Today + Timetable against Render (API 36) | pending | GitHub v0.3.0 (2026-12-11), release by Akif |
 
 minSdk 24 (Android 7.0), targetSdk 36. Permissions: INTERNET, RECORD_AUDIO (voice input), notifications/boot
 (reminders). Release network config is HTTPS-only.
