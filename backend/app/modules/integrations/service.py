@@ -106,6 +106,33 @@ async def start_google_connect(db: AsyncSession, user_id: UUID, *, adapter: Goog
     return OAuthConnectOut(authorization_url=auth_url, state=state)
 
 
+PASTED = "token"  # scopes marker: the user pasted this key, so never "revoke" it through our OAuth app
+
+
+async def connect_with_token(
+    db: AsyncSession, user_id: UUID, provider: str, token: str, account: str | None
+) -> IntegrationOut:
+    """Store a key the provider already accepted (checked by the caller) exactly where OAuth tokens live."""
+    integration = await _get_or_create_integration(db, user_id, provider)
+    await _store_tokens(db, integration, OAuthTokenBundle(token, None, None, []))
+    integration.status, integration.scopes, integration.last_error = "connected", [PASTED], None
+    integration.external_account_id = account
+    await db.flush()
+    return IntegrationOut(provider=provider, status="connected", external_account_id=account)
+
+
+async def user_token(db: AsyncSession, user_id: UUID, provider: str) -> str | None:
+    """The user's own connected key for a provider, if they pasted one."""
+    row = (
+        await db.execute(
+            select(IntegrationToken.encrypted_access_token)
+            .join(Integration, Integration.id == IntegrationToken.integration_id)
+            .where(Integration.user_id == user_id, Integration.provider == provider, Integration.status == "connected")
+        )
+    ).scalar_one_or_none()
+    return decrypt_token(row) if row else None
+
+
 async def _store_tokens(db: AsyncSession, integration: Integration, bundle: OAuthTokenBundle) -> None:
     enc_access = encrypt_token(bundle.access_token)
     enc_refresh = encrypt_token(bundle.refresh_token) if bundle.refresh_token else None
