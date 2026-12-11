@@ -6,8 +6,8 @@ Kairon runs a loop: plan, execute, observe, compare, recalculate. A deterministi
 
 ## Download
 
-- [Kairon 0.3.1 APK](https://github.com/AkifNaveed12/Kairon/releases/download/v0.3.1/kairon-v0.3.1.apk): signed Android APK, 63.5 MB, released 2026-12-11. SHA-256 e6b9061ee9bda3986975a1ada6f6c06f41142e82320f0225595a540cc9564d4e
-- [Release notes 0.3.1](https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.1): what changed in this version
+- [Kairon 0.3.2 APK](https://github.com/AkifNaveed12/Kairon/releases/download/v0.3.2/kairon-v0.3.2.apk): signed Android APK, 63.6 MB, released 2026-12-12. SHA-256 b417c502fd004e860b3c43d3ad1ea3ec097b1b867392a49f623adf1d375f8e83
+- [Release notes 0.3.2](https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.2): what changed in this version
 - [Source code](https://github.com/AkifNaveed12/Kairon): Flutter app, FastAPI backend
 
 ## What Kairon does
