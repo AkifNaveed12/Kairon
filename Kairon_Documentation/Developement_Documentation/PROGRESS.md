@@ -8,6 +8,8 @@
 
 > **2026-12-03 — backend Phase 1 built on `feature/auth-foundation`.** FastAPI foundation (config, pooled async DB, error envelope, request IDs, JSON logs, rate limits, `/health` `/ready`), Supabase JWT verification via JWKS, migration `profiles` + new-user trigger + RLS + `audit_logs` + `jobs` + private `user-uploads` bucket, `GET/PATCH /profile`, `GET /account/export`, `DELETE /account`. Flutter: Supabase Google + email sign-in, session in secure storage, dio client with refresh-and-retry, session-based routing; `FixtureAuthRepository` removed. **Live verification pending** (see §4.2 Phase 1 row).
 >
+> **2026-12-11 — `feat/website`:** landing website in `website/` (sticky phone with real app screens changing on scroll, demo video, install section with APK + SHA-256 + release notes, FAQ, SEO files), deployed to https://getkairon.vercel.app. `PRODUCT.md` added at the repo root for design tooling.
+>
 > **2026-12-11 — `feat/weekly-compensation` (`v0.3.0`):** hours/week per goal with same-week compensation of missed time (weekends absorb it, optional ≤ 1 h past bedtime), onboarding step "Your daily rhythm" (routines + sleep), Gantt Timetable (`/plan/timetable`, week/month, layer filters), integrations by pasted key (Notion/GitHub/YouTube) + shared Notion demo workspace + Google Calendar secret iCal link, faster splash and cached tab data. See HANDOFF §3 and context.md.
 >
 > **2026-12-08 — QA pass 2 (`fix/qa-timetable-formats-scheduler`):** Excel/CSV timetable import, vision model fallback, 16 h commitment guard, voice-sheet crash fix, `/ready` cache + worker-aware rate limits, founding-user week scenario test, release APK (NDK installed), `MANUAL_TESTING.md`. See HANDOFF §3.3.
