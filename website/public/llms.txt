@@ -1,0 +1,27 @@
+# Kairon
+
+> Kairon is a free adaptive study planner app for Android (7.0+). It turns a student's fixed timetable, daily routines, sleep and weekly goals into a realistic schedule, and recalculates the week when a session is missed. Source code is public on GitHub.
+
+Kairon runs a loop: plan, execute, observe, compare, recalculate. A deterministic scheduler (not AI) decides where study sessions go; AI is only used to help with input (reading a timetable photo, voice notes, turning a course into a roadmap). Android only for now; no iOS build and no Play Store listing yet.
+
+## Download
+
+- [Kairon 0.3.0 APK](https://github.com/AkifNaveed12/Kairon/releases/download/v0.3.0/kairon-v0.3.0.apk): signed Android APK, 62.9 MB, released 2026-12-11. SHA-256 15c2b89794a33ca96a331a25be112ac9cbc9b54d497d8e512016458321f70ee0
+- [Release notes 0.3.0](https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.0): what changed in this version
+- [Source code](https://github.com/AkifNaveed12/Kairon): Flutter app, FastAPI backend
+
+## What Kairon does
+
+- Imports a class timetable from a photo, PDF, Excel/CSV, or manual entry; classes become fixed commitments that are never moved.
+- Protects bedtime, wake-up and routines (dinner, family time, gym); plans by the waking day.
+- Weekly hour targets per goal (2 to 14 hours), spread over the remaining days of the week.
+- Missed sessions return their time later in the same week; a "weekly target short" warning appears if it cannot fit.
+- Optional bedtime extension: never, up to 30 minutes, or up to 1 hour.
+- Today screen with the next session, Plan (today, week, month, upcoming), Timetable Gantt chart (week and month).
+- Focus sessions, reminders 10 minutes before a session, offline cache.
+- Optional integrations: Google Calendar (iCal link), Notion, GitHub, YouTube. Keys are verified and stored encrypted.
+- Sign in with email or Google.
+
+## Pages
+
+- [Home](https://getkairon.vercel.app/): product overview, how it works, features, demo video, install guide, FAQ

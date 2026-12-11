@@ -563,3 +563,14 @@ Quotas computed in `scheduling.service.build_context` (per week the window touch
 
 Affected:
 supabase/migrations/20261211000017_goal_weekly_hours.sql, backend/app/modules/{goals,onboarding,profile,scheduling,integrations}, backend/app/core/config.py, backend/pyproject.toml, backend/tests/{unit/test_weekly_compensation,unit/test_ical_import,integration/test_weekly_compensation_api,integration/test_integration_tokens_api,integration/test_google_ical_api}.py, mobile/lib/{core/routing,core/utilities/cache_for.dart,shared/widgets/segmented_tabs.dart,features/{auth,goals,onboarding,plan,profile,schedule,settings}}, mobile/test, timetable_BSE-5B.png
+
+## 2026-12-11 — Marketing website (`feat/website` → `main`)
+
+Changed:
+New `website/` (Next.js 16 static export, TypeScript, GSAP ScrollTrigger, Framer Motion, Lenis, React Bits SplitText/ScrollReveal/Magnet) live at https://getkairon.vercel.app. Sections: hero, the problem (a real BSE-5B week), six chapters with a sticky phone whose real v0.3.0 screen swaps on scroll, the PLAN→RECALCULATE loop, features, a 29 s unedited emulator recording, install (APK link, size, Android 7.0+, SHA-256 copy, steps, what's new, GitHub links), FAQ, footer. SEO: metadata/OG/Twitter, canonical, SoftwareApplication + FAQPage JSON-LD, `robots.txt`, `sitemap.xml`, `llms.txt`, Kairon launcher icon as favicon. `PRODUCT.md` (repo root) and `.impeccable/surfaces/website.md` record product truth and the page's direction contract.
+
+Decisions:
+Kairon's DESIGN.md tokens and Hanken Grotesk are reused; primary buttons use a darker terracotta `#A85F33` so white text meets AA (the app's `#C97B4A` stays for large/decorative use). No stats, testimonials or "open source" claim (no LICENSE file) — only "free", "source public on GitHub", "Android only". `kairon.vercel.app` and `kairon-app.vercel.app` are taken by others, so the domain is `getkairon.vercel.app`. The Vercel project's auto Git link was disconnected (it would build from the repo root and fail on every push); deploy with `vercel deploy --prod --yes` from `website/`.
+
+Affected:
+website/**, PRODUCT.md, .impeccable/surfaces/website.md, Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md
