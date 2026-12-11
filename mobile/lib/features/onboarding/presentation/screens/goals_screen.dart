@@ -11,6 +11,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/async_states.dart';
 import '../../../goals/data/goals_repository.dart';
+import '../../../goals/domain/goal_models.dart';
 import '../../domain/onboarding_models.dart';
 import '../controllers/onboarding_controller.dart';
 import '../widgets/onboarding_scaffold.dart';
@@ -29,6 +30,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   LifeDomain? _category;
   DateTime? _targetDate;
   GoalPriority _priority = GoalPriority.normal;
+  int? _weekly;
 
   @override
   void dispose() {
@@ -63,19 +65,35 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final saved = await runGuarded(context, () async {
       id = await ref
           .read(goalsProvider.notifier)
-          .addGoal(title: title, priority: _priority, category: _category, targetDate: _targetDate);
+          .addGoal(
+            title: title,
+            priority: _priority,
+            category: _category,
+            targetDate: _targetDate,
+            weeklyTargetMinutes: _weekly,
+          );
     });
     if (!mounted) return;
     setState(() => _saving = false);
     if (!saved) return;
     ref
         .read(onboardingControllerProvider.notifier)
-        .addGoal(GoalDraft(title: title, category: _category, targetDate: _targetDate, priority: _priority, id: id));
+        .addGoal(
+          GoalDraft(
+            title: title,
+            category: _category,
+            targetDate: _targetDate,
+            priority: _priority,
+            id: id,
+            weeklyTargetMinutes: _weekly,
+          ),
+        );
     _title.clear();
     setState(() {
       _category = null;
       _targetDate = null;
       _priority = GoalPriority.normal;
+      _weekly = null;
     });
   }
 
@@ -84,7 +102,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final goals = ref.watch(onboardingControllerProvider.select((d) => d.goals));
 
     return OnboardingScaffold(
-      step: 3,
+      step: 4,
       title: 'What are you working toward?',
       intro: 'Add the things you want to make progress on. Kairon will help you turn them into a realistic plan.',
       content: [
@@ -135,6 +153,13 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                     label: _priority.label,
                     options: {for (final p in GoalPriority.values) p: p.label},
                     onSelected: (p) => setState(() => _priority = p),
+                  ),
+                  _MenuPill<int>(
+                    icon: Symbols.timelapse,
+                    label: _weekly == null ? 'Hours / week' : weeklyTargetLabel(_weekly),
+                    highlighted: _weekly != null,
+                    options: {0: 'No weekly target', for (final m in weeklyTargetOptions.nonNulls) m: weeklyTargetLabel(m)},
+                    onSelected: (m) => setState(() => _weekly = m == 0 ? null : m),
                   ),
                 ],
               ),
@@ -284,6 +309,7 @@ class _GoalRow extends StatelessWidget {
       ?goal.category?.shortLabel,
       if (goal.targetDate != null) DateFormat.MMMd().format(goal.targetDate!),
       if (goal.priority == GoalPriority.high) 'High',
+      if (goal.weeklyTargetMinutes != null) weeklyTargetLabel(goal.weeklyTargetMinutes),
     ];
 
     return Container(

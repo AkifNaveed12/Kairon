@@ -89,6 +89,7 @@ class ApiPlanRepository implements PlanRepository {
                   'title': g.title,
                   'priority': g.priority.name,
                   if (g.category != null) 'category': g.category!.name,
+                  'weekly_target_minutes': ?g.weeklyTargetMinutes,
                 },
           ],
         },
