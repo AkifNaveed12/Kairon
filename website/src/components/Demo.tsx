@@ -33,8 +33,8 @@ export default function Demo() {
     <section className="section" id="demo" aria-labelledby="demo-title">
       <div className="wrap demo-grid">
         <div className="section-head">
-          <h2 id="demo-title">Thirty seconds inside Kairon.</h2>
-          <p>Today, the week plan, the Timetable chart and the month view, recorded straight from an Android phone running version 0.3.0. No mockups, no edits.</p>
+          <h2 id="demo-title">A minute and a half inside Kairon.</h2>
+          <p>From a cold start: sign in with email, then Today, the week and month plan, the Timetable chart, planning preferences, goals and settings. One unedited take of version 0.3.0 on Android.</p>
           <button className="btn btn-quiet demo-toggle" onClick={toggle}>
             {playing ? <><Pause /> Pause video</> : <><Play /> Play video</>}
           </button>
@@ -50,12 +50,12 @@ export default function Demo() {
                 loop
                 playsInline
                 preload="none"
-                aria-label="Screen recording of Kairon: scrolling Today, opening Plan week and month, and the Timetable chart"
+                aria-label="Screen recording of Kairon: signing in with email, then the Today, Plan, Timetable chart, Goals and Settings screens"
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
               />
             </Phone>
-            <figcaption className="demo-caption">Screen recording, Kairon 0.3.0 on Android. Sound off.</figcaption>
+            <figcaption className="demo-caption">Screen recording, Kairon 0.3.0 on the Android emulator. Sound off.</figcaption>
           </div>
         </figure>
       </div>
