@@ -7,11 +7,13 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/kairon_sheet.dart';
+import '../../../../shared/widgets/or_divider.dart';
 import '../../../goals/data/goals_repository.dart';
 import '../../../goals/domain/goal_models.dart';
 import '../../../tasks/data/task_repository.dart';
 import '../../data/integrations_repository.dart';
 import 'integration_status_card.dart';
+import 'key_connect_form.dart';
 
 /// Settings → Notion (planning.md §33): import shared pages as resources and database rows as tasks.
 Future<void> showNotionSheet(BuildContext context) => showKaironSheet<void>(
@@ -60,13 +62,10 @@ class _NotionBodyState extends ConsumerState<_NotionBody> {
     }
   }
 
-  Future<String?> _connect() async {
-    final url = await ref.read(integrationsProvider.notifier).connectNotion();
-    final launched = await ref.read(externalUrlLauncherProvider)(Uri.parse(url));
-    _isError = !launched;
-    return launched
-        ? 'Pick the pages to share in your browser, then tap Refresh status.'
-        : 'Open the authorization link in your browser to finish connecting.';
+  Future<String?> _connectWith(String? token) async {
+    await ref.read(integrationsProvider.notifier).connectWithToken('notion', token);
+    _items = null;
+    return token == null ? 'Connected to the Kairon demo workspace.' : 'Connected to your Notion workspace.';
   }
 
   Future<String?> _import(List<NotionItem> all) async {
@@ -112,19 +111,25 @@ class _NotionBodyState extends ConsumerState<_NotionBody> {
         if (!live) ...[
           const SizedBox(height: AppSpacing.lg),
           FilledButton.icon(
-            onPressed: _busy ? null : () => _run(_connect),
+            onPressed: _busy ? null : () => _run(() => _connectWith(null)),
             icon: const Icon(Symbols.link, size: 20),
-            label: Text(item.needsReauth ? 'Reconnect Notion' : 'Connect Notion'),
+            label: const Text('Use the Kairon demo workspace'),
           ),
           const SizedBox(height: AppSpacing.xs),
-          OutlinedButton(
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                    await ref.read(integrationsProvider.notifier).refresh();
-                    return null;
-                  }),
-            child: const Text('Refresh status'),
+          Text(
+            'Pages the Kairon team shared for trying the import. Everyone using the demo sees the same pages.',
+            style: AppTypography.bodySm.copyWith(color: AppColors.textTertiary),
+          ),
+          const OrDivider(),
+          KeyConnectForm(
+            label: 'Your own integration token',
+            hint: 'ntn_…',
+            helper:
+                'notion.so/my-integrations → New integration → copy the Internal Integration Secret, '
+                'then share pages with it from each page’s ••• → Connections.',
+            buttonLabel: 'Connect with token',
+            busy: _busy,
+            onConnect: (token) => _run(() => _connectWith(token)),
           ),
         ],
         if (live || item.needsReauth) ...[

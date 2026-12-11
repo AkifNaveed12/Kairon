@@ -52,12 +52,19 @@ void main() {
     await tester.tap(find.text('GitHub'));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(TextField), 'github_pat_example123');
+    await tester.pump();
     await tester.tap(find.text('Connect GitHub'));
     await tester.pumpAndSettle();
-    expect(launched.toString(), contains('github.com/login/oauth'));
+    expect(repo.tokenConnects.single, ('github', 'github_pat_example123'));
+    expect(launched, isNull); // no browser round trip
 
     repo.github = const IntegrationStatusItem(provider: 'github', status: 'connected', externalAccountId: 'octo');
-    await tester.tap(find.text('Refresh status'));
+    await tester.runAsync(
+      () => ProviderScope.containerOf(
+        tester.element(find.byType(SettingsScreen)),
+      ).read(integrationsProvider.notifier).refresh(),
+    );
     await tester.pumpAndSettle();
     expect(find.text('octo'), findsOneWidget);
 

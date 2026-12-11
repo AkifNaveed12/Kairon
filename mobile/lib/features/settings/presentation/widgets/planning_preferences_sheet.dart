@@ -240,6 +240,25 @@ class _PlanningPreferencesFormState extends State<_PlanningPreferencesForm> {
             ),
           ],
         ),
+        const SizedBox(height: AppSpacing.lg),
+        const FieldLabel('Bedtime extension'),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            for (final mins in const [0, 30, 60])
+              ChoiceChip(
+                label: Text(mins == 0 ? 'Never' : 'Up to ${mins}m'),
+                selected: _draft.maxSleepDelayMinutes == mins,
+                onSelected: (_) => setState(() => _draft = _draft.copyWith(maxSleepDelayMinutes: mins)),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Only when a weekly goal would otherwise fall short, after the rest of the week is full.',
+          style: AppTypography.bodySm.copyWith(color: AppColors.textTertiary),
+        ),
         if (_validationError != null) ...[
           const SizedBox(height: AppSpacing.md),
           Container(

@@ -40,8 +40,10 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.light,
           home: const SettingsScreen(),
-          builder: (context, child) =>
-              MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)), child: child!),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
         ),
       ),
     );
@@ -76,6 +78,40 @@ void main() {
     await tester.tap(find.text('Disconnect'));
     await tester.pumpAndSettle();
     expect(repo.google.status, 'disconnected');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Settings Google Calendar connects read-only with a secret iCal link', (tester) async {
+    final repo = FakeIntegrationsRepository();
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedInAs: signedInUser)),
+          profileRepositoryProvider.overrideWithValue(FakeProfileRepository(onboardingCompleted: true)),
+          goalsRepositoryProvider.overrideWithValue(FixtureGoalsRepository()),
+          planRepositoryProvider.overrideWithValue(FixturePlanRepository(stageDelay: Duration.zero)),
+          integrationsRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: const SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Google Calendar'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Google Calendar'));
+    await tester.pumpAndSettle();
+
+    const link = 'https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc/basic.ics';
+    await tester.enterText(find.byType(TextField), link);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Connect with link'));
+    await tester.tap(find.text('Connect with link'));
+    await tester.pumpAndSettle();
+    expect(repo.icalLinks.single, link);
+    expect(find.textContaining('3 events imported'), findsOneWidget);
+    expect(find.text('Sync now'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

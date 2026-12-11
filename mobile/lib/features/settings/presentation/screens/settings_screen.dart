@@ -28,6 +28,7 @@ import '../../../notifications/presentation/notifications_sheet.dart';
 import '../../../personalization/presentation/personalization_sheet.dart';
 import '../widgets/notion_sheet.dart';
 import '../widgets/planning_preferences_sheet.dart';
+import '../widgets/youtube_key_sheet.dart';
 
 /// Settings tab (DESIGN.md §15): grouped, calm, no backend configuration exposed.
 class SettingsScreen extends ConsumerWidget {
@@ -200,6 +201,12 @@ class SettingsScreen extends ConsumerWidget {
                 title: 'YouTube',
                 value: integration('youtube').isConnected ? 'Search videos' : 'Not available',
                 onTap: () => showYouTubeSheet(context),
+              ),
+              _Row(
+                icon: Symbols.key,
+                title: 'YouTube API key',
+                value: 'Optional · use your own quota',
+                onTap: () => showYouTubeKeySheet(context),
               ),
             ],
           ),

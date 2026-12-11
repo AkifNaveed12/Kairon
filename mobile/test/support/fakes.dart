@@ -249,6 +249,24 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
   @override
   Future<GitHubActivity> fetchGitHubActivity({required DateTime since}) async => githubActivity;
 
+  final tokenConnects = <(String, String?)>[];
+  final icalLinks = <String>[];
+
+  @override
+  Future<void> connectWithToken(String provider, String? token) async {
+    tokenConnects.add((provider, token));
+    final connected = IntegrationStatusItem(provider: provider, status: 'connected');
+    if (provider == 'notion') notion = connected;
+    if (provider == 'github') github = connected;
+  }
+
+  @override
+  Future<GoogleSyncSummary> connectGoogleIcal(String url) async {
+    icalLinks.add(url);
+    google = const IntegrationStatusItem(provider: 'google_calendar', status: 'connected');
+    return const GoogleSyncSummary(status: 'completed', created: 3, updated: 0, deleted: 0);
+  }
+
   @override
   Future<String> connectNotion() async {
     notion = const IntegrationStatusItem(provider: 'notion', status: 'pending');
