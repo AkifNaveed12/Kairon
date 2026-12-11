@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utilities/cache_for.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
@@ -225,6 +226,7 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 );
 
 final profileProvider = FutureProvider.autoDispose<Profile>((ref) {
+  ref.cacheFor(const Duration(minutes: 5));
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(profileRepositoryProvider).fetch();
 });

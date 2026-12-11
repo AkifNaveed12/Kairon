@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utilities/cache_for.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
@@ -47,15 +48,19 @@ final planRepositoryProvider = Provider<PlanRepository>(
   (ref) => ApiPlanRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
 );
 
+const _tabCache = Duration(minutes: 3);
 final todayPlanProvider = FutureProvider.autoDispose<TodayPlan>((ref) {
+  ref.cacheFor(_tabCache);
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(planRepositoryProvider).today();
 });
 final weekPlanProvider = FutureProvider.family.autoDispose<WeekPlan, DateTime>((ref, weekStart) {
+  ref.cacheFor(_tabCache);
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(planRepositoryProvider).week(weekStart);
 });
 final scheduleChangesProvider = FutureProvider.autoDispose<List<ScheduleChangeItem>>((ref) {
+  ref.cacheFor(_tabCache);
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(planRepositoryProvider).changes();
 });
