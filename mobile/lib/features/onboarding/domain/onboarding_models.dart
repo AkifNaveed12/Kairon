@@ -29,7 +29,14 @@ enum GoalPriority {
 
 @immutable
 class GoalDraft {
-  const GoalDraft({required this.title, this.category, this.targetDate, this.priority = GoalPriority.normal, this.id});
+  const GoalDraft({
+    required this.title,
+    this.category,
+    this.targetDate,
+    this.priority = GoalPriority.normal,
+    this.id,
+    this.weeklyTargetMinutes,
+  });
 
   static const maxTitleLength = 120;
 
@@ -39,6 +46,7 @@ class GoalDraft {
   final LifeDomain? category;
   final DateTime? targetDate;
   final GoalPriority priority;
+  final int? weeklyTargetMinutes;
 }
 
 /// A path toward one goal, described in the user's own words. The backend

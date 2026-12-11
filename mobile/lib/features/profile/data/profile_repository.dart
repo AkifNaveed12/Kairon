@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utilities/cache_for.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
@@ -34,6 +35,7 @@ class PlanningPreferences {
     this.latestWorkTime = '22:00',
     this.sleepStart = '23:00',
     this.sleepEnd = '07:00',
+    this.maxSleepDelayMinutes = 0,
   });
 
   factory PlanningPreferences.fromJson(Map<String, dynamic>? json) {
@@ -48,6 +50,7 @@ class PlanningPreferences {
       latestWorkTime: map['latest_work_time'] as String? ?? '22:00',
       sleepStart: map['sleep_start'] as String? ?? '23:00',
       sleepEnd: map['sleep_end'] as String? ?? '07:00',
+      maxSleepDelayMinutes: (map['max_sleep_delay_minutes'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -60,6 +63,9 @@ class PlanningPreferences {
   final String latestWorkTime;
   final String sleepStart;
   final String sleepEnd;
+
+  /// How far past bedtime Kairon may plan, and only to keep a weekly goal from falling short.
+  final int maxSleepDelayMinutes;
 
   int get activeDayBudgetMinutes => switch (dayMode) {
     DayMode.minimum => minimumDayMinutes,
@@ -80,6 +86,7 @@ class PlanningPreferences {
     String? latestWorkTime,
     String? sleepStart,
     String? sleepEnd,
+    int? maxSleepDelayMinutes,
   }) => PlanningPreferences(
     dayMode: dayMode ?? this.dayMode,
     minimumDayMinutes: minimumDayMinutes ?? this.minimumDayMinutes,
@@ -90,6 +97,7 @@ class PlanningPreferences {
     latestWorkTime: latestWorkTime ?? this.latestWorkTime,
     sleepStart: sleepStart ?? this.sleepStart,
     sleepEnd: sleepEnd ?? this.sleepEnd,
+    maxSleepDelayMinutes: maxSleepDelayMinutes ?? this.maxSleepDelayMinutes,
   );
 
   Map<String, dynamic> toJson() => {
@@ -102,6 +110,7 @@ class PlanningPreferences {
     'latest_work_time': latestWorkTime,
     'sleep_start': sleepStart,
     'sleep_end': sleepEnd,
+    'max_sleep_delay_minutes': maxSleepDelayMinutes,
   };
 
   static int? _parseMinutes(String hhmm) {
@@ -225,6 +234,7 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 );
 
 final profileProvider = FutureProvider.autoDispose<Profile>((ref) {
+  ref.cacheFor(const Duration(minutes: 5));
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(profileRepositoryProvider).fetch();
 });

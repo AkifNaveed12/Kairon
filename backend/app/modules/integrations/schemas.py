@@ -144,3 +144,22 @@ class YouTubeSaveIn(BaseModel):
 class DisconnectOut(BaseModel):
     provider: str
     status: str
+
+
+class TokenConnectIn(BaseModel):
+    """A key the user pastes: Notion internal-integration token, GitHub personal access token or YouTube API key.
+
+    Leaving it empty for Notion connects the server's shared demo workspace.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str | None = Field(default=None, min_length=8, max_length=500)
+
+
+class GoogleIcalIn(BaseModel):
+    """Google Calendar → Settings → your calendar → "Secret address in iCal format"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=20, max_length=1000)

@@ -15,27 +15,36 @@ import '../../../shared/widgets/kairon_sheet.dart';
 import '../data/calendar_repository.dart';
 
 /// Wave 2 — manual fixed-commitment entry (S05 "Add manually"). Returns the saved commitment.
-Future<Commitment?> showCommitmentSheet(BuildContext context) => showKaironSheet<Commitment>(
-  context,
-  title: 'Add a commitment',
-  intro: 'Something with a fixed time. Kairon plans around it and never moves it.',
-  builder: (_) => const CommitmentForm(),
-);
+/// A routine suggestion the form opens pre-filled with (e.g. dinner every day 20:00–20:30).
+typedef CommitmentPreset = ({String title, Set<int> days, TimeOfDay start, TimeOfDay end});
+
+Future<Commitment?> showCommitmentSheet(BuildContext context, {CommitmentPreset? preset, bool routine = false}) =>
+    showKaironSheet<Commitment>(
+      context,
+      title: routine ? 'Add a daily routine' : 'Add a commitment',
+      intro: routine
+          ? 'Something you do at the same time most days. Kairon keeps that time free.'
+          : 'Something with a fixed time. Kairon plans around it and never moves it.',
+      builder: (_) => CommitmentForm(preset: preset, submitLabel: routine ? 'Add routine' : 'Add commitment'),
+    );
 
 class CommitmentForm extends ConsumerStatefulWidget {
-  const CommitmentForm({super.key});
+  const CommitmentForm({super.key, this.preset, this.submitLabel = 'Add commitment'});
+
+  final CommitmentPreset? preset;
+  final String submitLabel;
 
   @override
   ConsumerState<CommitmentForm> createState() => _CommitmentFormState();
 }
 
 class _CommitmentFormState extends ConsumerState<CommitmentForm> {
-  final _title = TextEditingController();
+  late final _title = TextEditingController(text: widget.preset?.title);
   bool _weekly = true;
-  final Set<int> _days = {};
+  late final Set<int> _days = {...?widget.preset?.days};
   DateTime _date = DateUtils.dateOnly(DateTime.now());
-  TimeOfDay _start = const TimeOfDay(hour: 9, minute: 0);
-  TimeOfDay _end = const TimeOfDay(hour: 10, minute: 0);
+  late TimeOfDay _start = widget.preset?.start ?? const TimeOfDay(hour: 9, minute: 0);
+  late TimeOfDay _end = widget.preset?.end ?? const TimeOfDay(hour: 10, minute: 0);
   bool _busy = false;
   String? _error;
 
@@ -127,7 +136,7 @@ class _CommitmentFormState extends ConsumerState<CommitmentForm> {
         const FieldLabel('Name'),
         TextField(
           controller: _title,
-          autofocus: true,
+          autofocus: widget.preset == null,
           maxLength: 200,
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.done,
@@ -190,7 +199,7 @@ class _CommitmentFormState extends ConsumerState<CommitmentForm> {
         ),
         if (_error != null) ...[const SizedBox(height: AppSpacing.lg), FormErrorText(_error!)],
         const SizedBox(height: AppSpacing.xl),
-        SheetSubmitButton(label: 'Add commitment', busy: _busy, onPressed: _valid ? _save : null),
+        SheetSubmitButton(label: widget.submitLabel, busy: _busy, onPressed: _valid ? _save : null),
       ],
     );
   }

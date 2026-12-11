@@ -141,7 +141,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
     final goals = ref.watch(onboardingControllerProvider.select((d) => d.goals));
 
     return OnboardingScaffold(
-      step: 4,
+      step: 5,
       title: 'How do you want to get there?',
       intro:
           'Add a roadmap you already follow, or describe the path in your own words. '

@@ -11,6 +11,7 @@ import '../../../goals/data/goals_repository.dart';
 import '../../../goals/domain/goal_models.dart';
 import '../../data/integrations_repository.dart';
 import 'integration_status_card.dart';
+import 'key_connect_form.dart';
 
 /// Settings → GitHub (planning.md §31): connect, choose repos per goal, sync commits as activity evidence.
 Future<void> showGitHubSheet(BuildContext context) => showKaironSheet<void>(
@@ -54,13 +55,9 @@ class _GitHubBodyState extends ConsumerState<_GitHubBody> {
     }
   }
 
-  Future<String?> _connect() async {
-    final url = await ref.read(integrationsProvider.notifier).connectGitHub();
-    final launched = await ref.read(externalUrlLauncherProvider)(Uri.parse(url));
-    _isError = !launched;
-    return launched
-        ? 'Finish authorization in your browser, then tap Refresh status.'
-        : 'Open the authorization link in your browser to finish connecting.';
+  Future<String?> _connectWith(String token) async {
+    await ref.read(integrationsProvider.notifier).connectWithToken('github', token);
+    return 'Connected. Link repos to your goals below, then Sync now.';
   }
 
   Future<String?> _sync() async {
@@ -117,23 +114,18 @@ class _GitHubBodyState extends ConsumerState<_GitHubBody> {
             icon: const Icon(Symbols.sync, size: 20),
             label: Text(_busy ? 'Syncing…' : 'Sync now'),
           )
-        else ...[
-          FilledButton.icon(
-            onPressed: _busy ? null : () => _run(_connect),
-            icon: const Icon(Symbols.link, size: 20),
-            label: Text(item.needsReauth ? 'Reconnect GitHub' : 'Connect GitHub'),
+        else
+          KeyConnectForm(
+            label: 'Personal access token',
+            hint: 'github_pat_…',
+            helper:
+                'github.com → Settings → Developer settings → Fine-grained tokens. '
+                'Read-only access to Contents and Metadata is enough.',
+            buttonLabel: item.needsReauth ? 'Reconnect GitHub' : 'Connect GitHub',
+            primary: true,
+            busy: _busy,
+            onConnect: (token) => _run(() => _connectWith(token)),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          OutlinedButton(
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                    await ref.read(integrationsProvider.notifier).refresh();
-                    return null;
-                  }),
-            child: const Text('Refresh status'),
-          ),
-        ],
         if (live || item.needsReauth) ...[
           const SizedBox(height: AppSpacing.xs),
           TextButton(

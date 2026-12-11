@@ -6,8 +6,10 @@ import '../../../../core/networking/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/or_divider.dart';
 import '../../data/integrations_repository.dart';
 import 'integration_status_card.dart';
+import 'key_connect_form.dart';
 
 /// Opens the Google Calendar connection & sync management bottom sheet from Settings (planning.md §30).
 Future<void> showGoogleCalendarSheet(BuildContext context) => showModalBottomSheet<void>(
@@ -88,6 +90,30 @@ class _GoogleCalendarSheetState extends ConsumerState<_GoogleCalendarSheet> {
     }
   }
 
+  Future<void> _connectIcal(String url) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+      _isError = false;
+    });
+    try {
+      final res = await ref.read(integrationsProvider.notifier).connectGoogleIcal(url);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _message = 'Connected read-only · ${res.created} events imported. Tap Sync now after calendar changes.';
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _message = e.message;
+        _isError = true;
+      });
+    }
+  }
+
   Future<void> _disconnect() async {
     if (_busy) return;
     setState(() {
@@ -125,8 +151,13 @@ class _GoogleCalendarSheetState extends ConsumerState<_GoogleCalendarSheet> {
         asyncList.value?.where((i) => i.provider == 'google_calendar').firstOrNull ??
         const IntegrationStatusItem(provider: 'google_calendar', status: 'disconnected');
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,6 +202,18 @@ class _GoogleCalendarSheetState extends ConsumerState<_GoogleCalendarSheet> {
             OutlinedButton(
               onPressed: _busy ? null : _refresh,
               child: const Text('Refresh status'),
+            ),
+            const OrDivider(),
+            KeyConnectForm(
+              label: 'Secret address in iCal format',
+              hint: 'https://calendar.google.com/calendar/ical/…/basic.ics',
+              helper:
+                  'Google Calendar on the web → Settings → your calendar → Integrate calendar. '
+                  'Read-only: Kairon sees your busy times but never writes to Google.',
+              buttonLabel: 'Connect with link',
+              secret: false,
+              busy: _busy,
+              onConnect: _connectIcal,
             ),
           ],
           if (item.isConnected || item.hasError || item.needsReauth) ...[

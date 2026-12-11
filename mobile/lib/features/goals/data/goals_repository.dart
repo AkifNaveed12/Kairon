@@ -17,6 +17,7 @@ abstract interface class GoalsRepository {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   });
   Future<void> setStatus(String goalId, GoalLifecycle status);
   Future<void> updateGoal(String goalId, GoalEdit edit);
@@ -40,7 +41,7 @@ abstract interface class GoalsRepository {
 }
 
 /// What the edit-goal sheet saves. A null [targetDate] clears the target.
-typedef GoalEdit = ({String title, String description, String priority, DateTime? targetDate});
+typedef GoalEdit = ({String title, String description, String priority, DateTime? targetDate, int? weeklyTargetMinutes});
 
 /// What the add-link sheet and S08 collect. The server normalizes the URL and rejects anything but http(s).
 typedef ResourceInput = ({String? title, String? url, ResourceType type, String? goalId, String? stepId});
@@ -110,6 +111,7 @@ GoalItem withSteps(GoalItem goal, List<RoadmapStep> steps, {String? roadmapId, S
     roadmapId: roadmapId ?? goal.roadmapId,
     priority: goal.priority,
     targetDate: goal.targetDate,
+    weeklyTargetMinutes: goal.weeklyTargetMinutes,
   );
 }
 
@@ -141,8 +143,15 @@ class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   }) => _mutate(
-    () => _repo.createGoal(title: title.trim(), priority: priority, category: category, targetDate: targetDate),
+    () => _repo.createGoal(
+      title: title.trim(),
+      priority: priority,
+      category: category,
+      targetDate: targetDate,
+      weeklyTargetMinutes: weeklyTargetMinutes,
+    ),
   );
 
   Future<void> setStatus(String goalId, GoalLifecycle status) => _mutate(() => _repo.setStatus(goalId, status));
@@ -241,6 +250,7 @@ GoalItem goalFromApi(Map<String, dynamic> json) {
     completedDateLabel: completedAt == null ? null : DateFormat.MMMd().format(DateTime.parse(completedAt).toLocal()),
     priority: json['priority'] as String,
     targetDate: target == null ? null : DateTime.parse(target),
+    weeklyTargetMinutes: (json['weekly_target_minutes'] as num?)?.toInt(),
   );
 }
 
@@ -454,6 +464,7 @@ class ApiGoalsRepository implements GoalsRepository {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   }) => _guard(() async {
     final r = await _api.post<Map<String, dynamic>>(
       '/goals',
@@ -462,6 +473,7 @@ class ApiGoalsRepository implements GoalsRepository {
         'priority': priority.name,
         'category': ?category?.name,
         'target_date': ?(targetDate == null ? null : DateFormat('yyyy-MM-dd').format(targetDate)),
+        'weekly_target_minutes': ?weeklyTargetMinutes,
       },
     );
     return r.data!['id'] as String;
@@ -480,6 +492,7 @@ class ApiGoalsRepository implements GoalsRepository {
         'description': edit.description.trim(),
         'priority': edit.priority,
         'target_date': edit.targetDate == null ? null : DateFormat('yyyy-MM-dd').format(edit.targetDate!),
+        'weekly_target_minutes': edit.weeklyTargetMinutes,
       },
     ),
   );

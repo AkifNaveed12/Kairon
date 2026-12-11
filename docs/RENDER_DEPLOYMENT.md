@@ -99,7 +99,9 @@ Values copied from `backend/.env` by script (never printed or committed). To vie
 | `GOOGLE_OAUTH_REDIRECT_URI` | `https://kairon-api-9inz.onrender.com/api/v1/integrations/google-calendar/callback` | must also be registered in GCP (§6) |
 | `SENTRY_DSN` | `.env` `SENTRY_DSN` | inactive: `sentry_sdk` is not installed (§6) |
 
-Not set (feature returns 503/404 until added): `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `INTERNAL_API_TOKEN`.
+| `NOTION_API_TOKEN` | Notion internal integration of the demo workspace | added 2026-12-11; "Use the Kairon demo workspace" in the app (16 vars in total) |
+
+Not set (feature returns 503/404 until added): `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `INTERNAL_API_TOKEN`. The app no longer needs the OAuth ones: users paste a GitHub token / Notion token instead.
 Note: the local `.env` names `GEMINI`, `GROQ`, `YOUTUBE_DATA_API_V3`, `CLIENT_ID`, `CLIENT_SECRET` are **not read by the code**; locally, rename them to the keys above if those features should work on a laptop backend.
 
 ### 5.3 Verification (§4)

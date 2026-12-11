@@ -20,6 +20,7 @@ from app.modules.integrations.models import YouTubeCache
 from app.modules.integrations.providers.errors import ProviderUnavailableError, ResourceGoneError
 from app.modules.integrations.providers.youtube.adapter import Kind, YouTubeMeta, YouTubePort, parse_youtube_url
 from app.modules.integrations.schemas import YouTubeItemOut, YouTubeSaveIn
+from app.modules.integrations.service import user_token
 from app.modules.resources import service as resources_service
 from app.modules.resources.domain import provider
 from app.modules.resources.models import Resource
@@ -30,8 +31,8 @@ SEARCH_TTL = timedelta(hours=6)  # a search costs 100 quota units
 MISSING_TTL = timedelta(days=1)  # deleted/private videos: don't ask again on every click
 
 
-def _key() -> str:
-    key = get_settings().youtube_api_key
+async def _key(db: AsyncSession, user_id: UUID | None) -> str:
+    key = (await user_token(db, user_id, "youtube") if user_id else None) or get_settings().youtube_api_key
     if not key:
         raise AppError(503, "INTEGRATION_NOT_CONFIGURED", "YouTube search is not configured on this server.")
     return key
@@ -81,7 +82,7 @@ def _out(m: YouTubeMeta, saved: dict[str, UUID]) -> YouTubeItemOut:
 async def search(
     db: AsyncSession, user_id: UUID, query: str, kind: Kind | None, *, adapter: YouTubePort
 ) -> list[YouTubeItemOut]:
-    api_key = _key()
+    api_key = await _key(db, user_id)
     q = " ".join(query.split()).lower()
     key = f"search:{kind or 'any'}:{hashlib.sha256(q.encode()).hexdigest()}"
 
@@ -93,13 +94,13 @@ async def search(
     return [_out(m, saved) for m in items]
 
 
-async def metadata(db: AsyncSession, url: str, *, adapter: YouTubePort) -> YouTubeMeta:
+async def metadata(db: AsyncSession, url: str, *, adapter: YouTubePort, user_id: UUID | None = None) -> YouTubeMeta:
     ref = parse_youtube_url(url)
     if ref is None:
         raise AppError(
             422, "VALIDATION_ERROR", "Paste a YouTube video or playlist link.", {"url": "Not a YouTube link."}
         )
-    api_key = _key()
+    api_key = await _key(db, user_id)
     kind, external_id = ref
 
     async def fetch() -> dict[str, Any]:
@@ -120,7 +121,7 @@ async def save(
     db: AsyncSession, user_id: UUID, body: YouTubeSaveIn, *, adapter: YouTubePort
 ) -> tuple[ResourceOut, bool]:
     """Create-or-get: the same video/playlist is saved once per user (returns the existing resource)."""
-    meta = await metadata(db, body.url, adapter=adapter)
+    meta = await metadata(db, body.url, adapter=adapter, user_id=user_id)
     existing = (await _saved(db, user_id, [meta.id])).get(meta.id)
     if existing is not None:
         return await resources_service.get_resource(db, user_id, existing), False
@@ -140,7 +141,7 @@ async def enrich(db: AsyncSession, user_id: UUID, resource_id: UUID, *, adapter:
     res = await resources_service.get_resource(db, user_id, resource_id)  # 404 for other users' ids
     if not res.url or parse_youtube_url(res.url) is None:
         raise AppError(422, "VALIDATION_ERROR", "This resource isn't a YouTube link.", {"url": "Not a YouTube link."})
-    meta = await metadata(db, res.url, adapter=adapter)
+    meta = await metadata(db, res.url, adapter=adapter, user_id=user_id)
     row = (await db.execute(select(Resource).where(Resource.id == resource_id))).scalar_one()
     fields = _youtube_fields(meta)
     row.type = fields["type"]

@@ -83,7 +83,7 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
     final roadmapFor = draft.roadmap?.goalTitle;
 
     return OnboardingScaffold(
-      step: 5,
+      step: 6,
       title: 'What will you use to get there?',
       intro: 'Add the resources you want to use with your roadmap. You can add them now or later.',
       aboveTitle: roadmapFor == null

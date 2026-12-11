@@ -33,6 +33,7 @@ class _EditGoalFormState extends ConsumerState<_EditGoalForm> {
   late final _description = TextEditingController(text: widget.goal.description);
   late String _priority = widget.goal.priority;
   late DateTime? _target = widget.goal.targetDate;
+  late int? _weekly = widget.goal.weeklyTargetMinutes;
   bool _busy = false;
   String? _error;
 
@@ -71,6 +72,7 @@ class _EditGoalFormState extends ConsumerState<_EditGoalForm> {
         description: _description.text,
         priority: _priority,
         targetDate: _target,
+        weeklyTargetMinutes: _weekly,
       ));
       if (mounted) Navigator.pop(context);
     } on ApiException catch (e) {
@@ -156,6 +158,25 @@ class _EditGoalFormState extends ConsumerState<_EditGoalForm> {
               ),
             ),
           ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const FieldLabel('Hours per week'),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final m in weeklyTargetOptions)
+              SheetChoiceChip(
+                label: m == null ? 'None' : weeklyTargetLabel(m),
+                selected: _weekly == m,
+                onTap: () => setState(() => _weekly = m),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Kairon spreads these hours over the week and moves missed time into your free slots.',
+          style: AppTypography.bodySm.copyWith(color: AppColors.textTertiary),
         ),
         if (_error != null) ...[const SizedBox(height: AppSpacing.lg), FormErrorText(_error!)],
         const SizedBox(height: AppSpacing.xl),

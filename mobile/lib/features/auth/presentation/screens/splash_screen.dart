@@ -27,7 +27,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     'Almost ready',
   ];
 
-  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
+  // The profile loads while the mark animates, so the splash costs ~0.9 s instead of animation + a round trip.
+  late final Future<String> _target = _resolveTarget();
+
+  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) _route();
     })
@@ -35,18 +38,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   late final _progress = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
 
-  Future<void> _route() async {
-    if (ref.read(authControllerProvider) == null) {
-      if (mounted) context.go(AppRoutes.welcome);
-      return;
-    }
-    var target = AppRoutes.today;
+  @override
+  void initState() {
+    super.initState();
+    _target; // start the profile fetch now, in parallel with the animation
+  }
+
+  Future<String> _resolveTarget() async {
+    if (ref.read(authControllerProvider) == null) return AppRoutes.welcome;
     try {
       final profile = await ref.read(profileRepositoryProvider).fetch().timeout(const Duration(seconds: 10));
-      if (!profile.onboardingCompleted) target = AppRoutes.onboardingDomains;
+      if (!profile.onboardingCompleted) return AppRoutes.onboardingDomains;
     } catch (_) {
       // API unreachable: keep the signed-in user moving; Today works from the cached session.
     }
+    return AppRoutes.today;
+  }
+
+  Future<void> _route() async {
+    final target = await _target;
     if (mounted) context.go(target);
   }
 

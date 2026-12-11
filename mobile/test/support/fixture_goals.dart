@@ -19,6 +19,7 @@ class FixtureGoalsRepository implements GoalsRepository {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   }) async {
     final id = 'goal-${_goals.length + 1}';
     _goals.insert(
