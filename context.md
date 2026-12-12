@@ -640,3 +640,22 @@ As above. Tests: 252 backend, timetable + calendar integration (`tests/integrati
 
 Affected:
 backend/app/modules/{calendar/service.py,timetable_import/*}, backend/app/workers/runner.py, backend/tests/integration/test_timetable_import_api.py, mobile/lib/features/{goals/**,onboarding/**/{routine,timetable}_screen.dart,schedule/**,settings/**}, mobile/pubspec.yaml, mobile/test/**, docs/{RELEASE.md,release-notes/v0.3.2.md}, website/{src/lib/site.ts,public/llms.txt}
+
+## 2026-12-12 — Timetable chart shows replanned sessions, release v0.3.3 (`7ff4013`, `25e0e9f`, merge `d89ef2e` on `main`)
+
+Changed:
+- `mobile/lib/features/plan/presentation/screens/timetable_chart_screen.dart`: `_visible` drops sessions with status `missed`, the same rule Plan and Today use (`DayPlan.sessions`); the unreachable "missed" bar style, icon and label were removed.
+- New widget test in `mobile/test/features/plan/timetable_chart_test.dart`: a week with a missed session and its replanned copy draws only the new one and counts 1 session. It fails on the old code.
+- Release `v0.3.3` (build 7): `mobile/pubspec.yaml` 0.3.3+7, `docs/release-notes/v0.3.3.md`, `docs/RELEASE.md` row, GitHub release https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.3 (`kairon-v0.3.3.apk`, 66.0 MB, SHA-256 `0c16def2b5fcdc30332c14631b31e83073584fbfc7aceb79562e013a08d116b2`, release key verified with `apksigner`).
+- Website: `site.ts` `RELEASE`, `public/llms.txt`, `public/sitemap.xml` lastmod → v0.3.3; `Install.tsx` "What's new" now lists the 0.3.x changes (it still described 0.3.0).
+
+Issue / Root Cause:
+Users saw "Plan updated" after changing a routine or task, but the Gantt chart (Plan → Timetable) still showed the session at its old time. Data was refreshed correctly (`refreshAfterScheduleChange` invalidates `weekPlanProvider`). The cause: when the scheduler replans, the old block stays in the database as `missed` and a new block is created. Plan and Today hide missed blocks; the chart drew them as session bars. Old slots stayed on screen and totals were inflated (demo account: 18 sessions / 16 h in the chart vs 11 / 10 h on the Plan tab).
+
+Resolution:
+Chart filters missed sessions. Verified on the Pixel 8 emulator against Render with the demo account: before, 18 sessions; after, 11 sessions · 10 h matching Plan. Moving routine "Personal time" 17:00–20:00 → 21:00–23:00 updated the chart right away (sessions moved to 15:30–19:30, totals still match). Month view OK. The APK downloaded back from the GitHub release matched the SHA-256 and was installed and checked. `flutter analyze` clean, 96 Flutter tests pass. No backend change (Render redeploy is the same code).
+
+Known (not changed): editing a repeating routine/class saves its start date as the next upcoming day, so this week's earlier days lose that routine in the chart and history (`commitment_sheet.dart` `_firstDay`). On the demo account, "Personal time" no longer shows on Mon 7 – Fri 11 Dec.
+
+Affected:
+mobile/lib/features/plan/presentation/screens/timetable_chart_screen.dart, mobile/test/features/plan/timetable_chart_test.dart, mobile/pubspec.yaml, docs/{RELEASE.md,release-notes/v0.3.3.md}, website/{src/lib/site.ts,src/components/Install.tsx,public/llms.txt,public/sitemap.xml}
