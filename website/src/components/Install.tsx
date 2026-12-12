@@ -5,11 +5,11 @@ import { RELEASE, REPO_URL } from "@/lib/site";
 import { ArrowUpRight, Check, Copy, Download, GitHub } from "./Icons";
 
 const whatsNew = [
-  ["Weekly hours per goal", "with automatic catch-up inside the same week."],
-  ["Timetable chart", "a new week and month Gantt view of your whole schedule."],
-  ["Your daily rhythm", "a new onboarding step for bedtime, wake-up and routines."],
-  ["Connected apps that work today", "Notion demo or your own token, GitHub token, YouTube key, Google Calendar iCal link."],
-  ["Faster app", "a shorter launch screen and instant tab switches."],
+  ["Timetable chart fixed", "it now shows every change at its new time, and its totals match the Plan tab."],
+  ["Update my plan", "change your timetable, routines, sleep and goals after sign-up, then rebuild your plan."],
+  ["Editable classes", "tap an imported class to change its time, days or name."],
+  ["Faster timetable scan", "a photo or PDF of your timetable is read in about half a minute."],
+  ["Import links or bookmarks", "into a goal's resources."],
 ];
 
 export default function Install() {
