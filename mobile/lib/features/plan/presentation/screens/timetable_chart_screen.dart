@@ -69,7 +69,9 @@ bool _isDone(ScheduleBlock b) => b.status == BlockStatus.completed;
 bool _visible(ScheduleBlock b, Set<TimetableLayer> layers) => switch (b.kind) {
   BlockKind.fixed => layers.contains(TimetableLayer.fixed),
   BlockKind.buffer => false,
-  BlockKind.session => layers.contains(_isDone(b) ? TimetableLayer.done : TimetableLayer.sessions),
+  // A missed session was already replanned elsewhere; drawing its old slot shows a stale plan (Plan/Today hide it too).
+  BlockKind.session =>
+    b.status != BlockStatus.missed && layers.contains(_isDone(b) ? TimetableLayer.done : TimetableLayer.sessions),
 };
 
 /// The whole timetable as a Gantt chart: one track per day, hours across, week or month at a glance.
@@ -309,11 +311,6 @@ class _BarStyle {
   static _BarStyle forBlock(ScheduleBlock b) => switch ((b.kind, b.status)) {
     (BlockKind.fixed, _) => forLayer(TimetableLayer.fixed),
     (_, BlockStatus.completed) => forLayer(TimetableLayer.done),
-    (_, BlockStatus.missed) => _BarStyle(
-      AppColors.surface,
-      Border.all(color: AppColors.dividerMuted),
-      AppColors.textTertiary,
-    ),
     (_, BlockStatus.current) => _BarStyle(
       AppColors.accentSubtle,
       Border.all(color: AppColors.accent, width: 2),
@@ -612,7 +609,6 @@ class _Bar extends StatelessWidget {
     final icon = switch ((b.kind, b.status)) {
       (BlockKind.fixed, _) => Symbols.lock,
       (_, BlockStatus.completed) => Symbols.check_circle,
-      (_, BlockStatus.missed) => Symbols.event_busy,
       _ => null,
     };
     return Semantics(
@@ -653,7 +649,6 @@ class _Bar extends StatelessWidget {
 String _statusLabel(ScheduleBlock b) => switch ((b.kind, b.status)) {
   (BlockKind.fixed, _) => 'Fixed commitment',
   (_, BlockStatus.completed) => 'Completed',
-  (_, BlockStatus.missed) => 'Missed · moved into the rest of your week',
   (_, BlockStatus.current) => 'In progress',
   _ => b.isRescheduled ? 'Rescheduled' : 'Planned',
 };
@@ -673,7 +668,6 @@ void _showBlockDetail(BuildContext context, ScheduleBlock b) => showKaironSheet<
             switch ((b.kind, b.status)) {
               (BlockKind.fixed, _) => Symbols.lock,
               (_, BlockStatus.completed) => Symbols.check_circle,
-              (_, BlockStatus.missed) => Symbols.event_busy,
               _ => Symbols.schedule,
             },
             size: 20,
