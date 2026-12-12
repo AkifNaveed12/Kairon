@@ -603,3 +603,40 @@ Project `kairon` patched with `vercel api /v9/projects/kairon -X PATCH -F rootDi
 
 Affected:
 Vercel project settings, Kairon_Documentation/Developement_Documentation/HANDOFF.md, context.md
+
+## 2026-12-11 — User-feedback fixes, release v0.3.1 (Hamza Ali; `d677040`, `2692e11`, `8b5986a`, `ccdbcc7` on `main`)
+
+Changed:
+- Backend `app/api/public_pages.py`: public `GET /` (home) and `GET /privacy` HTML pages (not in OpenAPI) so the Google OAuth consent screen can be published (Google needs a home page and privacy policy on an authorised domain).
+- AI vision (`ai/providers/router.py`, `base.py`, `gemini.py`, `core/config.py`): a timed-out model is not retried on the same model; per-model timeout `AI_VISION_TIMEOUT_SECONDS=60`, whole-chain budget `AI_VISION_BUDGET_SECONDS=150`; fallbacks `gemini-3.6-flash` → `gemini-3.1-flash-lite`.
+- Jobs (`jobs/domain.py`, `workers/runner.py`): AI jobs that fail now fail fast with a readable message instead of being requeued for a worker that isn't deployed.
+- Resources: new `POST /resources/import` (`resources/importer.py`, router, schemas): pasted text and bookmarks HTML import immediately; PDFs (links read directly, AI fallback) and images run as job `resources.import`; one batch insert; existing links are attached to the goal instead of duplicated.
+- Mobile: `core/networking/job_poller.dart` (waits up to 4 min for server jobs), 2 min upload send timeout in `api_client.dart`; roadmap screen ("Add roadmap" never silently disabled, buttons always re-enable, re-saving updates rather than delete/re-create); `resource_import_sheet.dart` + `resource_import_repository.dart` (Import links or bookmarks); roadmap proposal sheet recovers from save errors.
+- Release `v0.3.1` (build 5): `docs/release-notes/v0.3.1.md`, `docs/RELEASE.md` row, `mobile/pubspec.yaml` 0.3.1+5; website `site.ts`/`llms.txt` point at the new APK.
+
+Issue / Root Cause:
+v0.3.0 testers reported: timetable scan took 3–4 min (3 retries × 120 s on a slow model, then an 80–180 s fallback that misread spans); "Add roadmap" greyed out with no explanation and could stay disabled after a failed save; re-saving the roadmap deleted AI-generated stages; roadmap PDF import gave up at ~54 s; "Import links or bookmarks" was a stub.
+
+Resolution:
+As above. Scans now ~20–35 s. Tests: 252 backend (new `tests/unit/test_user_feedback_fixes.py`), 89 Flutter (new `test/features/user_feedback_fixes_test.dart`); ruff, mypy, `flutter analyze` clean. Device test not run.
+
+Affected:
+backend/app/{api/public_pages.py,main.py,core/config.py,modules/ai/providers/*,modules/jobs/domain.py,modules/resources/*,workers/runner.py}, backend/tests/unit/test_user_feedback_fixes.py, mobile/lib/{core/networking/*,features/resources/**,features/roadmaps/**,features/onboarding/**/roadmap_screen.dart,features/schedule/data/timetable_import_repository.dart}, mobile/test/**, docs/{RELEASE.md,release-notes/v0.3.1.md}, website/{src/lib/site.ts,public/llms.txt}
+
+## 2026-12-12 — Update my plan + goals fix, release v0.3.2 (Hamza Ali; `a2eb10d`, `698d136` on `main`)
+
+Changed:
+- Goals: `goals_repository.dart` tolerates a roadmap with no steps; goal detail adds "Create / Replace roadmap with AI" (text, voice, PDF, image, link; replaces the old roadmap) and "Import links".
+- Settings → **Update my plan**: Timetable (re-upload replaces previously imported classes), Daily routines & sleep, Goals & roadmaps, Rebuild my plan. Every schedule change refreshes Today, Plan and Goals.
+- Commitments: `commitment_sheet.dart`/`commitment_row.dart` edit classes and routines in place; `calendar_repository.dart` gains update.
+- Backend: `POST /timetable/import` accepts `replace=true`; `POST /timetable/imports/{id}/confirm` accepts `replace_previous: true` — old imported classes are deleted in the same transaction the new ones are saved (`timetable_import/service.py`, worker passes the flag). `calendar/service.py` lets imported timetable classes (`source="import"`, `external_id` `timetable:*`) be edited; Google events stay read-only. Both flags are opt-in, so sign-up is unchanged.
+- Release `v0.3.2` (build 6): `docs/release-notes/v0.3.2.md`, `docs/RELEASE.md`, pubspec 0.3.2+6, website `site.ts`/`llms.txt` → v0.3.2 (63.6 MB, SHA-256 `b417c502…5e83`).
+
+Issue / Root Cause:
+A roadmap saved from a description alone during sign-up has no steps, and the goals list failed to parse it ("Couldn't load your goals"). Nothing set up during onboarding (timetable, routines, roadmaps) could be changed afterwards, and imported classes were read-only.
+
+Resolution:
+As above. Tests: 252 backend, timetable + calendar integration (`tests/integration/test_timetable_import_api.py`, replace cases), 95 Flutter (new `test/features/update_plan_test.dart`, fakes extended). Not tested on a device (emulator offline). Known limits: re-uploading the identical file reuses the earlier result; replacing a roadmap drops old steps and their progress. Website "What's new" (`Install.tsx`) still lists 0.3.0 items.
+
+Affected:
+backend/app/modules/{calendar/service.py,timetable_import/*}, backend/app/workers/runner.py, backend/tests/integration/test_timetable_import_api.py, mobile/lib/features/{goals/**,onboarding/**/{routine,timetable}_screen.dart,schedule/**,settings/**}, mobile/pubspec.yaml, mobile/test/**, docs/{RELEASE.md,release-notes/v0.3.2.md}, website/{src/lib/site.ts,public/llms.txt}
