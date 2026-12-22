@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import UploadFile
 from pydantic import ValidationError
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -90,6 +91,15 @@ def _next_occurrence_pair(
     return start_dt, end_dt
 
 
+# Classes saved by a confirmed timetable import carry this external_id prefix (see confirm_import).
+_TIMETABLE_CLASS = CalendarEvent.source == "import", CalendarEvent.external_id.like("timetable:%")
+
+
+async def _previous_timetable_class_ids(db: AsyncSession, user_id: UUID) -> set[UUID]:
+    rows = await db.execute(select(CalendarEvent.id).where(CalendarEvent.user_id == user_id, *_TIMETABLE_CLASS))
+    return set(rows.scalars())
+
+
 async def start_import_from_upload(
     db: AsyncSession,
     user_id: UUID,
@@ -97,6 +107,7 @@ async def start_import_from_upload(
     upload: UploadFile | None = None,
     file_id: UUID | None = None,
     storage: PrivateStorageClient,
+    replace_previous: bool = False,
 ) -> TimetableImportOut:
     s = get_settings()
     file_row: StoredFile
@@ -146,7 +157,7 @@ async def start_import_from_upload(
         db,
         user_id,
         "timetable.extract",
-        {"import_id": str(imp.id)},
+        {"import_id": str(imp.id), **({"replace_previous": True} if replace_previous else {})},
         stage="extract",
     )
     imp.job_id = job.id
@@ -161,6 +172,7 @@ async def extract_timetable_job(
     *,
     storage: PrivateStorageClient,
     router: ModelRouter,
+    replace_previous: bool = False,
 ) -> dict[str, Any]:
     imp = await get_owned(db, TimetableImport, import_id, user_id, IMPORT_NOT_FOUND)
     if imp.status in {"review_required", "confirmed"}:
@@ -211,6 +223,9 @@ async def extract_timetable_job(
     horizon_start = now_utc - timedelta(days=1)
     horizon_end = horizon_start + timedelta(days=14)
     existing_occ = await calendar_service.occurrences(db, user_id, horizon_start, horizon_end, fixed_only=True)
+    if replace_previous:  # the old timetable is removed on confirm, so its classes are not conflicts
+        replaced = await _previous_timetable_class_ids(db, user_id)
+        existing_occ = [o for o in existing_occ if o.event_id not in replaced]
 
     extracted: list[dict[str, Any]] = []
     warnings: list[str] = []
@@ -315,6 +330,11 @@ async def confirm_import(
 
     if not chosen:
         raise AppError(422, "VALIDATION_ERROR", "Select at least one class to import.", {"events": "Empty selection."})
+
+    if body.replace_previous:
+        # Same transaction as the inserts below: if any new class is rejected, the old timetable stays.
+        await db.execute(delete(CalendarEvent).where(CalendarEvent.user_id == user_id, *_TIMETABLE_CLASS))
+        await db.flush()
 
     profile = await profile_service.get_profile(db, user_id)
     tz = ZoneInfo(profile.timezone)

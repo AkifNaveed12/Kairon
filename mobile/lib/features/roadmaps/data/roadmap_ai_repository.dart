@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/networking/api_client.dart';
+import '../../../core/networking/job_poller.dart';
 import '../../schedule/data/timetable_import_repository.dart';
 
 @immutable
@@ -168,7 +169,10 @@ final roadmapAiRepositoryProvider = Provider<RoadmapAiRepository>(
 );
 
 class ApiRoadmapAiRepository implements RoadmapAiRepository {
-  ApiRoadmapAiRepository(this._api);
+  ApiRoadmapAiRepository(this._api, {this.pollBudget = const Duration(minutes: 4)});
+
+  /// How long to wait for the server to finish extracting before reporting a timeout.
+  final Duration pollBudget;
 
   final Dio _api;
   static final _rand = Random.secure();
@@ -194,7 +198,7 @@ class ApiRoadmapAiRepository implements RoadmapAiRepository {
           contentType: DioMediaType(parts[0], parts[1]),
         ),
       });
-      final uploaded = await _api.post<Map<String, dynamic>>('/files', data: form);
+      final uploaded = await _api.post<Map<String, dynamic>>('/files', data: form, options: fileUploadOptions());
       fileId = uploaded.data!['id'] as String;
     }
 
@@ -210,19 +214,15 @@ class ApiRoadmapAiRepository implements RoadmapAiRepository {
     );
     final jobId = start.data!['job_id'] as String;
 
-    var job = (await _api.get<Map<String, dynamic>>('/jobs/$jobId')).data!;
-    for (var attempt = 0; attempt < 120 && (job['status'] == 'queued' || job['status'] == 'running'); attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      job = (await _api.get<Map<String, dynamic>>('/jobs/$jobId')).data!;
-    }
-    if (job['status'] == 'queued' || job['status'] == 'running') {
-      throw const ApiException('POLL_TIMEOUT', 'Roadmap generation timed out. Try again shortly.');
-    }
-    if (job['status'] == 'failed') {
-      final msg = job['error'] as String? ?? 'Could not structure this roadmap.';
-      throw ApiException('AI_EXTRACTION_FAILED', msg);
-    }
-    final result = job['result'] as Map<String, dynamic>;
+    // Reading a PDF/image takes 17-50 s on the AI (bounded to ~150 s server-side); the old 54 s cap gave up on
+    // most file imports before they finished.
+    final result = await awaitJobResult(
+      _api,
+      jobId,
+      budget: pollBudget,
+      timeoutMessage: 'Roadmap generation timed out. Try again shortly.',
+      failureMessage: 'Could not structure this roadmap. Try again.',
+    );
     final proposalId = result['proposal_id'] as String;
     final proposalRes = await _api.get<Map<String, dynamic>>('/ai/proposals/$proposalId');
     return RoadmapProposal.fromApi(proposalRes.data!);

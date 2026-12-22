@@ -36,7 +36,7 @@ from app.modules.integrations.security import (
     decrypt_token,
     generate_pkce_pair,
 )
-from app.modules.integrations.service import _get_or_create_integration, _store_tokens
+from app.modules.integrations.service import PASTED, _get_or_create_integration, _store_tokens
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.models import Job
 from app.modules.notifications import service as notifications_service
@@ -288,7 +288,7 @@ async def disconnect(db: AsyncSession, user_id: UUID, *, adapter: GitHubPort) ->
         ).scalar_one_or_none()
         if tok is not None:
             s = get_settings()
-            if s.github_oauth_client_id and s.github_oauth_client_secret:
+            if s.github_oauth_client_id and s.github_oauth_client_secret and PASTED not in (integration.scopes or []):
                 try:
                     await adapter.revoke(
                         client_id=s.github_oauth_client_id,

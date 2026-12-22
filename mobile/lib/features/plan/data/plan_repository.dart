@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utilities/cache_for.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
@@ -38,21 +39,28 @@ abstract interface class PlanRepository {
     String? taskId,
     int? planningVersion,
   });
+
+  /// Marks sessions that ended without being done as missed and replans; returns how many were missed.
+  Future<int> catchUp();
 }
 
 final planRepositoryProvider = Provider<PlanRepository>(
   (ref) => ApiPlanRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
 );
 
+const _tabCache = Duration(minutes: 3);
 final todayPlanProvider = FutureProvider.autoDispose<TodayPlan>((ref) {
+  ref.cacheFor(_tabCache);
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(planRepositoryProvider).today();
 });
 final weekPlanProvider = FutureProvider.family.autoDispose<WeekPlan, DateTime>((ref, weekStart) {
+  ref.cacheFor(_tabCache);
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(planRepositoryProvider).week(weekStart);
 });
 final scheduleChangesProvider = FutureProvider.autoDispose<List<ScheduleChangeItem>>((ref) {
+  ref.cacheFor(_tabCache);
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(planRepositoryProvider).changes();
 });
@@ -81,6 +89,7 @@ class ApiPlanRepository implements PlanRepository {
                   'title': g.title,
                   'priority': g.priority.name,
                   if (g.category != null) 'category': g.category!.name,
+                  'weekly_target_minutes': ?g.weeklyTargetMinutes,
                 },
           ],
         },
@@ -432,6 +441,12 @@ class ApiPlanRepository implements PlanRepository {
     );
   });
 
+  @override
+  Future<int> catchUp() => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>('/schedule/catch-up');
+    return res.data!['missed_count'] as int;
+  });
+
   static List<ScheduleChangeItem> _parseChanges(Map<String, dynamic> body) {
     final raw = (body['items'] as List? ?? const []).cast<Map<String, dynamic>>();
     return [
@@ -474,6 +489,7 @@ class ApiPlanRepository implements PlanRepository {
           rawStatus == 'planned' && !markCurrentNow.isBefore(start) && markCurrentNow.isBefore(end);
       final status = switch (rawStatus) {
         'completed' => BlockStatus.completed,
+        'missed' => BlockStatus.missed,
         _ when isActiveNow => BlockStatus.current,
         _ => BlockStatus.upcoming,
       };
@@ -522,7 +538,11 @@ class ApiPlanRepository implements PlanRepository {
               kind: BlockKind.fixed,
               start: start,
               end: end,
-              context: 'Fixed commitment',
+              context: switch (occ['source']) {
+                'google' => 'Google Calendar',
+                'import' => 'Imported timetable',
+                _ => 'Fixed commitment',
+              },
             ),
           );
     }

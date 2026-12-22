@@ -145,8 +145,9 @@ class TimetableImportResult {
 }
 
 abstract interface class TimetableImportRepository {
-  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file);
-  Future<void> confirm(String importId, List<ExtractedClassItem> selected);
+  /// [replacePrevious]: this timetable replaces the classes of earlier imports (routines and manual entries stay).
+  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file, {bool replacePrevious = false});
+  Future<void> confirm(String importId, List<ExtractedClassItem> selected, {bool replacePrevious = false});
   Future<void> reject(String importId);
 }
 
@@ -155,7 +156,10 @@ final timetableImportRepositoryProvider = Provider<TimetableImportRepository>(
 );
 
 class ApiTimetableImportRepository implements TimetableImportRepository {
-  ApiTimetableImportRepository(this._api);
+  ApiTimetableImportRepository(this._api, {this.pollBudget = const Duration(minutes: 4)});
+
+  /// How long to wait for the server to finish extracting before reporting a timeout.
+  final Duration pollBudget;
 
   final Dio _api;
   static final _rand = Random.secure();
@@ -164,7 +168,8 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
       'tt-${DateTime.now().microsecondsSinceEpoch}-${_rand.nextInt(1 << 20).toRadixString(16)}';
 
   @override
-  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file) => _guard(() async {
+  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file, {bool replacePrevious = false}) =>
+      _guard(() async {
     final parts = file.mimeType.split('/');
     final form = FormData.fromMap({
       'file': MultipartFile.fromBytes(
@@ -172,13 +177,19 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
         filename: file.filename,
         contentType: DioMediaType(parts[0], parts[1]),
       ),
+      if (replacePrevious) 'replace': 'true',
     });
-    final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form);
+    final startRes = await _api.post<Map<String, dynamic>>('/timetable/import', data: form, options: fileUploadOptions());
     var current = TimetableImportResult.fromJson(startRes.data!);
-    for (var attempt = 0; attempt < 120 && current.status == 'processing'; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
+    // Vision extraction runs server-side: usually 17-36 s, capped at ~150 s across fallback models. Poll on a
+    // wall-clock budget (not a fixed attempt count) with gentle backoff so a slow model still finishes.
+    final deadline = DateTime.now().add(pollBudget);
+    var delay = const Duration(milliseconds: 600);
+    while (current.status == 'processing' && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(delay);
       final pollRes = await _api.get<Map<String, dynamic>>('/timetable/imports/${current.importId}');
       current = TimetableImportResult.fromJson(pollRes.data!);
+      if (delay < const Duration(seconds: 3)) delay *= 1.5;
     }
     if (current.status == 'processing') {
       throw const ApiException('POLL_TIMEOUT', 'Timetable extraction timed out. Try again shortly.');
@@ -191,11 +202,15 @@ class ApiTimetableImportRepository implements TimetableImportRepository {
   });
 
   @override
-  Future<void> confirm(String importId, List<ExtractedClassItem> selected) => _guard(() async {
+  Future<void> confirm(String importId, List<ExtractedClassItem> selected, {bool replacePrevious = false}) =>
+      _guard(() async {
     await _api.post<void>(
       '/timetable/imports/$importId/confirm',
       options: Options(headers: {'Idempotency-Key': _idempotencyKey()}),
-      data: {'events': [for (final item in selected) item.toConfirmJson()]},
+      data: {
+        'events': [for (final item in selected) item.toConfirmJson()],
+        if (replacePrevious) 'replace_previous': true,
+      },
     );
   });
 

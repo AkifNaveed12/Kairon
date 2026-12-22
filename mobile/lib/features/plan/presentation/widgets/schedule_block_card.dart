@@ -29,7 +29,8 @@ class ScheduleBlockCard extends StatelessWidget {
     final session = block.kind == BlockKind.session;
     final current = block.status == BlockStatus.current;
     final done = block.status == BlockStatus.completed;
-    final accentTime = session && !done;
+    final missed = block.status == BlockStatus.missed;
+    final accentTime = session && !done && !missed;
     final time = '${formatTimeRange(block.start, block.end)} (${formatDuration(block.duration)})';
 
     Widget? leadingIcon = switch ((block.kind, block.status)) {
@@ -56,6 +57,7 @@ class ScheduleBlockCard extends StatelessWidget {
         ],
       ),
       BlockStatus.current => pill('In progress', bg: AppColors.accentSubtle, fg: AppColors.accent),
+      BlockStatus.missed => pill('Missed', fg: AppColors.textSecondary),
       BlockStatus.upcoming when block.isRescheduled => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: const BoxDecoration(color: AppColors.accentSubtle, borderRadius: AppRadii.full),
@@ -121,7 +123,7 @@ class ScheduleBlockCard extends StatelessWidget {
                   style: AppTypography.bodyLg.copyWith(
                     fontSize: 17,
                     fontWeight: session ? FontWeight.w600 : FontWeight.w500,
-                    color: done ? AppColors.textTertiary : AppColors.textPrimary,
+                    color: done || missed ? AppColors.textTertiary : AppColors.textPrimary,
                   ),
                 ),
                 if (block.context != null) ...[
@@ -129,7 +131,7 @@ class ScheduleBlockCard extends StatelessWidget {
                   Text(
                     block.context!,
                     style: AppTypography.bodyMd.copyWith(
-                      color: done ? AppColors.textTertiary : AppColors.textSecondary,
+                      color: done || missed ? AppColors.textTertiary : AppColors.textSecondary,
                     ),
                   ),
                 ],

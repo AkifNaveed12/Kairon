@@ -8,10 +8,16 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import CurrentUser
+from app.core.config import get_settings
 from app.core.database import get_session, get_sessionmaker
 from app.core.errors import AppError
 from app.core.rate_limit import check_rate, limited
 from app.modules.integrations import github_service, notion_service, service, youtube_service
+from app.modules.integrations.providers.errors import (
+    ProviderUnavailableError,
+    ReauthRequiredError,
+    ResourceGoneError,
+)
 from app.modules.integrations.providers.github.adapter import GitHubPort, get_github_adapter
 from app.modules.integrations.providers.google_calendar.adapter import GoogleCalendarPort, get_google_calendar_adapter
 from app.modules.integrations.providers.notion.adapter import NotionPort, get_notion_adapter
@@ -22,13 +28,16 @@ from app.modules.integrations.schemas import (
     GitHubLinkOut,
     GitHubLinksIn,
     GitHubRepoOut,
+    GoogleIcalIn,
     GoogleSyncIn,
     GoogleSyncOut,
+    IntegrationOut,
     IntegrationsListOut,
     NotionImportIn,
     NotionItemOut,
     OAuthConnectOut,
     SyncQueuedOut,
+    TokenConnectIn,
     YouTubeItemOut,
     YouTubeSaveIn,
 )
@@ -98,6 +107,13 @@ async def sync_google_calendar(
     if out.status == "reauthorization_required":
         raise AppError(409, "REAUTHORIZATION_REQUIRED", "Google Calendar needs reconnection.")
     return out
+
+
+@router.post("/google-calendar/ical", response_model=GoogleSyncOut)
+async def connect_google_calendar_ical(body: GoogleIcalIn, user: CurrentUser = Writes) -> GoogleSyncOut:
+    """Read-only Google Calendar via its secret iCal link: no OAuth consent screen. Later syncs use `/sync`."""
+    async with get_sessionmaker().begin() as db:
+        return await service.connect_google_ical(db, user.id, body.url)
 
 
 @router.post("/google-calendar/disconnect", response_model=DisconnectOut)
@@ -262,7 +278,7 @@ async def youtube_metadata(
     db: AsyncSession = Db,
     adapter: YouTubePort = YouTubeDep,
 ) -> YouTubeItemOut:
-    meta = await youtube_service.metadata(db, url, adapter=adapter)
+    meta = await youtube_service.metadata(db, url, adapter=adapter, user_id=user.id)
     return YouTubeItemOut(**meta.to_json(), url=meta.url)
 
 
@@ -285,3 +301,36 @@ async def enrich_youtube_resource(
     resource_id: UUID, user: CurrentUser = Writes, db: AsyncSession = Db, adapter: YouTubePort = YouTubeDep
 ) -> ResourceOut:
     return await youtube_service.enrich(db, user.id, resource_id, adapter=adapter)
+
+
+_LABELS = {"notion": "Notion", "github": "GitHub", "youtube": "YouTube"}
+
+
+@router.post("/{provider}/token", response_model=IntegrationOut)
+async def connect_with_token(
+    provider: Literal["notion", "github", "youtube"],
+    body: TokenConnectIn = Body(default_factory=TokenConnectIn),
+    user: CurrentUser = Writes,
+    db: AsyncSession = Db,
+    notion: NotionPort = NotionDep,
+    github: GitHubPort = GitHubDep,
+    youtube: YouTubePort = YouTubeDep,
+) -> IntegrationOut:
+    """Connect with a pasted key instead of OAuth; the key is checked with the provider, then stored encrypted."""
+    shared = provider == "notion" and not body.token
+    token = (body.token or "").strip() or (get_settings().notion_api_token if shared else "")
+    if not token:
+        msg = "The shared Notion workspace isn't set up on this server." if shared else "Paste a key first."
+        raise AppError(422, "VALIDATION_ERROR", msg, {"token": msg})
+    try:
+        if provider == "notion":
+            await notion.search(token)
+        elif provider == "github":
+            await github.list_repos(token)
+        else:
+            await youtube.lookup(token, "video", "jNQXAC9IVRw")  # 1 quota unit
+    except ResourceGoneError:
+        pass  # the key works; the sample item just isn't visible to it
+    except (ReauthRequiredError, ProviderUnavailableError) as exc:
+        raise AppError(422, "INVALID_TOKEN", f"{_LABELS[provider]} didn't accept that key. {exc}") from exc
+    return await service.connect_with_token(db, user.id, provider, token, "Kairon demo workspace" if shared else None)

@@ -21,6 +21,12 @@ abstract interface class AuthRepository {
   Future<void> sendPasswordReset(String email);
   Future<void> signOut();
   Future<void> deleteAccount();
+
+  /// Saves the name shown across the app (auth metadata, not used for any authorization).
+  Future<AuthUser> updateDisplayName(String name);
+
+  /// Email accounts only: Supabase emails a confirmation link to [email]; the change applies once it is opened.
+  Future<void> requestEmailChange(String email);
 }
 
 final authRepositoryProvider = Provider<AuthRepository>(
@@ -59,4 +65,8 @@ class AuthController extends Notifier<AuthUser?> {
     await _repo.deleteAccount();
     state = null;
   }
+
+  Future<void> updateDisplayName(String name) async => state = await _repo.updateDisplayName(name.trim());
+
+  Future<void> requestEmailChange(String email) => _repo.requestEmailChange(email.trim());
 }

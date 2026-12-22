@@ -9,7 +9,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/kairon_wordmark.dart';
 
 /// Shared chrome for onboarding steps S04–S08 (DESIGN.md §9.2.3):
-/// back + lockup, 5-segment progress, title/intro, content, footer at the bottom.
+/// back + lockup, 6-segment progress, title/intro, content, footer at the bottom.
 class OnboardingScaffold extends StatelessWidget {
   const OnboardingScaffold({
     super.key,
@@ -21,7 +21,7 @@ class OnboardingScaffold extends StatelessWidget {
     this.aboveTitle,
   });
 
-  static const totalSteps = 5;
+  static const totalSteps = 6;
 
   final int step;
   final String title;

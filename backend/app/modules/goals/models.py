@@ -17,4 +17,5 @@ class Goal(OwnedMixin, Base):
     priority: Mapped[str] = mapped_column(server_default="normal")
     status: Mapped[str] = mapped_column(server_default="active")
     completed_at: Mapped[datetime | None]
+    weekly_target_minutes: Mapped[int | None]
     version: Mapped[int] = mapped_column(server_default="1")

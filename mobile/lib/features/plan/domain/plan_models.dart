@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 /// DESIGN.md §9.5 — what a block on the timeline represents.
 enum BlockKind { fixed, buffer, session }
 
-enum BlockStatus { upcoming, current, completed }
+enum BlockStatus { upcoming, current, completed, missed }
 
 @immutable
 class ScheduleBlock {
@@ -52,7 +52,9 @@ class DayPlan {
   final List<ScheduleBlock> blocks;
   final String? milestone;
 
-  Iterable<ScheduleBlock> get sessions => blocks.where((b) => b.kind == BlockKind.session);
+  /// Sessions still in the plan; missed ones stay visible in the timeline but don't count as planned work.
+  Iterable<ScheduleBlock> get sessions =>
+      blocks.where((b) => b.kind == BlockKind.session && b.status != BlockStatus.missed);
   Duration get plannedTime => sessions.fold(Duration.zero, (sum, b) => sum + b.duration);
   int get completedSessions => sessions.where((b) => b.status == BlockStatus.completed).length;
   ScheduleBlock? get current => sessions.where((b) => b.status == BlockStatus.current).firstOrNull;

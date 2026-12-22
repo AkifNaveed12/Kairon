@@ -97,6 +97,11 @@ class FixturePlanRepository implements PlanRepository {
     rescheduleCalls += 1;
   }
 
+  int catchUpResult = 0;
+
+  @override
+  Future<int> catchUp() async => catchUpResult;
+
   @override
   Stream<GenerationProgress> generate(OnboardingDraft draft) async* {
     for (final stage in GenerationStage.values) {

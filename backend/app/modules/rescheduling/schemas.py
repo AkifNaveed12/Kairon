@@ -104,3 +104,11 @@ class ScheduleChangesOut(BaseModel):
     items: list[ScheduleChangeOut]
     latest_run: ScheduleRunOut | None
     planning_version: int
+
+
+class CatchUpOut(BaseModel):
+    """Result of folding never-done past sessions back into the plan."""
+
+    missed_count: int
+    rescheduling: ReschedulingSummaryOut | None = None
+    planning_version: int

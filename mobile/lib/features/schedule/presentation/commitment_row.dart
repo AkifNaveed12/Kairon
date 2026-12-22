@@ -21,13 +21,16 @@ String describeCommitment(Commitment c) {
 
 /// Fixed commitment block (DESIGN.md §9.5): `surfaceElevated`, lock icon, never accent.
 class CommitmentRow extends StatelessWidget {
-  const CommitmentRow({super.key, required this.commitment, this.onRemove});
+  const CommitmentRow({super.key, required this.commitment, this.onRemove, this.onEdit});
   final Commitment commitment;
   final VoidCallback? onRemove;
 
+  /// Opens the edit form (change time, days or name); the row is tappable only when set.
+  final VoidCallback? onEdit;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final row = Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: EdgeInsets.fromLTRB(AppSpacing.md, 10, onRemove == null ? AppSpacing.md : 0, 10),
       decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
@@ -59,6 +62,12 @@ class CommitmentRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (onEdit == null) return row;
+    return Semantics(
+      button: true,
+      hint: 'Edit',
+      child: InkWell(onTap: onEdit, borderRadius: AppRadii.md, child: row),
     );
   }
 }

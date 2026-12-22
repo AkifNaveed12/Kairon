@@ -92,7 +92,9 @@ async def test_student_week_respects_routine_and_replans_missed_session_within_w
 
     week_end = _local(today - timedelta(days=today.weekday()) + timedelta(days=7), "00:00")  # next Monday 00:00
     goal = (await api.post("/api/v1/goals", headers=h, json={"title": "Backend with FastAPI"})).json()
-    target = await api.post("/api/v1/weekly-targets", headers=h, json={"goal_id": goal["id"], "target_value": 600})
+    # 10 h/week at 2 h/day only fits from Monday; later in the week ask for what the remaining full days can hold.
+    minutes = min(600, 120 * max(1, 6 - today.weekday()))
+    target = await api.post("/api/v1/weekly-targets", headers=h, json={"goal_id": goal["id"], "target_value": minutes})
     assert target.status_code == 201, target.text
     task = await api.post(
         "/api/v1/tasks",
@@ -101,7 +103,7 @@ async def test_student_week_respects_routine_and_replans_missed_session_within_w
             "title": "FastAPI backend study",
             "goal_id": goal["id"],
             "weekly_target_id": target.json()["id"],
-            "original_estimate_minutes": 600,
+            "original_estimate_minutes": minutes,
             "preferred_time": "evening",
             "deadline": (week_end - timedelta(hours=1)).isoformat(),
         },

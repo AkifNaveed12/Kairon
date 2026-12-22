@@ -526,7 +526,7 @@ void main() {
         bytes: Uint8List.fromList(const [0x25, 0x50, 0x44, 0x46]),
       );
 
-      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'))).thenAnswer(
+      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'), options: any(named: 'options'))).thenAnswer(
         (_) async => _ok<Map<String, dynamic>>({
           'import_id': 'imp-1',
           'status': 'failed',
@@ -540,6 +540,40 @@ void main() {
       );
     });
 
+    test('ApiTimetableImportRepository keeps polling a slow extraction until review, then times out on budget', () async {
+      final dio = _MockDio();
+      final sample = PickedTimetableFile(
+        filename: 'week.png',
+        mimeType: 'image/png',
+        bytes: Uint8List.fromList(const [0x89, 0x50, 0x4E, 0x47]),
+      );
+      Map<String, dynamic> body(String status) => {
+        'import_id': 'imp-slow',
+        'status': status,
+        'events': const [],
+        'errors': const [],
+      };
+      when(() => dio.post<Map<String, dynamic>>('/timetable/import', data: any(named: 'data'), options: any(named: 'options'))).thenAnswer(
+        (_) async => _ok<Map<String, dynamic>>(body('processing'), '/timetable/import'),
+      );
+      var polls = 0;
+      when(() => dio.get<Map<String, dynamic>>('/timetable/imports/imp-slow')).thenAnswer((_) async {
+        polls++;
+        return _ok<Map<String, dynamic>>(body(polls < 3 ? 'processing' : 'review_required'), '/timetable/imports/imp-slow');
+      });
+      final done = await ApiTimetableImportRepository(dio).uploadAndExtract(sample);
+      expect(done.status, 'review_required');
+      expect(polls, 3);
+
+      when(
+        () => dio.get<Map<String, dynamic>>('/timetable/imports/imp-slow'),
+      ).thenAnswer((_) async => _ok<Map<String, dynamic>>(body('processing'), '/timetable/imports/imp-slow'));
+      await expectLater(
+        () => ApiTimetableImportRepository(dio, pollBudget: const Duration(milliseconds: 700)).uploadAndExtract(sample),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'POLL_TIMEOUT')),
+      );
+    });
+
     test('ApiRoadmapAiRepository uploads file, polls job, fetches proposal, confirms & rejects', () async {
       final dio = _MockDio();
       final repo = ApiRoadmapAiRepository(dio);
@@ -550,7 +584,7 @@ void main() {
       );
 
       when(
-        () => dio.post<Map<String, dynamic>>('/files', data: any(named: 'data')),
+        () => dio.post<Map<String, dynamic>>('/files', data: any(named: 'data'), options: any(named: 'options')),
       ).thenAnswer((_) async => _ok<Map<String, dynamic>>({'id': 'f1'}, '/files', status: 201));
       when(
         () => dio.post<Map<String, dynamic>>('/ai/extract-roadmap', data: any(named: 'data')),

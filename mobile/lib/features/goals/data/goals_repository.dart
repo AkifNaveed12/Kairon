@@ -17,8 +17,11 @@ abstract interface class GoalsRepository {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   });
   Future<void> setStatus(String goalId, GoalLifecycle status);
+  Future<void> updateGoal(String goalId, GoalEdit edit);
+  Future<List<GoalItem>> fetchArchivedGoals();
   Future<void> deleteGoal(String goalId);
 
   /// Returns the new roadmap id.
@@ -36,6 +39,9 @@ abstract interface class GoalsRepository {
   Future<String> addResource(ResourceInput resource);
   Future<void> deleteResource(String resourceId);
 }
+
+/// What the edit-goal sheet saves. A null [targetDate] clears the target.
+typedef GoalEdit = ({String title, String description, String priority, DateTime? targetDate, int? weeklyTargetMinutes});
 
 /// What the add-link sheet and S08 collect. The server normalizes the URL and rejects anything but http(s).
 typedef ResourceInput = ({String? title, String? url, ResourceType type, String? goalId, String? stepId});
@@ -103,6 +109,9 @@ GoalItem withSteps(GoalItem goal, List<RoadmapStep> steps, {String? roadmapId, S
     queuedHint: goal.queuedHint,
     completedDateLabel: goal.completedDateLabel,
     roadmapId: roadmapId ?? goal.roadmapId,
+    priority: goal.priority,
+    targetDate: goal.targetDate,
+    weeklyTargetMinutes: goal.weeklyTargetMinutes,
   );
 }
 
@@ -134,13 +143,22 @@ class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   }) => _mutate(
-    () => _repo.createGoal(title: title.trim(), priority: priority, category: category, targetDate: targetDate),
+    () => _repo.createGoal(
+      title: title.trim(),
+      priority: priority,
+      category: category,
+      targetDate: targetDate,
+      weeklyTargetMinutes: weeklyTargetMinutes,
+    ),
   );
 
   Future<void> setStatus(String goalId, GoalLifecycle status) => _mutate(() => _repo.setStatus(goalId, status));
 
   Future<void> deleteGoal(String goalId) => _mutate(() => _repo.deleteGoal(goalId));
+
+  Future<void> updateGoal(String goalId, GoalEdit edit) => _mutate(() => _repo.updateGoal(goalId, edit));
 
   Future<void> toggleStepComplete(String goalId, String stepId) async {
     final goal = goalById(goalId);
@@ -176,9 +194,14 @@ class GoalsNotifier extends AsyncNotifier<List<GoalItem>> {
     required String title,
     required String description,
     String? replacing,
+    List<StepInput> steps = const [],
   }) => _mutate(() async {
     if (replacing != null) await _repo.deleteRoadmap(replacing);
-    return _repo.createRoadmap(goalId: goalId, title: title, description: description);
+    final id = await _repo.createRoadmap(goalId: goalId, title: title, description: description);
+    for (final step in steps) {
+      await _repo.addStep(id, step); // sequential: the server orders items by insertion
+    }
+    return id;
   });
 
   Future<void> toggleTask(String goalId, String stepId, String taskId) async {
@@ -225,6 +248,9 @@ GoalItem goalFromApi(Map<String, dynamic> json) {
     sessionsThisWeek: 0,
     plannedThisWeek: Duration.zero,
     completedDateLabel: completedAt == null ? null : DateFormat.MMMd().format(DateTime.parse(completedAt).toLocal()),
+    priority: json['priority'] as String,
+    targetDate: target == null ? null : DateTime.parse(target),
+    weeklyTargetMinutes: (json['weekly_target_minutes'] as num?)?.toInt(),
   );
 }
 
@@ -371,7 +397,9 @@ class ApiGoalsRepository implements GoalsRepository {
   ) {
     if (roadmap == null) return goal;
     final id = roadmap['id'] as String;
-    return withSteps(goal, stepsFromApi(itemsByRoadmap[id]!), roadmapId: id, roadmapTitle: roadmap['title'] as String);
+    // A roadmap saved from a description alone ("Add roadmap") has no items; it must not fail the whole list.
+    final items = itemsByRoadmap[id] ?? const <Map<String, dynamic>>[];
+    return withSteps(goal, stepsFromApi(items), roadmapId: id, roadmapTitle: roadmap['title'] as String);
   }
 
   @override
@@ -438,6 +466,7 @@ class ApiGoalsRepository implements GoalsRepository {
     GoalPriority priority = GoalPriority.normal,
     LifeDomain? category,
     DateTime? targetDate,
+    int? weeklyTargetMinutes,
   }) => _guard(() async {
     final r = await _api.post<Map<String, dynamic>>(
       '/goals',
@@ -446,6 +475,7 @@ class ApiGoalsRepository implements GoalsRepository {
         'priority': priority.name,
         'category': ?category?.name,
         'target_date': ?(targetDate == null ? null : DateFormat('yyyy-MM-dd').format(targetDate)),
+        'weekly_target_minutes': ?weeklyTargetMinutes,
       },
     );
     return r.data!['id'] as String;
@@ -454,6 +484,26 @@ class ApiGoalsRepository implements GoalsRepository {
   @override
   Future<void> setStatus(String goalId, GoalLifecycle status) =>
       _guard(() => _api.patch<void>('/goals/$goalId', data: {'status': status.name}));
+
+  @override
+  Future<void> updateGoal(String goalId, GoalEdit edit) => _guard(
+    () => _api.patch<void>(
+      '/goals/$goalId',
+      data: {
+        'title': edit.title.trim(),
+        'description': edit.description.trim(),
+        'priority': edit.priority,
+        'target_date': edit.targetDate == null ? null : DateFormat('yyyy-MM-dd').format(edit.targetDate!),
+        'weekly_target_minutes': edit.weeklyTargetMinutes,
+      },
+    ),
+  );
+
+  @override
+  Future<List<GoalItem>> fetchArchivedGoals() => _guard(() async {
+    final res = await _api.get<Map<String, dynamic>>('/goals', queryParameters: {'status': 'archived', 'limit': 100});
+    return [for (final g in (res.data!['items'] as List).cast<Map<String, dynamic>>()) goalFromApi(g)];
+  });
 
   @override
   Future<void> deleteGoal(String goalId) => _guard(() => _api.delete<void>('/goals/$goalId'));

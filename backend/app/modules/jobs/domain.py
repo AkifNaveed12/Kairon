@@ -13,15 +13,21 @@ JOB_TYPE_POOL: dict[str, str] = {
     "analytics.aggregate": "default",
     "timetable.extract": "ai",
     "roadmap.extract": "ai",
+    "resources.import": "ai",
     "notion.import": "imports",
     "calendar.sync": "sync",
     "github.sync": "sync",
     "notifications.deliver": "notifications",
 }
 
+# A person is watching these jobs on screen. A failure must reach the app at once ("dead" + error) instead of being
+# requeued: the model router already tried every model, and a requeued job is never picked up when no worker runs.
+INTERACTIVE_JOB_TYPES = frozenset({"roadmap.extract", "resources.import"})
+
 JOB_TYPE_PROVIDER: dict[str, str | None] = {
     "timetable.extract": "gemini",
     "roadmap.extract": "gemini",
+    "resources.import": "gemini",
     "notion.import": "notion",
     "calendar.sync": "google_calendar",
     "github.sync": "github",

@@ -9,6 +9,20 @@ from app.modules.ai.providers.base import ProviderError, StructuredResult, Trans
 _MIN_OUTPUT_TOKENS = 8192
 
 
+def _generation_config(model: str, max_tokens: int) -> dict[str, Any]:
+    """JSON output config. Gemini 3 models default to high thinking (a timetable photo took ~115 s on Render);
+    extraction is transcription-like, so "low" keeps accuracy at a fraction of the latency. Older models reject
+    thinkingLevel, so it is only sent to gemini-3.x."""
+    cfg: dict[str, Any] = {
+        "temperature": 0.1,
+        "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
+        "responseMimeType": "application/json",
+    }
+    if model.startswith("gemini-3"):
+        cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+    return cfg
+
+
 class GeminiProvider:
     """Google Gemini adapter for fallback structured extraction and future multimodal import."""
 
@@ -22,11 +36,13 @@ class GeminiProvider:
         timeout_seconds: float = 20.0,
         max_retries: int = 2,
         client: httpx.AsyncClient | None = None,
+        retry_timeouts: bool = True,
     ) -> None:
         self._api_key = api_key
         self._timeout = timeout_seconds
         self._max_retries = max_retries
         self._client = client
+        self._retry_timeouts = retry_timeouts
 
     async def transcribe(
         self, audio: bytes, *, mime_type: str, filename: str, language: str | None = None
@@ -46,11 +62,7 @@ class GeminiProvider:
         payload: dict[str, Any] = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_data}]}],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": _generation_config(model, max_tokens),
         }
         resp = await send_with_retries(
             lambda c: c.post(url, headers=headers, json=payload),
@@ -86,17 +98,14 @@ class GeminiProvider:
                     ],
                 }
             ],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": max(max_tokens, _MIN_OUTPUT_TOKENS),
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": _generation_config(model, max_tokens),
         }
         resp = await send_with_retries(
             lambda c: c.post(url, headers=headers, json=payload),
             timeout_seconds=self._timeout,
             max_retries=self._max_retries,
             client=self._client,
+            retry_timeouts=self._retry_timeouts,
         )
         try:
             text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]

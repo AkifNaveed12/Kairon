@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../../../core/networking/api_client.dart';
+import '../../goals/data/goals_repository.dart';
+import '../../plan/data/plan_repository.dart';
+import '../../tasks/data/task_repository.dart';
 
 /// A fixed commitment (class, work shift…): a `calendar_events` row the scheduler plans around.
 @immutable
@@ -35,6 +38,13 @@ abstract interface class CalendarRepository {
     required DateTime endAt,
     List<int>? weekdays,
   });
+  Future<Commitment> update(
+    String id, {
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+    List<int>? weekdays,
+  });
   Future<void> delete(String id);
 }
 
@@ -45,6 +55,15 @@ final calendarRepositoryProvider = Provider<CalendarRepository>(
 final commitmentsProvider = FutureProvider.autoDispose<List<Commitment>>(
   (ref) => ref.watch(calendarRepositoryProvider).list(),
 );
+
+/// After any change to fixed times: the server has already re-planned around it, so every screen reloads.
+void refreshAfterScheduleChange(WidgetRef ref) => ref
+  ..invalidate(commitmentsProvider)
+  ..invalidate(todayPlanProvider)
+  ..invalidate(weekPlanProvider)
+  ..invalidate(scheduleChangesProvider)
+  ..invalidate(tasksProvider)
+  ..invalidate(goalsProvider);
 
 /// Device IANA timezone ("Asia/Karachi"); recurrence and free time are computed in it server-side.
 /// Null when the platform can't tell — the API then falls back to the profile timezone.
@@ -83,6 +102,27 @@ class ApiCalendarRepository implements CalendarRepository {
         'end_at': _iso(endAt),
         'timezone': await deviceTimezone(),
         'recurrence_weekdays': ?weekdays,
+      },
+    );
+    return Commitment.fromJson(r.data!);
+  });
+
+  @override
+  Future<Commitment> update(
+    String id, {
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+    List<int>? weekdays,
+  }) => _guard(() async {
+    final r = await _api.patch<Map<String, dynamic>>(
+      '/calendar/events/$id',
+      data: {
+        'title': title,
+        'start_at': _iso(startAt),
+        'end_at': _iso(endAt),
+        'timezone': await deviceTimezone(),
+        'recurrence_weekdays': weekdays, // null turns a weekly commitment into a one-time one
       },
     );
     return Commitment.fromJson(r.data!);

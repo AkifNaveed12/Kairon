@@ -52,8 +52,12 @@ async def send_with_retries(
     timeout_seconds: float,
     max_retries: int,
     client: httpx.AsyncClient | None = None,
+    retry_timeouts: bool = True,
 ) -> httpx.Response:
-    """Executes one provider HTTP call with bounded backoff on 429/5xx/timeouts."""
+    """Executes one provider HTTP call with bounded backoff on 429/5xx/timeouts.
+
+    `retry_timeouts=False` gives up on the first timeout: a slow vision model rarely answers faster on a second try,
+    so the caller moves to its next model instead of waiting out the same timeout again."""
     last_err: ProviderError | None = None
     for attempt in range(max_retries + 1):
         wait = 0.25 * (attempt + 1)
@@ -74,6 +78,8 @@ async def send_with_retries(
                 return resp
         except httpx.TimeoutException:
             last_err = ProviderError("AI_PROVIDER_TIMEOUT", "AI service timed out. Try again.", status_code=504)
+            if not retry_timeouts:
+                raise last_err from None
         except httpx.HTTPError:
             last_err = ProviderError("AI_PROVIDER_UNAVAILABLE", "Could not reach AI service.", status_code=503)
 

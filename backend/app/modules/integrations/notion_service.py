@@ -32,7 +32,7 @@ from app.modules.integrations.schemas import (
     SyncQueuedOut,
 )
 from app.modules.integrations.security import consume_oauth_state, create_oauth_state, decrypt_token
-from app.modules.integrations.service import _get_or_create_integration, _store_tokens
+from app.modules.integrations.service import PASTED, _get_or_create_integration, _store_tokens
 from app.modules.jobs import service as jobs_service
 from app.modules.notifications import service as notifications_service
 from app.modules.resources import service as resources_service
@@ -264,7 +264,7 @@ async def disconnect(db: AsyncSession, user_id: UUID, *, adapter: NotionPort) ->
         ).scalar_one_or_none()
         if tok is not None:
             s = get_settings()
-            if s.notion_oauth_client_id and s.notion_oauth_client_secret:
+            if s.notion_oauth_client_id and s.notion_oauth_client_secret and PASTED not in (integration.scopes or []):
                 await adapter.revoke(
                     client_id=s.notion_oauth_client_id,
                     client_secret=s.notion_oauth_client_secret,

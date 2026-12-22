@@ -51,6 +51,7 @@ async def complete_onboarding(
             target_date=g.target_date,
             priority=g.priority,
             status="active",
+            weekly_target_minutes=g.weekly_target_minutes,
         )
         db.add(goal)
         await db.flush()

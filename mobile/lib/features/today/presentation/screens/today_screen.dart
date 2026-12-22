@@ -14,7 +14,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../tasks/presentation/widgets/quick_add_sheet.dart';
 import '../../../plan/data/plan_repository.dart';
 import '../../../plan/domain/plan_models.dart';
 import '../../../plan/presentation/widgets/schedule_block_card.dart';
@@ -37,8 +37,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Widget build(BuildContext context) {
     final plan = ref.watch(todayPlanProvider);
     final showAdaptive = widget.changed;
-    // shortcut: Wave 2 quick-add sheet isn't built yet.
-    void notYet(String what) => showNotYetAvailable(context, what);
 
     return Scaffold(
       appBar: const WorkspaceRootAppBar(tab: WorkspaceTab.today),
@@ -54,7 +52,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             if (showAdaptive)
               _AdaptiveHeader(onReset: () => context.go(AppRoutes.today))
             else
-              _Greeting(onAdd: () => notYet('Quick add')),
+              _Greeting(onAdd: () => showQuickAddSheet(context)),
             const SizedBox(height: 20),
             ...plan.when(
               loading: () => const [_Skeleton()],

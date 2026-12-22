@@ -22,11 +22,15 @@ import '../../features/onboarding/presentation/screens/plan_review_screen.dart';
 import '../../features/onboarding/presentation/screens/resources_screen.dart';
 import '../../features/onboarding/presentation/screens/review_screen.dart';
 import '../../features/onboarding/presentation/screens/roadmap_screen.dart';
+import '../../features/onboarding/presentation/screens/routine_screen.dart';
 import '../../features/onboarding/presentation/screens/timetable_screen.dart';
 import '../../features/plan/domain/plan_models.dart';
 import '../../features/plan/presentation/screens/plan_screen.dart';
+import '../../features/plan/presentation/screens/timetable_chart_screen.dart';
 import '../../features/resources/presentation/screens/resource_library_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
+import '../../features/settings/presentation/screens/legal_screen.dart';
 import '../../features/tasks/presentation/screens/task_detail_screen.dart';
 import '../../features/today/presentation/screens/today_screen.dart';
 
@@ -38,6 +42,7 @@ abstract final class AppRoutes {
   static const emailAuth = '/auth/email';
   static const onboardingDomains = '/onboarding/domains';
   static const onboardingTimetable = '/onboarding/timetable';
+  static const onboardingRoutine = '/onboarding/routine';
   static const onboardingGoals = '/onboarding/goals';
   static const onboardingRoadmap = '/onboarding/roadmap';
   static const onboardingResources = '/onboarding/resources';
@@ -47,9 +52,13 @@ abstract final class AppRoutes {
 
   static const today = '/today';
   static const plan = '/plan';
+  static const timetable = '/plan/timetable';
   static const goals = '/goals';
   static const resources = '/resources';
   static const settings = '/settings';
+  static const editProfile = '/settings/profile';
+  static const privacy = '/settings/privacy';
+  static const terms = '/settings/terms';
 
   static String goalDetailPath(String goalId) => '/goals/$goalId';
   static String stepDetailPath(String goalId, String stepId) => '/goals/$goalId/steps/$stepId';
@@ -100,6 +109,7 @@ GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
     ),
     GoRoute(path: AppRoutes.onboardingDomains, builder: (_, _) => const DomainsScreen()),
     GoRoute(path: AppRoutes.onboardingTimetable, builder: (_, _) => const TimetableScreen()),
+    GoRoute(path: AppRoutes.onboardingRoutine, builder: (_, _) => const RoutineScreen()),
     GoRoute(path: AppRoutes.onboardingGoals, builder: (_, _) => const onboarding_goals.GoalsScreen()),
     GoRoute(path: AppRoutes.onboardingRoadmap, builder: (_, _) => const RoadmapScreen()),
     GoRoute(path: AppRoutes.onboardingResources, builder: (_, _) => const ResourcesScreen()),
@@ -129,7 +139,10 @@ GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
               path: AppRoutes.plan,
               builder: (_, state) =>
                   PlanScreen(initialHorizon: PlanHorizon.fromParam(state.uri.queryParameters['horizon'])),
-              routes: [_taskSubroute()],
+              routes: [
+                _taskSubroute(),
+                GoRoute(path: 'timetable', builder: (_, _) => const TimetableChartScreen()),
+              ],
             ),
           ],
         ),
@@ -161,7 +174,23 @@ GoRouter _buildRouter(ValueListenable<bool> signedIn) => GoRouter(
           routes: [GoRoute(path: AppRoutes.resources, builder: (_, _) => const ResourceLibraryScreen())],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: AppRoutes.settings, builder: (_, _) => const SettingsScreen())],
+          routes: [
+            GoRoute(
+              path: AppRoutes.settings,
+              builder: (_, _) => const SettingsScreen(),
+              routes: [
+                GoRoute(path: 'profile', builder: (_, _) => const EditProfileScreen()),
+                GoRoute(
+                  path: 'privacy',
+                  builder: (_, _) => const LegalScreen(page: LegalPage.privacy),
+                ),
+                GoRoute(
+                  path: 'terms',
+                  builder: (_, _) => const LegalScreen(page: LegalPage.terms),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     ),

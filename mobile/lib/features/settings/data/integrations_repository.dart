@@ -233,6 +233,13 @@ abstract interface class IntegrationsRepository {
   Future<void> disconnectNotion();
   Future<List<YouTubeResult>> searchYouTube(String query);
 
+  /// Connects with a pasted key (Notion token, GitHub personal access token, YouTube API key). A null Notion
+  /// token connects the shared Kairon demo workspace.
+  Future<void> connectWithToken(String provider, String? token);
+
+  /// Read-only Google Calendar from its "Secret address in iCal format"; imports right away.
+  Future<GoogleSyncSummary> connectGoogleIcal(String url);
+
   /// Saves a YouTube video/playlist as a resource; returns its id. Saving the same one twice returns the same id.
   Future<String> saveYouTube(String url, {String? goalId});
 }
@@ -322,6 +329,23 @@ class IntegrationsNotifier extends AsyncNotifier<List<IntegrationStatusItem>> {
     ref.invalidateSelf();
   }
 
+  Future<void> connectWithToken(String provider, String? token) async {
+    await _repo.connectWithToken(provider, token);
+    ref.invalidateSelf();
+    if (provider == 'github') ref.invalidate(githubActivityProvider);
+  }
+
+  Future<GoogleSyncSummary> connectGoogleIcal(String url) async {
+    final res = await _repo.connectGoogleIcal(url);
+    ref
+      ..invalidateSelf()
+      ..invalidate(todayPlanProvider)
+      ..invalidate(weekPlanProvider)
+      ..invalidate(scheduleChangesProvider)
+      ..invalidate(commitmentsProvider);
+    return res;
+  }
+
   Future<void> disconnectGoogle() async {
     await _repo.disconnectGoogleCalendar();
     ref
@@ -362,6 +386,17 @@ class ApiIntegrationsRepository implements IntegrationsRepository {
   @override
   Future<void> disconnectGoogleCalendar() =>
       _guard(() => _api.post<void>('/integrations/google-calendar/disconnect'));
+
+  @override
+  Future<void> connectWithToken(String provider, String? token) => _guard(
+    () => _api.post<void>('/integrations/$provider/token', data: {'token': ?token}),
+  );
+
+  @override
+  Future<GoogleSyncSummary> connectGoogleIcal(String url) => _guard(() async {
+    final res = await _api.post<Map<String, dynamic>>('/integrations/google-calendar/ical', data: {'url': url});
+    return GoogleSyncSummary.fromJson(res.data!);
+  });
 
   @override
   Future<String> connectGitHub() => _guard(() async {
