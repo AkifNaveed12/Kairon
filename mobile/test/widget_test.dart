@@ -95,6 +95,16 @@ void main() {
     expect(find.textContaining('Mon, Wed · 09:00 – 10:00'), findsOneWidget);
     await tapText(tester, 'Continue');
 
+    // Routine & sleep: a suggested routine opens pre-filled for every day; bedtime extension is saved.
+    expect(find.text('Your daily rhythm.'), findsOneWidget);
+    await tapText(tester, 'Dinner');
+    await tapText(tester, 'Add routine');
+    expect(calendar.items.last.weekdays, [1, 2, 3, 4, 5, 6, 7]);
+    expect(find.textContaining('20:00 – 20:30'), findsOneWidget);
+    await tapText(tester, 'Up to 1 h');
+    await tapText(tester, 'Continue');
+    expect(profile.preferences.maxSleepDelayMinutes, 60);
+
     // S06: blank titles are rejected; real ones are trimmed and listed.
     await tapText(tester, 'Add goal');
     expect(find.byTooltip('Remove goal'), findsNothing);
@@ -104,9 +114,12 @@ void main() {
     expect((await goalsRepo.fetchGoals()).first.title, 'Finish backend course'); // saved server-side
     await tapText(tester, 'Continue');
 
-    // S07: Add roadmap needs a description; the goal selector defaults to the goal just added.
+    // S07: Add roadmap needs a description; the goal selector defaults to the goal just added. Without one the
+    // button explains what is missing instead of sitting greyed out (user feedback, 2026-12-11).
     expect(find.text('Finish backend course'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add roadmap')).onPressed, isNull);
+    await tapText(tester, 'Add roadmap');
+    expect(find.textContaining('Describe your roadmap first'), findsOneWidget);
+    expect(find.text('How do you want to get there?'), findsOneWidget); // still on S07
     await tester.enterText(find.byType(TextField), 'Node basics, then REST APIs, then a capstone.');
     await tester.pump();
     await tapText(tester, 'Add roadmap');
@@ -124,7 +137,7 @@ void main() {
     // S09 reflects the draft, and Edit returns here instead of moving on.
     expect(find.text('Ready to build your plan?'), findsOneWidget);
     expect(find.text('1 Active'), findsOneWidget);
-    expect(find.text('1 Fixed'), findsOneWidget);
+    expect(find.text('2 Fixed'), findsOneWidget); // the class + the dinner routine
     await tester.tap(find.bySemanticsLabel('Edit goals'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Continue');

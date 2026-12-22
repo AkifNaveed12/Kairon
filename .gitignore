@@ -16,6 +16,7 @@ Thumbs.db
 # Flutter compile-time config (public values only; run with --dart-define-from-file=env/dev.json)
 mobile/env/*.json
 !mobile/env/example.json
+!mobile/env/production.example.json
 
 # Python
 __pycache__/
@@ -30,3 +31,9 @@ __pycache__/
 supabase/.branches/
 supabase/.temp/
 error_screenshot/
+Timetable/
+
+# Signing keys never live in the repo
+*.jks
+*.keystore
+**/key.properties

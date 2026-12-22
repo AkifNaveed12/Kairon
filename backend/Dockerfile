@@ -13,4 +13,7 @@ COPY app ./app
 RUN useradd --system --uid 10001 kairon
 USER kairon
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# Hosts like Render inject $PORT; locally it defaults to 8000. `exec` keeps uvicorn as PID 1 so SIGTERM stops it cleanly.
+# --forwarded-allow-ips: trust X-Forwarded-Proto/For from the platform's load balancer (the container is not
+# reachable directly), so redirects and logs see the real https scheme.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

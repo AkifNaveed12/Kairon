@@ -66,7 +66,7 @@ def window_preference_bonus(
         bonus -= 200.0 + float(projected - budget)
 
     alloc_end = start_at + timedelta(minutes=alloc_mins)
-    if block_ends_before_cutoff(start_at, alloc_end, prefs.latest_work_time_obj, tz):
+    if block_ends_before_cutoff(start_at, alloc_end, prefs.latest_work_time_obj, tz, prefs.sleep_end_obj):
         bonus += 40.0
     else:
         bonus -= 150.0

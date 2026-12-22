@@ -29,7 +29,7 @@ class ReviewScreen extends ConsumerWidget {
     void edit(String route) => context.push('$route?edit=1');
 
     return OnboardingScaffold(
-      step: 5,
+      step: 6,
       title: 'Ready to build your plan?',
       intro:
           'Review your setup before Kairon creates your initial plan. '

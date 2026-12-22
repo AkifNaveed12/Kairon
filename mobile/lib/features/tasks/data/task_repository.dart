@@ -17,6 +17,8 @@ abstract interface class TaskRepository {
     String? roadmapItemId,
     int estimateMinutes = 45,
     String? description,
+    String priority = 'normal',
+    DateTime? deadline,
   });
   Future<void> setCompleted(String taskId, {required bool completed, int actualMinutes = 0});
   Future<TaskChecklistItem> addChecklistItem(String taskId, String title);
@@ -248,6 +250,8 @@ class ApiTaskRepository implements TaskRepository {
     String? roadmapItemId,
     int estimateMinutes = 45,
     String? description,
+    String priority = 'normal',
+    DateTime? deadline,
   }) => _guard(() async {
     final res = await _api.post<Map<String, dynamic>>(
       '/tasks',
@@ -258,6 +262,8 @@ class ApiTaskRepository implements TaskRepository {
         'roadmap_item_id': ?roadmapItemId,
         'original_estimate_minutes': estimateMinutes,
         'description': ?description,
+        'priority': priority,
+        'deadline': ?deadline?.toUtc().toIso8601String(),
       },
     );
     return taskFromApi(res.data!);

@@ -535,3 +535,127 @@ Spreadsheets bypass vision entirely (12/12 exact); vision retries other models; 
 Affected:
 backend/app/{api/v1/health.py,core/{config,logging,rate_limit}.py,modules/{ai,files,calendar,timetable_import}}, backend/scripts/load_check.py, backend/tests/{unit,integration}, supabase/migrations/20261207000015_spreadsheet_uploads.sql, mobile/{lib/features/{voice,schedule,onboarding},test,android}, MANUAL_TESTING.md
 
+
+## 2026-12-08 — Release-readiness Phases 8–10: team bug reports, release signing, `v0.2.0` (`feat/phase6-7-oauth-integrations` → `main`)
+
+Changed:
+Quick add sheet (Today "+", Plan "Add"), Plan Month calendar, Edit profile (avatar add/change/remove via `/profile/avatar` + private `user-uploads`, name, email change by link), in-app Privacy policy/Terms, Export my data, Edit goal + archived goals, manual roadmap builder, `POST /schedule/catch-up` called on app open/resume, client `missed` block status, permanent release signing (`build.gradle.kts` + gitignored `key.properties`, keystore outside the repo), version `0.2.0+3`, `docs/RELEASE.md`, `docs/release-notes/v0.2.0.md`, GitHub release `v0.2.0`.
+
+Issue:
+"Build manually" and Plan "Add" showed "isn't available"; no month view; Settings Privacy & data rows were stubs; no edit profile; skipped sessions were never folded back into the week; missed sessions rendered as the NOW card and counted as planned; release APKs were signed with each machine's debug key.
+
+Resolution:
+Features above. Catch-up marks planned sessions that ended in the last 14 days as missed and replans once under the daily target. Release builds never fall back to the debug key. Release SHA-1 `BD:4D:7C:5A:…:99:0D` must be added as a second Android OAuth client by the teammate before Google sign-in works on `v0.2.0`.
+
+Affected:
+backend/app/modules/{profile,rescheduling}, backend/tests/integration/{test_profile_avatar_api,test_catch_up_api}.py, mobile/lib/{app,core/routing,features/{auth,goals,onboarding,plan,profile,settings,tasks,today}}, mobile/test, mobile/android/app/build.gradle.kts, mobile/pubspec.yaml, docs/{USER_JOURNEY_TEST_REPORT,RELEASE}.md, docs/release-notes/v0.2.0.md, Kairon_Deployment_Readiness_Checklist.md, HANDOFF.md
+
+## 2026-12-11 — Weekly-target compensation, integration keys, iCal import, routine step, Timetable chart, speed (`feat/weekly-compensation` → `main`)
+
+Changed:
+Goals take `weekly_target_minutes` (migration `20261211000017`). The scheduler spreads each goal's remaining weekly minutes over the waking days left in the week; anything a day can't hold moves into the rest of the same week (weekends absorb it) and, only as a last resort, into up to `max_sleep_delay_minutes` (0/30/60) past bedtime. A missed session returns its time to the week; completed/partial work reduces it. A "weekly practice" task is kept topped up so the target never runs dry. New `POST /integrations/{notion|github|youtube}/token` (pasted key, checked with the provider, stored encrypted; empty Notion body = shared demo workspace from `NOTION_API_TOKEN`) and `POST /integrations/google-calendar/ical` (read-only import from Google's secret iCal address; later syncs via the existing `/sync`). Mobile: paste-key/iCal forms in Settings, bedtime extension, onboarding step 3 "Your daily rhythm" (routines + sleep), hours/week on goals, `/plan/timetable` Gantt chart (week/month, layer filters, sleep band, now line). Splash fetches the profile during a 0.9 s animation; Today/Plan/profile keep data for 3–5 min across tab switches.
+
+Issue / Root Cause:
+Missed days silently shrank the week; Notion/GitHub OAuth can't work with the team's credentials (`invalid_client`, no GitHub app) and Google OAuth is blocked in Testing mode; `backend/.env` stored AI/YouTube/OAuth keys under names the code doesn't read; `mobile/env/prod.json` was empty; the app re-fetched on every tab switch and waited for the splash animation before its first request. API latency on Render is ~200 ms per call, so the slowness was client-side.
+
+Resolution:
+Quotas computed in `scheduling.service.build_context` (per week the window touches, prorated for a partial week), placed first by `allocator._place_weekly_quotas`, cutoff scoring uses the waking day so 00:30 counts as the evening before. Keys and the iCal URL reuse `integration_tokens` (scopes marker `token`/`ical`; never revoked through our OAuth apps). iCal fetch only from `https://calendar.google.com/calendar/ical/….ics`, no redirects, 5 MB cap; RRULE/EXDATE/RECURRENCE-ID expanded with `python-dateutil`. Env aliases appended to `backend/.env`; `prod.json` filled for Render; `NOTION_API_TOKEN` added on Render (16 vars).
+
+Affected:
+supabase/migrations/20261211000017_goal_weekly_hours.sql, backend/app/modules/{goals,onboarding,profile,scheduling,integrations}, backend/app/core/config.py, backend/pyproject.toml, backend/tests/{unit/test_weekly_compensation,unit/test_ical_import,integration/test_weekly_compensation_api,integration/test_integration_tokens_api,integration/test_google_ical_api}.py, mobile/lib/{core/routing,core/utilities/cache_for.dart,shared/widgets/segmented_tabs.dart,features/{auth,goals,onboarding,plan,profile,schedule,settings}}, mobile/test, timetable_BSE-5B.png
+
+## 2026-12-11 — Marketing website (`feat/website` → `main`, then follow-up fixes on `main`)
+
+Changed:
+- New standalone `website/` folder: Next.js 16.5 (App Router, TypeScript, `output: "export"` static site), GSAP 3 ScrollTrigger, Framer Motion 12, Lenis smooth scroll, `@gsap/react`, and three React Bits components copied from the official registry (`https://reactbits.dev/r/<Name>-TS-CSS.json`) into `src/components/reactbits/` (SplitText, ScrollReveal, Magnet). Fonts are the app's Hanken Grotesk TTFs (`mobile/assets/fonts`, OFL) loaded with `next/font/local`; logo `mobile/assets/logos/kairon_emblem.svg`, favicon/apple icon `mobile/assets/launcher/icon.png`.
+- Live at **https://getkairon.vercel.app** (Vercel project `kairon`, team `akifnaveed12s-projects`). The Vercel-assigned alias `kairon-psi.vercel.app` also points at production.
+- Page sections (all in `src/components/`): `Nav` (solid on scroll, Get the APK), `Hero` (two-line SplitText headline "Your time. / Planned intelligently.", Magnet download button, a phone with the real Today screen that rises tilted and straightens on scroll, two floating facts), `Story` (ScrollReveal statement + three "mess" scraps from the real BSE-5B week), `Chapters` (the signature: a sticky phone while six numbered chapters scroll; the active chapter swaps the real screenshot with a clip-path wipe, a terracotta rail fills with progress; on mobile the phone pins under the nav), `Loop` (dark Focus-mode band, PLAN → EXECUTE → OBSERVE → COMPARE → RECALCULATE line scrubbed by ScrollTrigger, "computed not guessed / AI only helps you get things in"), `Features` (ruled list of 8), `Demo` (phone-framed video, plays only while on screen, pause/play button), `Install` (APK button, size, Android 7.0+, Free, SHA-256 with copy button, 3 install steps, upgrade note, what's new in 0.3.0, release-notes and GitHub links), `Faq` (6 native `<details>`), `Closing` (CTA + footer).
+- Content sources: screenshots captured from the v0.3.0 release build on `emulator-5554` with the demo account `kairon-demo-bse5b@example.com` (status-bar demo mode, clock 9:41), converted to 720 px WebP with sharp: `plan`, `timetable-week`, `today`, `replan` (missed session), `timetable-month`, `integrations`. Video `public/media/kairon-demo.mp4`: one unedited 100 s `adb shell screenrecord` take (720×1600, 3 Mbit/s, 5.8 MB): cold start → welcome → Continue with email → sign in → Today → Plan week/month/upcoming → Timetable chart → Planning preferences → Goals + goal detail → Settings/integrations.
+- SEO: `metadata` (title, description, keywords from Firecrawl research of competing study-planner pages: "study planner app", "student planner Android", "adaptive study planner", "study schedule maker", "timetable planner", "reschedule missed study sessions", "weekly study plan", "self-study planner"), canonical, Open Graph + Twitter card (`public/og.png`, a 1200×630 capture of the hero), `SoftwareApplication` JSON-LD (free offer, version, download URL) and `FAQPage` JSON-LD, static `public/robots.txt`, `public/sitemap.xml`, `public/llms.txt`, semantic h1/h2/h3.
+- `PRODUCT.md` at the repo root (product truth for design tooling: users, positioning, capabilities, evidence, principles) and `.impeccable/surfaces/website.md` (Persuade-mode brief + direction contract "phone as the spine", chosen by the user on the impeccable decision page). `.impeccable/` runtime folders are self-gitignored.
+
+Issue / Root Cause:
+- First demo video showed Google Search, not Kairon: the recording started while `com.google.android.googlequicksearchbox` was the resumed activity (an earlier stray tap had left it in front) and the frames were never checked.
+- Hero phone was cut off and buttons showed through the header when scrolling: `.hero-stage` had a fixed `height: clamp(380px, 52vh, 560px)` under `.hero { overflow: clip }` while the phone is ~693 px tall, and the scrolled nav was 94 % opaque.
+- `kairon.vercel.app` and `kairon-app.vercel.app` are owned by other Vercel accounts.
+- `vercel link` auto-connected the GitHub repo with root directory `.`, so every push to `main` would trigger a failing Vercel build.
+- Detector findings: inactive chapter text 2.1:1 contrast, icon tiles on the feature list, h2 font size on the ScrollReveal heading.
+
+Resolution:
+- Video re-recorded: `pm clear com.kairon.kairon` (local session only; data stays in Supabase), `pm grant … POST_NOTIFICATIONS`, emulator autofill temporarily set to `null` (restored to `com.google.android.gms/.autofill.service.AutofillService`) so the Google Password Manager prompt can't interrupt, foreground activity asserted before recording, every frame reviewed on a 24-frame contact sheet (rendered through headless Edge) before shipping. Copy now says "A minute and a half inside Kairon … on the Android emulator".
+- `.hero` uses `overflow-x: clip`, `.hero-stage` sizes to the phone (`padding-bottom: 24px`), scrolled nav is solid `--canvas` with a soft shadow.
+- Domain: third choice `getkairon.vercel.app`, added to project `kairon` (follows production).
+- Git integration disconnected with `vercel git disconnect`; deploys are CLI-only from `website/`. `package.json` pins `engines.node` to `22.x`.
+- Inactive chapters use `--muted` (#6B5B50, 6:1), feature icons sit in flow without tiles, ScrollReveal h2 carries the font size. Remaining detector notes are intentional (cream canvas = DESIGN.md palette; FAQ is a ruled list).
+- Primary buttons use `#A85F33` (white text 4.8:1); the app accent `#C97B4A` stays for large/decorative marks.
+- Claims limited to what is true: free, Android 7.0+, source public on GitHub (no LICENSE file, so never "open source"), no user counts, ratings or testimonials, no team credits.
+
+Affected:
+website/** (src/app/{layout.tsx,page.tsx,globals.css,icon.png,apple-icon.png,fonts/*}, src/components/{Nav,Hero,Story,Chapters,Loop,Features,Demo,Install,Faq,Closing,Phone,Icons,SmoothScroll}.tsx, src/components/reactbits/*, src/lib/site.ts, public/{screens/*.webp,media/kairon-demo.mp4,og.png,kairon-emblem.svg,robots.txt,sitemap.xml,llms.txt}, next.config.ts, package.json, README.md), PRODUCT.md, .impeccable/surfaces/website.md, Kairon_Documentation/Developement_Documentation/{HANDOFF,PROGRESS}.md
+
+## 2026-12-11 — Website not updating on Vercel (fix on `main`)
+
+Issue / Root Cause:
+After the Vercel GitHub integration was reconnected, every push to `main` started a production build, but the project's Root Directory was still `.` (repo root, no `package.json` with `next`), so builds failed in 3–4 s with `NO_VERSION` ("No Next.js version detected") and Node defaulted to 26.x. The live site stayed on the last CLI deploy.
+
+Resolution:
+Project `kairon` patched with `vercel api /v9/projects/kairon -X PATCH -F rootDirectory=website -F nodeVersion=22.x` (Git Bash needs `MSYS_NO_PATHCONV=1`). Push-to-`main` deploys now build `website/`; HANDOFF §3.4/§8 updated (they described CLI-only deploys).
+
+Affected:
+Vercel project settings, Kairon_Documentation/Developement_Documentation/HANDOFF.md, context.md
+
+## 2026-12-11 — User-feedback fixes, release v0.3.1 (Hamza Ali; `d677040`, `2692e11`, `8b5986a`, `ccdbcc7` on `main`)
+
+Changed:
+- Backend `app/api/public_pages.py`: public `GET /` (home) and `GET /privacy` HTML pages (not in OpenAPI) so the Google OAuth consent screen can be published (Google needs a home page and privacy policy on an authorised domain).
+- AI vision (`ai/providers/router.py`, `base.py`, `gemini.py`, `core/config.py`): a timed-out model is not retried on the same model; per-model timeout `AI_VISION_TIMEOUT_SECONDS=60`, whole-chain budget `AI_VISION_BUDGET_SECONDS=150`; fallbacks `gemini-3.6-flash` → `gemini-3.1-flash-lite`.
+- Jobs (`jobs/domain.py`, `workers/runner.py`): AI jobs that fail now fail fast with a readable message instead of being requeued for a worker that isn't deployed.
+- Resources: new `POST /resources/import` (`resources/importer.py`, router, schemas): pasted text and bookmarks HTML import immediately; PDFs (links read directly, AI fallback) and images run as job `resources.import`; one batch insert; existing links are attached to the goal instead of duplicated.
+- Mobile: `core/networking/job_poller.dart` (waits up to 4 min for server jobs), 2 min upload send timeout in `api_client.dart`; roadmap screen ("Add roadmap" never silently disabled, buttons always re-enable, re-saving updates rather than delete/re-create); `resource_import_sheet.dart` + `resource_import_repository.dart` (Import links or bookmarks); roadmap proposal sheet recovers from save errors.
+- Release `v0.3.1` (build 5): `docs/release-notes/v0.3.1.md`, `docs/RELEASE.md` row, `mobile/pubspec.yaml` 0.3.1+5; website `site.ts`/`llms.txt` point at the new APK.
+
+Issue / Root Cause:
+v0.3.0 testers reported: timetable scan took 3–4 min (3 retries × 120 s on a slow model, then an 80–180 s fallback that misread spans); "Add roadmap" greyed out with no explanation and could stay disabled after a failed save; re-saving the roadmap deleted AI-generated stages; roadmap PDF import gave up at ~54 s; "Import links or bookmarks" was a stub.
+
+Resolution:
+As above. Scans now ~20–35 s. Tests: 252 backend (new `tests/unit/test_user_feedback_fixes.py`), 89 Flutter (new `test/features/user_feedback_fixes_test.dart`); ruff, mypy, `flutter analyze` clean. Device test not run.
+
+Affected:
+backend/app/{api/public_pages.py,main.py,core/config.py,modules/ai/providers/*,modules/jobs/domain.py,modules/resources/*,workers/runner.py}, backend/tests/unit/test_user_feedback_fixes.py, mobile/lib/{core/networking/*,features/resources/**,features/roadmaps/**,features/onboarding/**/roadmap_screen.dart,features/schedule/data/timetable_import_repository.dart}, mobile/test/**, docs/{RELEASE.md,release-notes/v0.3.1.md}, website/{src/lib/site.ts,public/llms.txt}
+
+## 2026-12-12 — Update my plan + goals fix, release v0.3.2 (Hamza Ali; `a2eb10d`, `698d136` on `main`)
+
+Changed:
+- Goals: `goals_repository.dart` tolerates a roadmap with no steps; goal detail adds "Create / Replace roadmap with AI" (text, voice, PDF, image, link; replaces the old roadmap) and "Import links".
+- Settings → **Update my plan**: Timetable (re-upload replaces previously imported classes), Daily routines & sleep, Goals & roadmaps, Rebuild my plan. Every schedule change refreshes Today, Plan and Goals.
+- Commitments: `commitment_sheet.dart`/`commitment_row.dart` edit classes and routines in place; `calendar_repository.dart` gains update.
+- Backend: `POST /timetable/import` accepts `replace=true`; `POST /timetable/imports/{id}/confirm` accepts `replace_previous: true` — old imported classes are deleted in the same transaction the new ones are saved (`timetable_import/service.py`, worker passes the flag). `calendar/service.py` lets imported timetable classes (`source="import"`, `external_id` `timetable:*`) be edited; Google events stay read-only. Both flags are opt-in, so sign-up is unchanged.
+- Release `v0.3.2` (build 6): `docs/release-notes/v0.3.2.md`, `docs/RELEASE.md`, pubspec 0.3.2+6, website `site.ts`/`llms.txt` → v0.3.2 (63.6 MB, SHA-256 `b417c502…5e83`).
+
+Issue / Root Cause:
+A roadmap saved from a description alone during sign-up has no steps, and the goals list failed to parse it ("Couldn't load your goals"). Nothing set up during onboarding (timetable, routines, roadmaps) could be changed afterwards, and imported classes were read-only.
+
+Resolution:
+As above. Tests: 252 backend, timetable + calendar integration (`tests/integration/test_timetable_import_api.py`, replace cases), 95 Flutter (new `test/features/update_plan_test.dart`, fakes extended). Not tested on a device (emulator offline). Known limits: re-uploading the identical file reuses the earlier result; replacing a roadmap drops old steps and their progress. Website "What's new" (`Install.tsx`) still lists 0.3.0 items.
+
+Affected:
+backend/app/modules/{calendar/service.py,timetable_import/*}, backend/app/workers/runner.py, backend/tests/integration/test_timetable_import_api.py, mobile/lib/features/{goals/**,onboarding/**/{routine,timetable}_screen.dart,schedule/**,settings/**}, mobile/pubspec.yaml, mobile/test/**, docs/{RELEASE.md,release-notes/v0.3.2.md}, website/{src/lib/site.ts,public/llms.txt}
+
+## 2026-12-12 — Timetable chart shows replanned sessions, release v0.3.3 (`7ff4013`, `25e0e9f`, merge `d89ef2e` on `main`)
+
+Changed:
+- `mobile/lib/features/plan/presentation/screens/timetable_chart_screen.dart`: `_visible` drops sessions with status `missed`, the same rule Plan and Today use (`DayPlan.sessions`); the unreachable "missed" bar style, icon and label were removed.
+- New widget test in `mobile/test/features/plan/timetable_chart_test.dart`: a week with a missed session and its replanned copy draws only the new one and counts 1 session. It fails on the old code.
+- Release `v0.3.3` (build 7): `mobile/pubspec.yaml` 0.3.3+7, `docs/release-notes/v0.3.3.md`, `docs/RELEASE.md` row, GitHub release https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.3 (`kairon-v0.3.3.apk`, 66.0 MB, SHA-256 `0c16def2b5fcdc30332c14631b31e83073584fbfc7aceb79562e013a08d116b2`, release key verified with `apksigner`).
+- Website: `site.ts` `RELEASE`, `public/llms.txt`, `public/sitemap.xml` lastmod → v0.3.3; `Install.tsx` "What's new" now lists the 0.3.x changes (it still described 0.3.0).
+
+Issue / Root Cause:
+Users saw "Plan updated" after changing a routine or task, but the Gantt chart (Plan → Timetable) still showed the session at its old time. Data was refreshed correctly (`refreshAfterScheduleChange` invalidates `weekPlanProvider`). The cause: when the scheduler replans, the old block stays in the database as `missed` and a new block is created. Plan and Today hide missed blocks; the chart drew them as session bars. Old slots stayed on screen and totals were inflated (demo account: 18 sessions / 16 h in the chart vs 11 / 10 h on the Plan tab).
+
+Resolution:
+Chart filters missed sessions. Verified on the Pixel 8 emulator against Render with the demo account: before, 18 sessions; after, 11 sessions · 10 h matching Plan. Moving routine "Personal time" 17:00–20:00 → 21:00–23:00 updated the chart right away (sessions moved to 15:30–19:30, totals still match). Month view OK. The APK downloaded back from the GitHub release matched the SHA-256 and was installed and checked. `flutter analyze` clean, 96 Flutter tests pass. No backend change (Render redeploy is the same code).
+
+Known (not changed): editing a repeating routine/class saves its start date as the next upcoming day, so this week's earlier days lose that routine in the chart and history (`commitment_sheet.dart` `_firstDay`). On the demo account, "Personal time" no longer shows on Mon 7 – Fri 11 Dec.
+
+Affected:
+mobile/lib/features/plan/presentation/screens/timetable_chart_screen.dart, mobile/test/features/plan/timetable_chart_test.dart, mobile/pubspec.yaml, docs/{RELEASE.md,release-notes/v0.3.3.md}, website/{src/lib/site.ts,src/components/Install.tsx,public/llms.txt,public/sitemap.xml}

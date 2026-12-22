@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:kairon/features/notifications/data/notifications_repository.dart';
 import 'package:kairon/features/personalization/data/personalization_repository.dart';
@@ -48,6 +49,15 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> deleteAccount() async {}
+
+  String? emailChangeRequestedTo;
+
+  @override
+  Future<AuthUser> updateDisplayName(String name) async =>
+      AuthUser(id: 'fake', email: signedInAs?.email ?? '', displayName: name, provider: AuthProvider.email);
+
+  @override
+  Future<void> requestEmailChange(String email) async => emailChangeRequestedTo = email;
 }
 
 /// In-memory profile that records what the app saved.
@@ -60,7 +70,7 @@ class FakeProfileRepository implements ProfileRepository {
 
   Profile get _profile => Profile(
     id: 'fake',
-    displayName: null,
+    displayName: displayName,
     domains: domains,
     onboardingCompleted: onboardingCompleted,
     preferences: preferences,
@@ -75,12 +85,30 @@ class FakeProfileRepository implements ProfileRepository {
     String? timezone,
     bool? onboardingCompleted,
     PlanningPreferences? preferences,
+    String? displayName,
   }) async {
     this.domains = domains ?? this.domains;
     this.onboardingCompleted = onboardingCompleted ?? this.onboardingCompleted;
     this.preferences = preferences ?? this.preferences;
+    this.displayName = displayName ?? this.displayName;
     return _profile;
   }
+
+  String? displayName;
+  String? avatar;
+
+  @override
+  Future<String?> avatarUrl() async => avatar;
+
+  @override
+  Future<String?> uploadAvatar(Uint8List bytes, {required String filename, required String mimeType}) async =>
+      avatar = 'https://example.test/$filename';
+
+  @override
+  Future<void> removeAvatar() async => avatar = null;
+
+  @override
+  Future<Uint8List> exportData() async => Uint8List.fromList('{"profile":{}}'.codeUnits);
 }
 
 const signedInUser = AuthUser(
@@ -105,6 +133,19 @@ class FakeCalendarRepository implements CalendarRepository {
   }) async {
     final c = Commitment(id: 'c${items.length}', title: title, startAt: startAt, endAt: endAt, weekdays: weekdays);
     items.add(c);
+    return c;
+  }
+
+  @override
+  Future<Commitment> update(
+    String id, {
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+    List<int>? weekdays,
+  }) async {
+    final c = Commitment(id: id, title: title, startAt: startAt, endAt: endAt, weekdays: weekdays);
+    items[items.indexWhere((e) => e.id == id)] = c;
     return c;
   }
 
@@ -220,6 +261,24 @@ class FakeIntegrationsRepository implements IntegrationsRepository {
 
   @override
   Future<GitHubActivity> fetchGitHubActivity({required DateTime since}) async => githubActivity;
+
+  final tokenConnects = <(String, String?)>[];
+  final icalLinks = <String>[];
+
+  @override
+  Future<void> connectWithToken(String provider, String? token) async {
+    tokenConnects.add((provider, token));
+    final connected = IntegrationStatusItem(provider: provider, status: 'connected');
+    if (provider == 'notion') notion = connected;
+    if (provider == 'github') github = connected;
+  }
+
+  @override
+  Future<GoogleSyncSummary> connectGoogleIcal(String url) async {
+    icalLinks.add(url);
+    google = const IntegrationStatusItem(provider: 'google_calendar', status: 'connected');
+    return const GoogleSyncSummary(status: 'completed', created: 3, updated: 0, deleted: 0);
+  }
 
   @override
   Future<String> connectNotion() async {
@@ -352,14 +411,13 @@ class FakePersonalizationRepository implements PersonalizationRepository {
   Future<PersonalizationState> recompute() async => state;
 
   @override
-  Future<PersonalizationState> setEnabled({required bool enabled}) async =>
-      state = PersonalizationState(
-        enabled: enabled,
-        preferredWindow: state.preferredWindow,
-        sampleCount: state.sampleCount,
-        signals: state.signals,
-        proposals: state.proposals,
-      );
+  Future<PersonalizationState> setEnabled({required bool enabled}) async => state = PersonalizationState(
+    enabled: enabled,
+    preferredWindow: state.preferredWindow,
+    sampleCount: state.sampleCount,
+    signals: state.signals,
+    proposals: state.proposals,
+  );
 
   @override
   Future<void> acceptProposal(String id) async {

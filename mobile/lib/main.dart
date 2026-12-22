@@ -10,7 +10,13 @@ import 'features/notifications/data/notifications_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  Env.ensureConfigured();
+  try {
+    Env.ensureConfigured();
+  } on StateError catch (e) {
+    // A mis-built APK: say so plainly instead of a blank crash (values are never printed).
+    runApp(_ConfigErrorApp(e.message));
+    return;
+  }
   AppTelemetry.install(dsn: Env.sentryDsn);
   await Supabase.initialize(
     url: Env.supabaseUrl,
@@ -19,5 +25,31 @@ Future<void> main() async {
   );
   runApp(
     ProviderScope(overrides: [deviceNotificationsEnabledProvider.overrideWithValue(true)], child: const KaironApp()),
+  );
+}
+
+class _ConfigErrorApp extends StatelessWidget {
+  const _ConfigErrorApp(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Kairon is not configured', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              Text(message),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }

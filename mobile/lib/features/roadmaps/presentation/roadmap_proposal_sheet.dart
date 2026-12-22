@@ -173,6 +173,13 @@ class _RoadmapProposalSheetState extends ConsumerState<_RoadmapProposalSheet> {
         _submitting = false;
         _error = e.message;
       });
+    } catch (_) {
+      // Any other failure must re-enable the buttons; a stuck "Saving roadmap…" left users unable to continue.
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = 'Couldn’t save this roadmap. Try again.';
+      });
     }
   }
 

@@ -1,9 +1,15 @@
+import asyncio
+import time
+
 from app.core.config import get_settings
 from app.core.telemetry import app_metrics
 from app.modules.ai.providers.base import AIProvider, ProviderError, StructuredResult, TranscriptResult
 from app.modules.ai.providers.gemini import GeminiProvider
 from app.modules.ai.providers.groq import GroqProvider
 from app.modules.ai.spreadsheet import SPREADSHEET_MIMES, SpreadsheetError, spreadsheet_to_text
+
+# Starting a vision call with less time than this left only burns quota: even a small image takes ~5 s.
+MIN_VISION_ATTEMPT_SECONDS = 10.0
 
 
 class ModelRouter:
@@ -20,6 +26,7 @@ class ModelRouter:
         vision_provider: AIProvider | None = None,
         vision_model: str | None = None,
         vision_fallback_models: tuple[str, ...] = (),
+        vision_budget_seconds: float | None = None,
     ) -> None:
         self._stt = stt_provider
         self._primary = primary_llm
@@ -28,6 +35,7 @@ class ModelRouter:
         self._fallback_model = fallback_model
         self._vision = vision_provider or fallback_llm
         self._vision_models = (vision_model or fallback_model, *vision_fallback_models)
+        self._vision_budget = vision_budget_seconds
 
     async def transcribe(
         self, audio: bytes, *, mime_type: str, filename: str, language: str | None = None
@@ -74,9 +82,14 @@ class ModelRouter:
             raise ProviderError("AI_PROVIDER_UNAVAILABLE", "Vision extraction is not configured.", status_code=503)
         last_err: ProviderError | None = None
         # Free-tier vision models hit 503 "high demand" often; try the next model before failing the import.
+        # The whole chain shares one time budget so a busy provider can't keep the user waiting for minutes.
+        deadline = None if self._vision_budget is None else time.monotonic() + self._vision_budget
         for model in self._vision_models:
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if remaining is not None and remaining < MIN_VISION_ATTEMPT_SECONDS:
+                break
             try:
-                return await self._vision.analyze_document(
+                call = self._vision.analyze_document(
                     data=data,
                     mime_type=mime_type,
                     system_prompt=system_prompt,
@@ -84,6 +97,10 @@ class ModelRouter:
                     model=model,
                     max_tokens=max_tokens,
                 )
+                return await (call if remaining is None else asyncio.wait_for(call, timeout=remaining))
+            except TimeoutError:
+                app_metrics.record_provider_failure("ai_vision", "AI_PROVIDER_TIMEOUT")
+                last_err = ProviderError("AI_PROVIDER_TIMEOUT", "AI service timed out. Try again.", status_code=504)
             except ProviderError as exc:
                 app_metrics.record_provider_failure("ai_vision", exc.code)
                 last_err = exc
@@ -116,6 +133,7 @@ def get_model_router() -> ModelRouter:
             api_key=s.gemini_api_key,
             timeout_seconds=s.ai_vision_timeout_seconds,
             max_retries=s.ai_max_retries,
+            retry_timeouts=False,
         )
         if s.gemini_api_key
         else None
@@ -128,4 +146,5 @@ def get_model_router() -> ModelRouter:
         fallback_model=s.ai_gemini_model,
         vision_provider=vision,
         vision_fallback_models=tuple(s.ai_gemini_vision_fallback_models),
+        vision_budget_seconds=s.ai_vision_budget_seconds,
     )

@@ -167,7 +167,13 @@ class GoalItem {
     this.queuedHint,
     this.completedDateLabel,
     this.roadmapId,
+    this.priority = 'normal',
+    this.targetDate,
+    this.weeklyTargetMinutes,
   });
+
+  /// Hours per week Kairon protects for this goal, moving missed time into the rest of the week.
+  final int? weeklyTargetMinutes;
 
   final String id;
   final String title;
@@ -192,6 +198,10 @@ class GoalItem {
 
   /// The goal's roadmap on the server (planning.md Phase 4); null until the first step or roadmap is added.
   final String? roadmapId;
+
+  /// Raw server values, for the edit sheet.
+  final String priority;
+  final DateTime? targetDate;
 
   int get percent => totalSteps == 0 ? 0 : ((completedSteps / totalSteps) * 100).round();
 
@@ -223,5 +233,14 @@ class GoalItem {
     queuedHint: queuedHint,
     completedDateLabel: completedDateLabel,
     roadmapId: roadmapId,
+    priority: priority,
+    targetDate: targetDate,
   );
 }
+
+/// Weekly-hours choices for a goal; null means no weekly target (planned from its tasks alone).
+const weeklyTargetOptions = <int?>[null, 120, 180, 300, 420, 600, 840];
+
+String weeklyTargetLabel(int? minutes) => minutes == null
+    ? 'No weekly target'
+    : '${minutes % 60 == 0 ? minutes ~/ 60 : (minutes / 60).toStringAsFixed(1)} h / week';

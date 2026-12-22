@@ -104,6 +104,9 @@ void main() {
     expect(find.byTooltip('Notifications, 1 unread'), findsOneWidget);
 
     // Settings → Reminders & updates: turn off missed sessions and enable quiet hours.
+    await tester.scrollUntilVisible(find.text('Reminders & updates'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Reminders & updates'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reminders & updates'));
     await tester.pumpAndSettle();
     expect(find.text('Missed sessions'), findsOneWidget);

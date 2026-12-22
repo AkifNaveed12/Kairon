@@ -25,7 +25,8 @@ class _FakeTimetableRepo implements TimetableImportRepository {
   bool rejected = false;
 
   @override
-  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file) async => const TimetableImportResult(
+  Future<TimetableImportResult> uploadAndExtract(PickedTimetableFile file, {bool replacePrevious = false}) async =>
+      const TimetableImportResult(
     importId: 'imp-1',
     status: 'review_required',
     events: [
@@ -52,7 +53,7 @@ class _FakeTimetableRepo implements TimetableImportRepository {
   );
 
   @override
-  Future<void> confirm(String importId, List<ExtractedClassItem> selected) async {
+  Future<void> confirm(String importId, List<ExtractedClassItem> selected, {bool replacePrevious = false}) async {
     lastConfirmed = selected;
   }
 

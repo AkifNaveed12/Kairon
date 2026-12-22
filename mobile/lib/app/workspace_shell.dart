@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -9,6 +10,9 @@ import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
 import '../core/routing/app_router.dart';
 import '../features/notifications/presentation/notifications_sheet.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/plan/data/plan_repository.dart';
+import '../features/profile/presentation/profile_avatar.dart';
 import '../shared/widgets/kairon_wordmark.dart';
 import '../shared/widgets/offline_sync_banner.dart';
 
@@ -25,13 +29,63 @@ enum WorkspaceTab {
 }
 
 /// Workspace shell (DESIGN.md §9.3): persistent 5-tab bottom bar backed by StatefulShellRoute.
-class WorkspaceShell extends StatelessWidget {
+/// On open and on return to the foreground it folds skipped sessions back into the plan (catch-up).
+class WorkspaceShell extends ConsumerStatefulWidget {
   const WorkspaceShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  ConsumerState<WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
+  static const _catchUpEvery = Duration(minutes: 10);
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onResume: _catchUp);
+  DateTime? _lastCatchUp;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // start listening
+    WidgetsBinding.instance.addPostFrameCallback((_) => _catchUp());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _catchUp() async {
+    final now = DateTime.now();
+    if (_lastCatchUp != null && now.difference(_lastCatchUp!) < _catchUpEvery) return;
+    _lastCatchUp = now;
+    final int missed;
+    try {
+      missed = await ref.read(planRepositoryProvider).catchUp();
+    } catch (_) {
+      return; // offline or server busy: the next open tries again; the plan stays readable
+    }
+    if (missed == 0 || !mounted) return;
+    ref
+      ..invalidate(todayPlanProvider)
+      ..invalidate(weekPlanProvider)
+      ..invalidate(scheduleChangesProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          missed == 1
+              ? 'A missed session was moved into the rest of your week.'
+              : '$missed missed sessions were moved into the rest of your week.',
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     final tab = WorkspaceTab.values[navigationShell.currentIndex];
     return Scaffold(
       body: Column(
@@ -121,11 +175,11 @@ class WorkspaceDetailAppBar extends StatelessWidget implements PreferredSizeWidg
   }
 }
 
-class _ProfileAvatarAction extends StatelessWidget {
+class _ProfileAvatarAction extends ConsumerWidget {
   const _ProfileAvatarAction();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.only(right: AppSpacing.md, left: AppSpacing.xs),
       child: Semantics(
@@ -133,11 +187,7 @@ class _ProfileAvatarAction extends StatelessWidget {
         label: 'Profile',
         child: InkResponse(
           onTap: () => context.go(AppRoutes.settings),
-          child: const CircleAvatar(
-            radius: 18,
-            backgroundColor: AppColors.accent,
-            child: Icon(Symbols.person, size: 20, color: AppColors.onAccent),
-          ),
+          child: ProfileAvatar(user: ref.watch(authControllerProvider), radius: 18),
         ),
       ),
     );

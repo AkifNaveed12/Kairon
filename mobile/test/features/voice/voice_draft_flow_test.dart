@@ -17,7 +17,9 @@ import '../../support/fakes.dart';
 import '../../support/fixture_goals.dart';
 
 class _FakeRecorder implements VoiceRecorder {
-  _FakeRecorder({this.allowPermission = true});
+  _FakeRecorder({this.allowPermission = true, this.silent = false});
+
+  final bool silent;
 
   bool allowPermission;
   bool started = false;
@@ -32,7 +34,10 @@ class _FakeRecorder implements VoiceRecorder {
   }
 
   @override
-  Future<Uint8List> stop() async => encodeWavPcm16(Uint8List.fromList([0, 1, 2, 3]));
+  Future<Uint8List> stop() async => encodeWavPcm16(
+    // Speech-level samples (4000) unless simulating a muted mic (pure zeros).
+    Uint8List.fromList(silent ? List.filled(3200, 0) : List.generate(3200, (i) => i.isEven ? 0xA0 : 0x0F)),
+  );
 
   @override
   Future<void> cancel() async {
@@ -45,11 +50,14 @@ class _FakeRecorder implements VoiceRecorder {
 
 class _FakeVoiceRepository implements VoiceRepository {
   String lastTranscript = '';
+  int transcribeCalls = 0;
   bool rejectedCalled = false;
 
   @override
-  Future<String> transcribe(Uint8List audioBytes, {String filename = 'voice.wav', double? durationSeconds}) async =>
-      'Start with FastAPI fundamentals, then Postgres, then deployment.';
+  Future<String> transcribe(Uint8List audioBytes, {String filename = 'voice.wav', double? durationSeconds}) async {
+    transcribeCalls++;
+    return 'Start with FastAPI fundamentals, then Postgres, then deployment.';
+  }
 
   @override
   Future<VoiceProposal> parseTranscript(String transcript, {String? goalId, String? contextHint}) async {
@@ -169,6 +177,34 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(repo.rejectedCalled, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('isSilentPcm16Wav flags muted-mic clips and passes speech', () {
+    expect(isSilentPcm16Wav(encodeWavPcm16(Uint8List(3200))), isTrue);
+    expect(isSilentPcm16Wav(encodeWavPcm16(Uint8List(0))), isTrue);
+    final faint = Uint8List.fromList(List.generate(3200, (i) => i.isEven ? 40 : 0)); // peak 40
+    expect(isSilentPcm16Wav(encodeWavPcm16(faint)), isTrue);
+    final speech = Uint8List.fromList(List.generate(3200, (i) => i.isEven ? 0xA0 : 0x0F)); // 4000
+    expect(isSilentPcm16Wav(encodeWavPcm16(speech)), isFalse);
+  });
+
+  testWidgets('a silent recording shows a microphone hint and is never uploaded', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    final repo = _FakeVoiceRepository();
+    await tester.pumpWidget(_wrapS07(recorder: _FakeRecorder(silent: true), repo: repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Voice draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start speaking'));
+    await tester.pump();
+    await tester.tap(find.text('Done speaking'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('didn’t pick up any sound'), findsOneWidget);
+    expect(find.text('Start speaking'), findsOneWidget);
+    expect(repo.transcribeCalls, 0);
     expect(tester.takeException(), isNull);
   });
 

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utilities/cache_for.dart';
 import '../../../core/networking/api_client.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/utilities/date_time_utils.dart';
@@ -34,6 +35,7 @@ class PlanningPreferences {
     this.latestWorkTime = '22:00',
     this.sleepStart = '23:00',
     this.sleepEnd = '07:00',
+    this.maxSleepDelayMinutes = 0,
   });
 
   factory PlanningPreferences.fromJson(Map<String, dynamic>? json) {
@@ -48,6 +50,7 @@ class PlanningPreferences {
       latestWorkTime: map['latest_work_time'] as String? ?? '22:00',
       sleepStart: map['sleep_start'] as String? ?? '23:00',
       sleepEnd: map['sleep_end'] as String? ?? '07:00',
+      maxSleepDelayMinutes: (map['max_sleep_delay_minutes'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -60,6 +63,9 @@ class PlanningPreferences {
   final String latestWorkTime;
   final String sleepStart;
   final String sleepEnd;
+
+  /// How far past bedtime Kairon may plan, and only to keep a weekly goal from falling short.
+  final int maxSleepDelayMinutes;
 
   int get activeDayBudgetMinutes => switch (dayMode) {
     DayMode.minimum => minimumDayMinutes,
@@ -80,6 +86,7 @@ class PlanningPreferences {
     String? latestWorkTime,
     String? sleepStart,
     String? sleepEnd,
+    int? maxSleepDelayMinutes,
   }) => PlanningPreferences(
     dayMode: dayMode ?? this.dayMode,
     minimumDayMinutes: minimumDayMinutes ?? this.minimumDayMinutes,
@@ -90,6 +97,7 @@ class PlanningPreferences {
     latestWorkTime: latestWorkTime ?? this.latestWorkTime,
     sleepStart: sleepStart ?? this.sleepStart,
     sleepEnd: sleepEnd ?? this.sleepEnd,
+    maxSleepDelayMinutes: maxSleepDelayMinutes ?? this.maxSleepDelayMinutes,
   );
 
   Map<String, dynamic> toJson() => {
@@ -102,6 +110,7 @@ class PlanningPreferences {
     'latest_work_time': latestWorkTime,
     'sleep_start': sleepStart,
     'sleep_end': sleepEnd,
+    'max_sleep_delay_minutes': maxSleepDelayMinutes,
   };
 
   static int? _parseMinutes(String hhmm) {
@@ -198,14 +207,34 @@ abstract interface class ProfileRepository {
     String? timezone,
     bool? onboardingCompleted,
     PlanningPreferences? preferences,
+    String? displayName,
   });
+
+  /// A displayable photo URL (short-lived for an uploaded photo), or null.
+  Future<String?> avatarUrl();
+
+  /// PNG/JPEG up to 5 MB; returns the new photo's URL.
+  Future<String?> uploadAvatar(Uint8List bytes, {required String filename, required String mimeType});
+  Future<void> removeAvatar();
+
+  /// Everything Kairon stores about the user, as JSON bytes.
+  Future<Uint8List> exportData();
 }
+
+final avatarUrlProvider = FutureProvider.autoDispose<String?>((ref) async {
+  try {
+    return await ref.watch(profileRepositoryProvider).avatarUrl();
+  } on Object {
+    return null; // offline: show initials
+  }
+});
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => ApiProfileRepository(ref.watch(apiClientProvider), ref.read(syncControllerProvider.notifier)),
 );
 
 final profileProvider = FutureProvider.autoDispose<Profile>((ref) {
+  ref.cacheFor(const Duration(minutes: 5));
   ref.watch(syncControllerProvider.select((s) => s.syncRevision));
   return ref.watch(profileRepositoryProvider).fetch();
 });
@@ -242,8 +271,10 @@ class ApiProfileRepository implements ProfileRepository {
     String? timezone,
     bool? onboardingCompleted,
     PlanningPreferences? preferences,
+    String? displayName,
   }) async {
     final body = {
+      'display_name': ?displayName,
       'domains': ?domains,
       'timezone': ?timezone,
       'onboarding_completed': ?onboardingCompleted,
@@ -279,6 +310,40 @@ class ApiProfileRepository implements ProfileRepository {
         }
         _sync.recordNetworkFailure();
       }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<String?> avatarUrl() => _wrap(() async {
+    final res = await _api.get<Map<String, dynamic>>('/profile/avatar');
+    return res.data!['url'] as String?;
+  });
+
+  @override
+  Future<String?> uploadAvatar(Uint8List bytes, {required String filename, required String mimeType}) =>
+      _wrap(() async {
+        final parts = mimeType.split('/');
+        final form = FormData.fromMap({
+          'file': MultipartFile.fromBytes(bytes, filename: filename, contentType: DioMediaType(parts[0], parts[1])),
+        });
+        final res = await _api.put<Map<String, dynamic>>('/profile/avatar', data: form);
+        return res.data!['url'] as String?;
+      });
+
+  @override
+  Future<void> removeAvatar() => _wrap(() => _api.delete<void>('/profile/avatar'));
+
+  @override
+  Future<Uint8List> exportData() => _wrap(() async {
+    final res = await _api.get<List<int>>('/account/export', options: Options(responseType: ResponseType.bytes));
+    return Uint8List.fromList(res.data!);
+  });
+
+  static Future<T> _wrap<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
   }

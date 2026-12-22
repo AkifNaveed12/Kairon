@@ -112,6 +112,7 @@ class TimetableConfirmIn(BaseModel):
 
     event_ids: list[str] | None = None
     events: list[ConfirmEventItem] | None = None
+    replace_previous: bool = False  # remove classes saved by earlier timetable imports first
 
 
 class TimetableConfirmOut(BaseModel):

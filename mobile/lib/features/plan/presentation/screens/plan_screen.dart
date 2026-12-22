@@ -11,23 +11,27 @@ import '../../../../app/workspace_shell.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utilities/date_time_utils.dart';
+import '../../../../shared/widgets/segmented_tabs.dart';
 import '../../../../shared/widgets/adaptive_banner.dart';
 import '../../../../shared/widgets/async_states.dart';
-import '../../../../shared/widgets/not_yet_available.dart';
+import '../../../profile/data/profile_repository.dart';
+import '../../../settings/presentation/widgets/planning_preferences_sheet.dart';
+import '../../../tasks/presentation/widgets/quick_add_sheet.dart';
 import '../../data/plan_repository.dart';
 import '../../domain/plan_models.dart';
 import '../widgets/day_strip.dart';
+import '../widgets/month_calendar.dart';
 import '../widgets/reschedule_sheet.dart';
 import '../widgets/schedule_block_card.dart';
 
 enum PlanHorizon {
   today('Today'),
   week('Week'),
+  month('Month'),
   upcoming('Upcoming');
 
   const PlanHorizon(this.label);
@@ -36,6 +40,7 @@ enum PlanHorizon {
   static PlanHorizon fromParam(String? value) => switch (value) {
     'today' => PlanHorizon.today,
     'upcoming' => PlanHorizon.upcoming,
+    'month' => PlanHorizon.month,
     _ => PlanHorizon.week,
   };
 }
@@ -139,7 +144,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     }
                   },
                 ),
-              if (block.kind == BlockKind.session && block.id != null && block.status != BlockStatus.completed)
+              if (block.kind == BlockKind.session &&
+                  block.id != null &&
+                  block.status != BlockStatus.completed &&
+                  block.status != BlockStatus.missed)
                 ListTile(
                   leading: const Icon(Symbols.edit_calendar),
                   title: const Text('Reschedule window'),
@@ -174,8 +182,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           children: [
             _Header(
               isUpcoming: isUpcoming,
-              // shortcut: Quick add sheet & Settings screen are Wave 2 (DESIGN.md §15).
-              onAction: () => showNotYetAvailable(context, isUpcoming ? 'Plan settings' : 'Quick add'),
+              onAction: () => isUpcoming
+                  ? showPlanningPreferencesSheet(
+                      context,
+                      ref,
+                      initial: ref.read(profileProvider).value?.preferences ?? const PlanningPreferences(),
+                    )
+                  : showQuickAddSheet(context),
             ),
             const SizedBox(height: AppSpacing.md),
             _SegmentedHorizon(
@@ -183,6 +196,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               onChanged: (h) => setState(() => _horizon = h),
             ),
             const SizedBox(height: AppSpacing.lg),
+            if (_horizon == PlanHorizon.month)
+              MonthCalendar(
+                dayBuilder: (day) => _DaySection(
+                  day: day,
+                  isToday: DateUtils.isSameDay(day.date, today),
+                  isTomorrow: DateUtils.isSameDay(day.date, today.add(const Duration(days: 1))),
+                  upcomingStyle: false,
+                  onBlockTap: (b) {
+                    if (b.kind == BlockKind.fixed) return;
+                    context.push(AppRoutes.taskDetailPath(b.taskId ?? b.id!, branchPrefix: AppRoutes.plan));
+                  },
+                  onBlockMore: (b) => _openBlockActions(b, null),
+                  onQuickReschedule: (b) => showBlockRescheduleSheet(context, ref, b),
+                ),
+              )
+            else
             ...planAsync.when(
               loading: () => const [_PlanSkeleton()],
               error: (_, _) => [_PlanError(onRetry: () => ref.invalidate(weekPlanProvider(_weekStart)))],
@@ -193,7 +222,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 final todayIndex = plan.days.indexWhere((d) => DateUtils.isSameDay(d.date, today));
                 final visibleDays = switch (_horizon) {
                   PlanHorizon.today => [plan.days[_selectedDay]],
-                  PlanHorizon.week => plan.days.sublist(_selectedDay),
+                  PlanHorizon.week || PlanHorizon.month => plan.days.sublist(_selectedDay),
                   PlanHorizon.upcoming => plan.days.sublist(_selectedDay),
                 };
 
@@ -381,6 +410,11 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        IconButton(
+          onPressed: () => context.push(AppRoutes.timetable),
+          tooltip: 'Timetable chart',
+          icon: const Icon(Symbols.view_timeline, size: 22),
+        ),
         if (isUpcoming)
           TextButton.icon(
             onPressed: onAction,
@@ -422,46 +456,12 @@ class _SegmentedHorizon extends StatelessWidget {
   final ValueChanged<PlanHorizon> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(color: AppColors.surfaceElevated, borderRadius: AppRadii.md),
-      child: Row(
-        children: [
-          for (final h in PlanHorizon.values)
-            Expanded(
-              child: Semantics(
-                selected: horizon == h,
-                button: true,
-                child: InkWell(
-                  onTap: () => onChanged(h),
-                  borderRadius: AppRadii.sm,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: horizon == h ? AppColors.surface : Colors.transparent,
-                      borderRadius: AppRadii.sm,
-                      boxShadow: horizon == h ? AppElevation.level2 : null,
-                    ),
-                    child: Text(
-                      h.label,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelLg.copyWith(
-                        fontWeight: horizon == h ? FontWeight.w600 : FontWeight.w500,
-                        color: horizon == h ? AppColors.textPrimary : AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SegmentedTabs<PlanHorizon>(
+    values: PlanHorizon.values,
+    selected: horizon,
+    label: (h) => h.label,
+    onChanged: onChanged,
+  );
 }
 
 class _UpcomingSummaryCard extends StatelessWidget {
@@ -682,7 +682,7 @@ class _DaySection extends StatelessWidget {
             children: [
               for (final (i, b) in day.blocks.indexed) ...[
                 if (i > 0) const SizedBox(height: AppSpacing.md),
-                if (b.kind != BlockKind.session)
+                if (b.kind != BlockKind.session || b.status == BlockStatus.missed)
                   ScheduleBlockCard(block: b)
                 else
                   _UpcomingActionBlock(

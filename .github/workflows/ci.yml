@@ -33,6 +33,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Same Flutter the app is built and released with; newer stable deprecates package:flutter/material.dart.
+          flutter-version: 3.44.1
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

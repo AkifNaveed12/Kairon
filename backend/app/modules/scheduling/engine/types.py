@@ -34,6 +34,16 @@ class LockedBlock:
 
 
 @dataclass(frozen=True)
+class WeeklyQuota:
+    """Minutes of a goal's weekly commitment still to plan inside [start, end) (the window's part of one week)."""
+
+    goal_id: UUID
+    start: datetime
+    end: datetime
+    minutes: int
+
+
+@dataclass(frozen=True)
 class PlanningContext:
     user_id: UUID
     timezone: ZoneInfo
@@ -50,6 +60,9 @@ class PlanningContext:
     personalization_enabled: bool = False
     personalization_window: str | None = None
     personalization_confidence: str | None = None
+    weekly_quotas: list[WeeklyQuota] = field(default_factory=list)
+    # Short windows right after bedtime (max_sleep_delay_minutes); used only when a weekly quota can't fit otherwise.
+    overflow_windows: list[Interval] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -85,6 +98,8 @@ def context_hash(ctx: PlanningContext) -> str:
         ),
         "free": [[s.isoformat(), e.isoformat()] for s, e in ctx.free_windows],
         "locked": [[str(b.id), b.start_at.isoformat(), b.end_at.isoformat()] for b in ctx.locked_blocks],
+        "quotas": [[str(q.goal_id), q.start.isoformat(), q.end.isoformat(), q.minutes] for q in ctx.weekly_quotas],
+        "overflow": [[s.isoformat(), e.isoformat()] for s, e in ctx.overflow_windows],
         "tasks": [
             [
                 str(t.id),

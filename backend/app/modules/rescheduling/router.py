@@ -13,6 +13,7 @@ from app.modules.rescheduling.schemas import (
     BlockCompleteIn,
     BlockMissIn,
     BlockPartialIn,
+    CatchUpOut,
     RescheduleIn,
     ScheduleBlockUpdate,
     ScheduleChangesOut,
@@ -43,6 +44,12 @@ async def reschedule_plan(
         expected_planning_version=body.expected_planning_version,
         idempotency_key=idempotency_key,
     )
+
+
+@router.post("/catch-up", response_model=CatchUpOut)
+async def catch_up(user: CurrentUser = Writes, db: AsyncSession = Db) -> CatchUpOut:
+    """Folds sessions that ended without being done (last 14 days) back into the plan; safe on every app open."""
+    return await service.catch_up_missed(db, user.id)
 
 
 @router.get("/changes")

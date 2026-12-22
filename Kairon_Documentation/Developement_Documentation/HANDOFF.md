@@ -1,6 +1,6 @@
 # HANDOFF.md — Kairon Engineering Handoff
 
-**Written:** 2026-12-05 · **Updated:** 2026-12-07 (QA pass) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** 1–29 complete (`v0.29.0` / tag `v0.1.0`) on `test`/`dev`/`main`
+**Written:** 2026-12-05 · **Updated:** 2026-12-12 (release `v0.3.3`: Timetable chart fix; Hamza's `v0.3.1` and `v0.3.2`; marketing website live at https://getkairon.vercel.app) · **Repo:** `D:\Kairon` · **GitHub:** `AkifNaveed12/Kairon` · **Phases:** backend 1–29 complete; release-readiness checklist 1–10 done, physical-device sign-off pending · **Latest release:** `v0.3.3` (build 7) · **Website:** https://getkairon.vercel.app (`website/`)
 **Purpose:** everything a new engineer or a new AI session needs to continue Kairon without the previous chat history. Read this first, then the documents in §2.
 
 ---
@@ -27,7 +27,8 @@ Non-negotiable product rules (from `idea.md`):
 | AI | Gemini (structured extraction, vision) + Groq (fast LLM, Whisper speech-to-text) |
 | Automation | n8n (triggers jobs only; no business logic) |
 | Notifications | **Supabase only — no Firebase** (in-app + local device reminders) |
-| Distribution | Private Android APK → Google Play later |
+| Distribution | Signed Android APK on GitHub Releases → Google Play later |
+| Marketing website | Next.js 16 static export + GSAP/Framer Motion/Lenis (`website/`), hosted on Vercel at https://getkairon.vercel.app |
 
 ---
 
@@ -41,6 +42,8 @@ All under `Kairon_Documentation/`.
 | `../context.md` (repo root) | **First** | Chronological change log; newest entries at the bottom |
 | `Developement_Documentation/PROGRESS.md` | **First** | What is built, what is fake, % progress |
 | `Developement_Documentation/planning.md` | **Before any backend work** | Backend-only roadmap. §8 status, §9 decisions B1–B12, §10 folder structure, §11 env/secrets, §12 auth & session design, §13 API/schema gaps, §14 per-phase rules, §15 phase list, §16–§44 phases, §46–§53 git/commit/PR/clean-code rules |
+| `../PRODUCT.md` (repo root) | Website / design-tool work | Product truth for marketing and design tools: users, positioning, capabilities, allowed claims, principles |
+| `../website/README.md` + `../.impeccable/surfaces/website.md` | Any website change | How to run/build/deploy the site; the page brief and its direction contract |
 | `Developement_Documentation/idea.md` | Product questions | Product + architecture baseline; everything else is subordinate to it |
 | `Developement_Documentation/DESIGN.md` | Any UI work | Design system v2 (tokens, components, every screen spec, Wave 2 list) |
 | `Developement_Documentation/architecture.md` | Backend design | Layers, auth, scheduler, AI, jobs, security, scaling |
@@ -68,12 +71,62 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 | Backend + Supabase (Phases 1–29) | ✅ FastAPI modular monolith (`backend/app/modules/`) + migrations (`20261203000001`–`20261205000014`) applied on dev Supabase |
 | Env templates & CI | ✅ `backend/.env.example`, `mobile/env/example.json`, `.github/workflows/ci.yml` |
 | Backend & Release roadmap | ✅ `planning.md` Phases 1–29 complete (`v0.29.0` / tag `v0.1.0`) |
+| Release-readiness checklist (Phases 1–10) | ✅ Render live, Supabase verified, OAuth handoff, integrations audit, user-journey test (Phase 8), permanent release signing (Phase 9), GitHub release `v0.2.0` (Phase 10). Open: physical-device sign-off, release Android OAuth client |
+| User-feedback fixes, `v0.3.1` (2026-12-11, Hamza) | ✅ Timetable scan 3–4 min → ~20–35 s (no retry on a timed-out vision model, 60 s per model, 150 s total budget, faster fallbacks `gemini-3.6-flash` / `gemini-3.1-flash-lite`); "Add roadmap" never silently disabled and re-saving updates instead of re-creating; roadmap import waits up to 4 min; failed AI jobs fail fast instead of being requeued to the undeployed worker; **Import links or bookmarks** works (`POST /resources/import`, job `resources.import`, `backend/app/modules/resources/importer.py`); public `/` and `/privacy` pages on the API for the Google OAuth consent screen (`backend/app/api/public_pages.py`) |
+| Update my plan + goals fix, `v0.3.2` (2026-12-12, Hamza) | ✅ Goals list no longer crashes on a roadmap with 0 steps; goal detail: Create/Replace roadmap with AI + Import links; **Settings → Update my plan** (timetable re-upload replaces old imported classes in one transaction, routines & sleep, goals, Rebuild my plan); imported timetable classes editable (`PATCH /calendar/events/{id}`), Google events stay read-only; every schedule change refreshes Today/Plan/Goals |
+| Timetable chart fix, `v0.3.3` (2026-12-12) | ✅ The Gantt chart (Plan → Timetable) hides missed sessions the scheduler already replanned, so changes show at their new time and totals match the Plan tab (`timetable_chart_screen.dart` `_visible`). App-only; tested on the emulator against Render |
+| Marketing website (2026-12-11) | ✅ `website/` live at https://getkairon.vercel.app — full details in §3.4 |
+| Weekly compensation & integrations (2026-12-11) | ✅ Hours/week per goal with same-week compensation (weekend-heavy, optional ≤ 1 h past bedtime), onboarding step "Your daily rhythm", Gantt Timetable (`/plan/timetable`), paste-a-key Notion/GitHub/YouTube + shared Notion demo workspace, read-only Google Calendar via secret iCal link, faster splash and tab switches |
+| Post-Phase-8 features (2026-12-08) | ✅ Quick add, Plan Month calendar, Edit profile (photo/name/email), Privacy/Terms/Export, Edit goal + archive, manual roadmap builder, missed-session auto catch-up (`POST /schedule/catch-up`), avatar API (`/profile/avatar`) |
 
 ### 3.2 Remaining manual / external release steps
 
-- **External / Device items (`planning.md` §43–§44):** create release keystore (NDK installed 2026-12-08) (+ Play SHA-1), provision staging/production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), and execute founding-user device testing on real phones.
+- **Release-readiness track (2026-12-08):** follow `Kairon_Documentation/Developement_Documentation/Kairon_Deployment_Readiness_Checklist.md`. Its evidence lives in `docs/`:
+  - `ARCHITECTURE_AUDIT.md`, `SERVICE_DEPENDENCY_MAP.md`, `ENVIRONMENT_VARIABLES.md`
+  - `BUG_AND_FUNCTIONALITY_AUDIT.md`, `RENDER_DEPLOYMENT.md`
+  - All 10 phases are done. Extra evidence: `USER_JOURNEY_TEST_REPORT.md` (Phase 8 + §6 follow-up fixes), `RELEASE.md` (signing, fingerprints, build, checksums), `release-notes/v0.2.0.md`.
+- **Release `v0.3.3` (2026-12-12):** https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.3 — `kairon-v0.3.3.apk`, 66.0 MB, SHA-256 `0c16def2b5fcdc30332c14631b31e83073584fbfc7aceb79562e013a08d116b2`, version `0.3.3+7`, same release key (checked with `apksigner`), updates v0.3.2 in place. Notes: `docs/release-notes/v0.3.3.md`. Fix: the Timetable chart drew a missed session's old slot next to its replanned copy. Tested on the Pixel 8 emulator against Render with the demo account (routine change → chart updates; Week/Month totals match Plan); the APK downloaded back from GitHub matched the checksum. No backend change. `gh` CLI is not installed on this PC: the release was created through the GitHub REST API using the git credential-manager token.
+- **Release `v0.3.2` (2026-12-12, by Hamza):** https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.2 — `kairon-v0.3.2.apk`, 63.6 MB, SHA-256 `b417c502fd004e860b3c43d3ad1ea3ec097b1b867392a49f623adf1d375f8e83`, version `0.3.2+6`, same release key, updates v0.3.1 in place. Notes: `docs/release-notes/v0.3.2.md`. **Not run on a device/emulator** (emulator was offline); automated only: 252 backend tests, timetable + calendar integration tests, 95 Flutter tests. New API flags (opt-in, sign-up unchanged): `POST /timetable/import?replace=true`, `POST /timetable/imports/{id}/confirm` body `replace_previous: true`. Known limits: re-uploading the identical file reuses the earlier result; replacing a roadmap drops the old steps and their progress.
+- **Release `v0.3.1` (2026-12-11, by Hamza):** https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.1 — `kairon-v0.3.1.apk`, 63.5 MB, SHA-256 `e6b9061ee9bda3986975a1ada6f6c06f41142e82320f0225595a540cc9564d4e`, version `0.3.1+5`. Notes: `docs/release-notes/v0.3.1.md`. Not run on a device; automated: 252 backend, 89 Flutter tests. New settings `AI_VISION_TIMEOUT_SECONDS` (default 60) and `AI_VISION_BUDGET_SECONDS` (150) — set them on Render to override. Known limits: curriculum links are saved, not fetched; first request after Render idles takes 30–50 s; Google Calendar sync needs the Calendar API enabled in the team's GCP project.
+- **Website follows releases:** Hamza bumps `website/src/lib/site.ts` `RELEASE` and `website/public/llms.txt` per release (commits `ccdbcc7`, `698d136`); pushes to `main` redeploy getkairon.vercel.app automatically (§3.4). The "What's new" list in `website/src/components/Install.tsx` was updated for 0.3.3 (it lists the 0.3.x changes).
+- **Release `v0.3.0` (2026-12-11, by Akif):** https://github.com/AkifNaveed12/Kairon/releases/tag/v0.3.0 — asset `kairon-v0.3.0.apk`, SHA-256 `15c2b89794a33ca96a331a25be112ac9cbc9b54d497d8e512016458321f70ee0`, version `0.3.0+4`, signed with the same release key (SHA-1 `BD:4D:…:99:0D`, verified with `apksigner`), built from `env/prod.json` (Render). Tested on the emulator: install, email sign-in, Today, Timetable against Render. Notes: `docs/release-notes/v0.3.0.md`. CI was red since 2026-12-08 because `subosito/flutter-action` took the newest stable (3.47 deprecates `package:flutter/material.dart` → 95 analyzer infos); CI now pins Flutter `3.44.1`. Upgrading Flutter means migrating to `material_ui` first.
+- **Release `v0.2.0` (2026-12-08):** https://github.com/AkifNaveed12/Kairon/releases/tag/v0.2.0 — asset `kairon-v0.2.0.apk`, SHA-256 `f3dffc14e2effb7037acbbb6212a2cd7d9229e10f2cfb95ac30651cd47fbfd08` (re-downloaded and verified). Built from `env/prod.json` (production, Render HTTPS). Tested on the emulator; published before physical-device testing at the user's request. Users of `v0.1.x` must uninstall first (old builds were debug-signed).
+- **Still open (owner):**
+  1. **Teammate (Google Cloud):** add a second Android OAuth client `Kairon Android (release)` — package `com.kairon.kairon`, SHA-1 `BD:4D:7C:5A:8F:55:80:C9:F1:9D:0F:7D:15:D3:E7:46:C6:ED:99:0D`. Keep the debug client (`CF:F3:28:6B:…:6A:EC`). Until then Google sign-in fails on `v0.2.0`; email sign-in works.
+  2. **User:** physical-device test of `v0.2.0` (Google sign-in, voice, Month view, edit profile, catch-up). Bugs → fix and ship `v0.2.1`; never replace the `v0.2.0` asset.
+  3. **User:** back up `%USERPROFILE%\.kairon\kairon-release.jks` + password from `mobile/android/key.properties` (team password manager, two places). Losing it means installed apps can never be updated.
+  4. **Team:** confirm Supabase "Secure email change" + redirect allow-list (S5/S6) so email change in Edit profile works.
+  5. **Team:** decide whether to delete the 2 leftover test accounts in the shared Supabase project (live integration suite was killed for low memory).
+  6. Still stubbed in the app: Focus options, resource Link import, review "Save as draft".
+- **Google Sign-In (K-07), root cause verified:** Google Play services returns `UNREGISTERED_ON_API_CONSOLE`. The Google Cloud project that owns `GOOGLE_WEB_CLIENT_ID` has no **Android** OAuth client for `com.kairon.kairon` + the signing SHA-1 of the build. Each dev machine's debug key and the release key must be registered. This is fixed in Google Cloud Console by the teammate who owns it, not in code.
+- **Backend URL (live):** `https://kairon-api-9inz.onrender.com` → mobile `API_BASE_URL` = `https://kairon-api-9inz.onrender.com/api/v1`. Render service `kairon-api` (`srv-dcbpb5utlv9c738740h0`), Docker, Singapore, Starter, auto-deploys from `main`, health check `/health`. Env vars set 2026-12-08: `APP_ENV=production`, `SUPABASE_URL`, `LOG_LEVEL`, `WEB_CONCURRENCY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` (transaction pooler), `TOKEN_ENCRYPTION_KEY` (same as dev), `OAUTH_STATE_SIGNING_KEY` (new), `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `GOOGLE_OAUTH_CLIENT_ID`/`_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` = `https://kairon-api-9inz.onrender.com/api/v1/integrations/google-calendar/callback` (must also be added to the GCP Web client), `SENTRY_DSN`. Not set: `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `INTERNAL_API_TOKEN` (those features return 503/404 until added). Verified: `/health` + `/ready` 200, `/docs` off, 401/404 error envelopes, authenticated profile/tasks/goals/schedule/integrations/notifications 200, YouTube search 200, profile ~0.2 s, no tracebacks or secrets in logs, recovers after restart.
+- **Render follow-ups for the teammate** (full table with steps: `docs/RENDER_DEPLOYMENT.md` §6):
+  1. Google Cloud Console → Credentials → Web OAuth client (`GOOGLE_OAUTH_CLIENT_ID`) → Authorized redirect URIs → add `https://kairon-api-9inz.onrender.com/api/v1/integrations/google-calendar/callback`.
+  2. `mobile/env/prod.json` → `API_BASE_URL` = `https://kairon-api-9inz.onrender.com/api/v1`, then verify the app on a device (doc §4 step 4).
+  3. Optional: GitHub OAuth app callback `https://kairon-api-9inz.onrender.com/api/v1/integrations/github/callback` and Notion redirect URI `https://kairon-api-9inz.onrender.com/api/v1/integrations/notion/callback`; add the matching `GITHUB_OAUTH_*` / `NOTION_OAUTH_*` keys in Render → kairon-api → Environment.
+  4. Optional: `INTERNAL_API_TOKEN` in Render (and in n8n) to enable `https://kairon-api-9inz.onrender.com/api/v1/internal/triggers/*`.
+  5. Replace the personal Gemini/Groq/YouTube/Google keys on Render with team-owned ones; add `sentry-sdk` so `SENTRY_DSN` takes effect; fix `backend/scripts/smoke_check.py` (schedule call lacks `start`/`end`).
+  6. Local `.env` keys `GEMINI`, `GROQ`, `YOUTUBE_DATA_API_V3`, `CLIENT_ID`, `CLIENT_SECRET` are not read by the code; Render uses `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`.
+- **Hosting decision:** Render web service `kairon-api`, Docker, **Singapore** (same region as Supabase `ap-southeast-1`), Starter plan, deploys from `main`. Production uses the current Supabase project, so `TOKEN_ENCRYPTION_KEY` on Render must equal the dev value.
+
+- **External / Device items (`planning.md` §43–§44):** release keystore ✅ (2026-12-08, `docs/RELEASE.md`; Play SHA-1 only if publishing to Play), provision staging/production Supabase & hosting secrets (`GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*`, `NOTION_OAUTH_*`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `YOUTUBE_API_KEY`, `SENTRY_DSN`), and execute founding-user device testing on real phones.
 
 ### 3.3 Verification state
+
+- **v0.3.3 (2026-12-12):** `flutter analyze` clean, `96` Flutter tests (new case in `test/features/plan/timetable_chart_test.dart`, fails on the old code). Emulator, production API, demo account: chart showed 18 sessions / 16 h vs Plan 11 / 10 h before the fix and 11 / 10 h after. Editing routine "Personal time" updated the chart at once. Month view OK. Website build clean, live site serves the v0.3.3 APK link.
+- **v0.3.1 / v0.3.2 (2026-12-11/12, Hamza):** `252` backend unit/security/contract/E2E tests (new `tests/unit/test_user_feedback_fixes.py`), timetable import + calendar integration tests against the real DB (`tests/integration/test_timetable_import_api.py`, +104 lines for replace), `95` Flutter tests (new `test/features/user_feedback_fixes_test.dart`, `test/features/update_plan_test.dart`); ruff, mypy, `flutter analyze` clean. Neither APK was tested on a device or emulator — `docs/RELEASE.md` marks device checks "pending".
+- **Marketing website (2026-12-11):** `npm run build` clean (TypeScript strict); impeccable detector: only intentional notes left (cream canvas = DESIGN.md, FAQ ruled list); captures at 1440×900 and 390×844 (full page) reviewed; headless Edge over CDP: chapters 1/4/6 activate and swap to `plan`/`replan`/`integrations`, video plays when scrolled into view (100.3 s) and stays paused under reduced motion; hero phone fully visible when scrolled. Live: `/`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/og.png`, `/icon.png`, video and screens return 200; canonical and `og:image` correct; the APK link returns `200`, `Content-Length: 65941973`, `attachment; filename=kairon-v0.3.0.apk`.
+- **Weekly compensation & integrations (2026-12-11, `feat/weekly-compensation`):** `225` backend unit/security/contract/E2E tests, ruff + mypy (`167` files) clean; live suites pass: weekly compensation, integration tokens, Google iCal (public PK holidays feed), catch-up, goals, rescheduling, scheduler, GitHub/Google/Notion/YouTube, weekly targets, student week (made date-independent: it assumed a Monday run). `flutter analyze` clean, `75` Flutter tests. Emulator against a local API with a seeded BSE-5B account (`kairon-demo-bse5b@example.com`, classes + dinner/parents/personal routines, sleep 01:00–07:30, bedtime extension 1 h, FastAPI 10 h/week): Fri–Sun absorb the 600 min, next week ~70 min/day after classes; Timetable week/month, bar detail sheet, filters; Notion demo workspace connect + sync; session reminders scheduled (`dumpsys alarm`). Fixed on device: 30-min bars overflowed (labels now hidden under 40 px).
+
+- **Post-Phase-8 features + release (2026-12-08, `feat/phase6-7-oauth-integrations` → `main` `1be7b2b`, tag `v0.2.0`):** `flutter analyze` clean, `72` Flutter tests (6 new in `test/features/workspace/new_features_test.dart`), `192` backend unit tests, ruff + mypy clean; `test_profile_avatar_api.py` and `test_catch_up_api.py` pass against real Supabase. Emulator: Today/Week/Month/Settings/Edit profile against a local API; found and fixed missed sessions showing as NOW (client now maps `missed`). Render redeployed from `main`; `/schedule/catch-up` and `/profile/avatar` live (401 unauthenticated). Release APK signed with the release key (`keytool -printcert` → `CN=Kairon, O=Kairon`), installs and launches on the emulator.
+
+- **Release-readiness audit (2026-12-08, `chore/production-config`):**
+  - One FastAPI service is the only thing to host. Dart ships in the APK, and Flutter talks to Supabase only for Auth and the Realtime notifications feed.
+  - `APP_ENV` is now enforced: release builds refuse `development`, and staging/production need public `https://` URLs. Unit-tested, and checked on the emulator: a release APK built with `dev.json` shows "Kairon is not configured".
+  - Release network config is HTTPS-only. LAN cleartext now lives in `src/debug` and `src/profile` (verified with `aapt2` in the built APKs), so local-API phone testing uses `flutter build apk --profile`.
+  - The Dockerfile binds `$PORT`. Production settings reject http/localhost OAuth redirect URIs.
+  - On the emulator: email session, all tabs and sign-out pass. Plan takes ~15 s because each API call takes 1.2–6.2 s from this PC (DB in Singapore).
+  - Tests: `210` backend tests and `63` Flutter tests pass; ruff, mypy and `flutter analyze` are clean.
 
 - **QA pass 2 (2026-12-08, `fix/qa-timetable-formats-scheduler`):** timetable import now takes **Excel/CSV** (cells read exactly, Groq text model, ~6 s, 12/12 classes) as well as images/PDFs (Gemini vision with model fallback on 503, 120 s timeout; 11–12/12 classes, sometimes one slot off → review stays essential). Repeating commitments > 16 h are rejected (AM/PM slips such as 11:00→04:30 starved the planner; the founding user's account still has 8 such entries to remove by hand). Founding-user week verified live (`tests/integration/test_student_week_scenario_api.py`): 2 h/day evening blocks toward 600 min, nothing in sleep/university/gym/family, missed session replanned inside the same week. Chrome E2E on the user's account: login, Today/Plan/Goals/Resources/Settings, analytics, preferences, weekly target, timetable image + xlsx review, voice (mic → Whisper → draft and typed path). Fixed a voice-sheet crash (ref read after unmount). Load: `/health` stays 200 at 100+ req/s; `/ready` cached (1 DB hit / 5 s) after a probe flood failed 89 % of checks; per-user limits split across `WEB_CONCURRENCY` workers (verified 120 reads → then 429). Authenticated endpoints average 0.8–1.5 s from this PC because the DB is in ap-southeast-1 (~350 ms per round trip) — host the API in the same region for real throughput. NDK 28.2.13676358 installed; release APK built; `MANUAL_TESTING.md` added. `205` backend unit/security/contract/E2E tests, `56` Flutter tests.
 
@@ -81,6 +134,55 @@ The docs are long. Navigate by headings (`grep -n "^# " file.md`) and read the s
 
 - **Backend (Phase 29, `v0.29.0`):** `uv run ruff check app scripts tests` clean, `uv run ruff format --check app scripts tests` (`225` files) clean, `uv run mypy app scripts/smoke_check.py` (`165` files, `0` issues), `uv run pytest -q tests/unit tests/security tests/contract tests/e2e` (`196 passed`), `uvx pip-audit` (`0` vulnerabilities), live `scripts/smoke_check.py` against `uvicorn` + Supabase (`health`, `ready`, `auth_guard`), and live Supabase cross-phase suites (`analytics`, `personalization`, `performance`, `rescheduling`, `internal_triggers`, `scheduler`, `profile`).
 - **Mobile & Web (Phase 29):** `flutter analyze` (`0` issues), `flutter test` (`55` tests passing including Phase 28 `360dp`/`412dp @ 1.3x`, reduced motion, semantics, and Retry recovery), `flutter build web --release --dart-define-from-file=env/example.json` (`Built build\web`). Android APK release build stopped at missing local `NDK 28.2.13676358` in `D:\Android\Sdk`.
+
+### 3.4 Marketing website (`website/`)
+
+**Live:** https://getkairon.vercel.app (also `kairon-psi.vercel.app`). `kairon.vercel.app` and `kairon-app.vercel.app` belong to other Vercel accounts, so `getkairon` (the user's third choice) is the public domain. Vercel project `kairon` in team `akifnaveed12s-projects` (CLI logged in as `akifnaveed12`). The site never calls the API and shares no code with `mobile/` or `backend/`; it only copies fonts and logos from `mobile/assets`.
+
+**Stack:** Next.js 16.5 App Router + TypeScript, `output: "export"` (plain static files in `out/`), `images.unoptimized`. Motion: GSAP 3 + ScrollTrigger, `@gsap/react`, Framer Motion 12, Lenis (driven by the GSAP ticker so smooth scroll and ScrollTrigger share one clock). React Bits components (SplitText, ScrollReveal, Magnet) were copied verbatim from `https://reactbits.dev/r/<Name>-TS-CSS.json` into `src/components/reactbits/` — edit them like our own code. Node 22 (`engines`). Note `website/AGENTS.md`: this Next.js version differs from older training data; read `node_modules/next/dist/docs/` before changing framework APIs.
+
+**Run / build / deploy** (from `website/`):
+
+| Task | Command |
+|---|---|
+| Install | `npm install` |
+| Dev server | `npm run dev` → http://localhost:3000 |
+| Static build | `npm run build` → `out/` (`npx serve out` to preview the real export) |
+| Deploy production | `vercel deploy --prod --yes` (uploads `website/` only; Vercel builds it) |
+
+**Deploys happen on every push to `main`** through the Vercel GitHub integration (project settings: Root Directory = `website`, Node.js 22.x, framework Next.js). Pushes that don't touch `website/` still trigger a build of the same site, which is harmless. Manual deploy: `vercel deploy --prod --yes` from `website/`. If builds fail with `NO_VERSION` ("No Next.js version detected"), the Root Directory was reset to `.`: fix it with `MSYS_NO_PATHCONV=1 vercel api /v9/projects/kairon -X PATCH -F rootDirectory=website -F nodeVersion=22.x`. `.vercel/` and `.env.local` (Vercel OIDC token) are gitignored.
+
+**Page structure** (`src/app/page.tsx` → `src/components/`):
+
+| Section | Component | Notes |
+|---|---|---|
+| Header | `Nav.tsx` | Anchor links, "Get the APK"; becomes solid `--canvas` + shadow after 8 px of scroll |
+| Hero | `Hero.tsx` | h1 = two SplitText lines; Magnet on the primary button; Framer `useScroll` straightens the tilted phone; two decorative facts (`aria-hidden`) |
+| Problem | `Story.tsx` | ScrollReveal h2 (words un-blur on scroll) + three scraps from the real BSE-5B week |
+| How it works | `Chapters.tsx` | **Signature interaction.** CSS `position: sticky` phone + six chapters; an IntersectionObserver picks the active chapter (`-48%` band desktop, `-62%/-30%` mobile); `AnimatePresence` swaps the screenshot with a clip-path wipe; progress rail via `useScroll` + spring. Edit the `chapters` array to change copy/screens |
+| Loop | `Loop.tsx` | Dark band; ScrollTrigger scrubs the line and lights steps; vertical on mobile |
+| Features | `Features.tsx` | Ruled list (not cards) — 8 items, each claim checked against the app |
+| Demo | `Demo.tsx` | `preload="none"`, plays only while ≥35 % visible, never autoplays with reduced motion, explicit Play/Pause button |
+| Install | `Install.tsx` | Values from `src/lib/site.ts` `RELEASE`; SHA-256 copy button with fallback |
+| FAQ | `Faq.tsx` | `faqs` array also feeds the `FAQPage` JSON-LD in `page.tsx` |
+| Closing + footer | `Closing.tsx` | CTA, links, "Free to use, source public on GitHub. Android only for now." |
+
+Shared: `Phone.tsx` (device frame, `--w` sets width, 9:19.5), `Icons.tsx` (hand-drawn 24 px outline icons, 1.75 stroke), `SmoothScroll.tsx`, `src/lib/site.ts` (`SITE_URL`, `REPO_URL`, `RELEASE`).
+
+**Design:** inherits DESIGN.md tokens (canvas `#FAF8F4`, surface `#FFFEFC`, espresso `#171513`, terracotta, sage only for done, dark Focus band `#171513`), Hanken Grotesk 400–700, radii 12/16, no gradients/glass/glow. Deliberate deviation: button fills and small accent text use `#A85F33` (`--accent-strong`) for AA contrast with white; `#C97B4A` stays for dots, rails and large marks. Motion grammar: one ease `cubic-bezier(0.16,1,0.3,1)`, 600–900 ms; everything respects `prefers-reduced-motion` (Lenis off, reveals render final state, video doesn't autoplay). Browser surfaces are themed (selection, focus ring, scrollbar, caret). Direction contract: `.impeccable/surfaces/website.md`.
+
+**Assets and how to recapture them:**
+- `public/screens/*.webp` (720 px): `plan`, `timetable-week`, `today`, `replan`, `timetable-month`, `integrations`. Source PNGs live in `website/assets-src/` (gitignored). Recipe: install the release APK on `emulator-5554`, sign in as the demo account, enable status-bar demo mode (`settings put global sysui_demo_allowed 1`, `am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941`), `adb exec-out screencap -p`, convert with sharp (`resize(720).webp({quality: 82})`), then exit demo mode.
+- `public/media/kairon-demo.mp4`: 100 s, 720×1600, 5.8 MB, one take with `adb shell screenrecord --size 720x1600 --bit-rate 3000000`. Before recording: `pm clear com.kairon.kairon` (signs out locally only), `pm grant com.kairon.kairon android.permission.POST_NOTIFICATIONS`, set `settings put secure autofill_service null` (restore the saved value after — default `com.google.android.gms/.autofill.service.AutofillService`), launch with `monkey -p com.kairon.kairon 1`, and **assert `dumpsys activity activities | grep topResumedActivity` shows `com.kairon.kairon`**. Always review frames before shipping (no ffmpeg on this PC; render a contact sheet by seeking the video in headless Edge).
+- `public/og.png`: 1200×630 capture of the hero. `public/kairon-emblem.svg`, `src/app/icon.png`, `src/app/apple-icon.png` come from `mobile/assets`.
+
+**SEO:** title "Kairon: adaptive study planner for Android", description, keywords, canonical `/`, OG/Twitter (`/og.png`), `SoftwareApplication` + `FAQPage` JSON-LD, `public/robots.txt` (allow all + sitemap), `public/sitemap.xml` (single URL), `public/llms.txt` (product summary, APK + checksum, feature list). All use `https://getkairon.vercel.app`; if the domain changes, update `src/lib/site.ts` and those three files.
+
+**Claims policy:** only "free", "Android 7.0+ / Android only for now", "source public on GitHub", and features the app really has. Never "open source" (the repo has no LICENSE), no user counts, ratings, testimonials, press, or team credits (not confirmed by the user).
+
+**On a new app release:** update `RELEASE` in `src/lib/site.ts` (version, date, APK URL, notes URL, size, SHA-256), the "What's new" list in `Install.tsx`, the download block in `public/llms.txt`, `lastmod` in `public/sitemap.xml`, `softwareVersion` comes from `RELEASE`; re-capture screens/video if the UI changed; `npm run build && vercel deploy --prod --yes`.
+
+**Open / nice-to-have:** onboarding and timetable-import screens aren't captured (described in text only); the video's Timetable segment opens Planning preferences instead of a bar's detail sheet (coordinate tap); the demo email `kairon-demo-bse5b@example.com` is visible in the video (password masked); no custom domain; no analytics (deliberately none).
 
 ---
 
@@ -110,13 +212,15 @@ mobile/lib/
 | `/welcome` | S02 Welcome |
 | `/auth` | S03 sign-in method (Google / email) |
 | `/auth/email` (`?mode=signup`) | Email sign-in / sign-up / forgot password |
-| `/onboarding/domains` · `/timetable` · `/goals` · `/roadmap` · `/resources` | S04–S08 (append `?edit=1` to return to Review after Continue) |
+| `/onboarding/domains` · `/timetable` · `/routine` · `/goals` · `/roadmap` · `/resources` | Onboarding steps 1–6 (append `?edit=1` to return to Review after Continue) |
 | `/onboarding/review` · `/generating` · `/plan-review` | S09–S11 |
 | `/today` (`?changed=1` = S20) | Tab 1 |
-| `/plan` (`?horizon=upcoming` = S21) | Tab 2 |
+| `/plan` (`?horizon=week\|month\|upcoming`; upcoming = S21) | Tab 2 |
+| `/plan/timetable` | Gantt chart of the week/month (layers: sessions, fixed, done, sleep) |
 | `/goals` · `/goals/:goalId` · `/goals/:goalId/steps/:stepId` | Tab 3, S14–S16 |
 | `/resources` | Tab 4 |
 | `/settings` | Tab 5 |
+| `/settings/profile` · `/settings/privacy` · `/settings/terms` | Edit profile, Privacy policy, Terms |
 | `<tab>/tasks/:taskId` | S17 inside Today/Plan/Goals |
 | `/focus/:sessionId` · `/sessions/:sessionId/summary` | S18, S19 (full screen) |
 
@@ -195,6 +299,7 @@ Out of scope: **Google Sheets** (removed), **remote push / Firebase**, shared wo
 | `INTERNAL_API_TOKEN` (n8n) | Phase 17 |
 | `NOTION_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI` | Phase 18 |
 | `YOUTUBE_API_KEY` | Phase 19 |
+| `NOTION_API_TOKEN` (shared demo workspace, internal-integration token) | 2026-12-11 |
 | `SENTRY_DSN` | Phase 25 |
 
 Everything else (log level, pool sizes, upload limits, AI budgets, model ids) is a default in `app/core/config.py` (to be written).
@@ -256,10 +361,23 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 | AI voice & timetable HTTP calls in CI | Covered by unit/integration mocks (`test_ai_voice*`, `test_timetable_import*`); live API smoke test requires keys + `user-uploads` bucket in `.env` |
 | Integrations still "not configured" after the QA pass (needs the user, not code) | **YouTube:** both Google API keys return `403 PERMISSION_DENIED` — enable *YouTube Data API v3* for the key's Cloud project (or lift the key's API restriction). **Notion:** `NOTION_API` is an *internal* integration token (`ntn_…`); OAuth needs the *public* integration's client secret → set `NOTION_OAUTH_CLIENT_ID/SECRET` and `NOTION_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/integrations/notion/callback`. **GitHub:** no OAuth app yet → set `GITHUB_OAUTH_*` (callback `…/integrations/github/callback`). **Google Calendar:** add `http://localhost:8000/api/v1/integrations/google-calendar/callback` as an authorised redirect URI on the OAuth client. Restart `uvicorn` after any `.env` change (settings are cached). |
 | Founding user's account has 8 manual commitments with AM/PM mistakes (e.g. Tue 11:00→04:30) | They block whole days, so 0 sessions get planned and timetable imports show overlaps. Remove them in the app (MANUAL_TESTING §2); new ones over 16 h are now rejected |
-| Release APK points at the dev PC's LAN IP (`192.168.0.103`) | Change `mobile/env/phone.json` + `android/app/src/main/res/xml/network_security_config.xml` if the IP changes; replace with the hosted HTTPS API at production release |
+| APKs built from `env/phone.json` point at the dev PC's LAN IP (`192.168.0.103`) | Only debug/profile builds may use it (`android/app/src/{debug,profile}/res/xml/network_security_config.xml`); release builds use `env/prod.json` (Render HTTPS). `v0.1.1` used the LAN IP; superseded by `v0.2.0` |
+| Windows Firewall has no inbound rule for TCP 8000 | Physical phones on the LAN can't reach the dev API until it is added (`MANUAL_TESTING.md` §0.2) |
+| Google Sign-In fails with `UNREGISTERED_ON_API_CONSOLE` | Register package `com.kairon.kairon` + every signing SHA-1 as Android OAuth clients in the same GCP project as the Web client ID (teammate; Phase 6 handoff) |
+| Release signing | Fixed in Phase 9: `android/app/build.gradle.kts` signs release with `android/key.properties` (gitignored) → keystore outside the repo; never falls back to debug (no `key.properties` → unsigned APK that won't install). Other machines need the keystore + `key.properties` to build releases (`docs/RELEASE.md`) |
+| Skipped/missed sessions | The app calls `POST /schedule/catch-up` on open/resume (throttled 10 min): planned sessions that ended in the last 14 days → `missed`, one replan into free slots under the daily target (soft cap + warning). `remaining_minutes` is unchanged by a miss |
+| Profile photo storage | `profiles.avatar_url` holds a provider URL or `storage:<file id>` in private bucket `user-uploads`; served as 1 h signed URLs via `GET /profile/avatar` (no schema change) |
+| Commits in this session carried a `Co-Authored-By: Claude` trailer (`3b8979b`, `d779594`, merge `1be7b2b`, already on `main`) | Breaks §7. Rewriting pushed `main` needs a force push — only with the user's approval |
 | AI model ids get retired upstream | Defaults live in `app/core/config.py` (`ai_fast_model`, `ai_gemini_model`); override with `AI_FAST_MODEL` / `AI_GEMINI_MODEL` in `.env`. A rejected model shows as `AI provider rejected request: 404 …` in the API log. |
 | `backend/.env` lines 22–31 do not parse (python-dotenv warning) | Probably a pasted multi-line `GEMINI_CURL` command; harmless but the user should delete it |
 | Teammate's agent files `.agent/`, `.agents/` and `skills-lock.json` are committed at the repo root | Tooling from the teammate; leave as is |
+| Vercel build fails with `NO_VERSION` / "No Next.js version detected" | Project Root Directory is `.` instead of `website`; patch it (command in §3.4). Happened 2026-12-11 after the Git integration was reconnected |
+| Git Bash mangles API paths (`/v9/...` → `C:/Program Files/Git/v9/...`) | Prefix with `MSYS_NO_PATHCONV=1` (also needed for `adb` device paths) |
+| Editing a repeating routine/class drops its earlier days this week | `commitment_sheet.dart` saves `start_at` as the next upcoming day, so past days of the current week lose that routine in the chart and history. Not changed in `v0.3.3`. The demo account's "Personal time" is missing Mon 7 – Fri 11 Dec 2026 because of this |
+| `kairon.vercel.app` is not ours | Owned by another Vercel account; the site is `getkairon.vercel.app` |
+| Headless Chrome/Edge reports `prefers-reduced-motion: reduce` | Website tests in headless browsers must emulate `no-preference` (CDP `Emulation.setEmulatedMedia`) or the video/animations look "broken" |
+| `adb` text taps hit headings ("Sign in" matches "Sign in with email") | Tap by coordinates: Sign in `540,1358`, Allow notifications `540,1314`, Get started `540,1846`, Continue with email `540,1600`; bottom nav y = 2253 (x 108/324/540/756/972) |
+| Emulator recordings can capture the wrong app | Assert `topResumedActivity` is `com.kairon.kairon` before `screenrecord`; Google Password Manager / notification prompts appear after `pm clear` (see §3.4) |
 
 ---
 
@@ -275,5 +393,9 @@ Still open externally before public store launch: install Android NDK `28.2.1367
 8. **Phase 13 (`a8727cc` on `main`):** private `files` & `timetable_imports` migration, decompression-bomb/PDF security checks, SHA-256 deduplication, Gemini Vision `timetable.extract` job, conflict detection, and S05 Timetable Import review sheet (`111` backend tests, `29` Flutter tests).
 9. **Phase 14 (`384157f` on `main`):** `ai_proposals` constraint extension, `POST /files`, `POST /ai/extract-roadmap` (`roadmap.extract` job, cycle/duplicate/URL sanitization, atomic confirm), `POST /ai/assistant`, and S07 AI Roadmap Proposal & Import sheet (`115` backend tests, `30` Flutter tests).
 10. **Phase 15 (`feature/google-calendar` → `test`):** `integrations` + Fernet `integration_tokens` + `calendar_export_mappings` migration, PKCE/signed `state`, `GoogleCalendarPort` cursor sync/outage/revocation isolation, idempotent export, and Settings Google Calendar UI (`89` unit + `31` Flutter tests + web build; live Auth HTTPS test awaits `*.supabase.co:443` network connectivity).
+11. **Release-readiness track (2026-12-08):** checklist Phases 1–10 — Render deploy, Supabase verification, Google OAuth handoff, integrations audit, user-journey test, then the team's bug reports (manual roadmap, Quick add, Month calendar, Edit profile, legal pages, goal edit, missed-session catch-up), permanent release signing, and GitHub release `v0.2.0`.
+12. **Release `v0.3.0` + website (2026-12-11):** weekly-target compensation, integration keys, iCal import, routine onboarding, Timetable chart; CI pinned to Flutter 3.44.1; GitHub release `v0.3.0`; marketing website `website/` deployed to https://getkairon.vercel.app (real screens, real recording, APK install section, SEO files).
+13. **Hamza's releases `v0.3.1` (2026-12-11) and `v0.3.2` (2026-12-12):** user-feedback fixes (fast timetable scan, roadmap save, link/bookmark import, OAuth consent pages), then Settings → Update my plan and the goals-list crash fix; website download bumped each time.
+14. **Release `v0.3.3` (2026-12-12):** Timetable chart no longer shows replanned (missed) sessions at their old time; website download and "What's new" updated.
 
 Details of each step: `context.md`.

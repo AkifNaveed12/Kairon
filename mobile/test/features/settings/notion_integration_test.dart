@@ -47,13 +47,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Notion'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Connect Notion'));
+    // A bad pasted token can't be submitted until it looks like one.
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Connect with token')).onPressed, isNull);
+    await tester.tap(find.text('Use the Kairon demo workspace'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Pick the pages to share'), findsOneWidget);
-
-    repo.notion = const IntegrationStatusItem(provider: 'notion', status: 'connected', externalAccountId: 'Study');
-    await tester.tap(find.text('Refresh status'));
-    await tester.pumpAndSettle();
+    expect(repo.tokenConnects.single, ('notion', null));
+    expect(find.text('Connected to the Kairon demo workspace.'), findsOneWidget);
 
     expect(find.text('Import selected'), findsOneWidget);
     await tester.tap(find.text('Graph notes'));

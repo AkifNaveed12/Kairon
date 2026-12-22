@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.public_pages import router as public_pages_router
 from app.api.v1.health import router as health_router
 from app.api.v1.router import api_router
 from app.core.config import get_settings
@@ -31,6 +32,7 @@ def create_app() -> FastAPI:
             allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "If-Match"],
         )
     app.add_middleware(RequestContextMiddleware)
+    app.include_router(public_pages_router)
     app.include_router(health_router)
     app.include_router(api_router)
     return app

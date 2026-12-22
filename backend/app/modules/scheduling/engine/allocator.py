@@ -1,13 +1,15 @@
 """Free-slot allocator with task splitting, dependency ordering, soft preferences & warnings."""
 
+import math
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.modules.availability.domain import Interval, merge, subtract
 from app.modules.personalization.domain import personalization_slot_bonus
-from app.modules.profile.preferences import PlanningPreferences
+from app.modules.profile.preferences import PlanningPreferences, waking_day
 from app.modules.scheduling.engine.scoring import slot_suitability, task_score, window_preference_bonus
 from app.modules.scheduling.engine.types import (
     PlannedPlacement,
@@ -65,6 +67,7 @@ def _best_slot(
     p_enabled: bool = False,
     p_window: str | None = None,
     p_conf: str | None = None,
+    prefer_room: bool = False,
 ) -> tuple[int, datetime, int] | None:
     """Pick `(slot_index, alloc_start, alloc_minutes)` balancing preferences, deadlines, and order."""
     needed_min = min(rem_minutes, MIN_BLOCK_MINUTES)
@@ -92,6 +95,11 @@ def _best_slot(
             else:
                 has_break = False
 
+        if prefer_room:  # not straight out of bed: start an hour after waking when the slot allows
+            settled = local_datetime(waking_day(avail_start, prefs.sleep_end_obj, tz), prefs.sleep_end_obj, tz)
+            settled += timedelta(hours=1)
+            if avail_start < settled and _minutes(settled, e) >= min(rem_minutes, target_max):
+                avail_start = settled
         avail_mins = _minutes(avail_start, e)
         if avail_mins < needed_min:
             continue
@@ -120,6 +128,8 @@ def _best_slot(
                 window_confidence=p_conf,
             )
         )
+        if prefer_room:  # a real stretch of free time (after classes, an evening) beats a sliver before the next class
+            suit += min(_minutes(s, e), 240) / 12.0
         hours_offset = (avail_start - earliest).total_seconds() / 3600.0
         rank = (suit - hours_offset * 0.25, -idx)
         if best is None or rank > (best[0], best[1]):
@@ -159,13 +169,26 @@ def schedule(ctx: PlanningContext) -> ScheduleOutput:
     task_last_end: dict[UUID, datetime] = {}
     placements: list[PlannedPlacement] = []
 
+    def place(task: TaskCandidate, pool: list[Interval], idx: int, start: datetime, mins: int, reason: str) -> None:
+        end = start + timedelta(minutes=mins)
+        _consume_slot(pool, idx, start, end)
+        remaining[task.id] -= mins
+        day = local_date(start, ctx.timezone)
+        daily_minutes[day] += mins
+        last_end_by_day[day] = max(last_end_by_day.get(day, end), end)
+        task_last_end[task.id] = max(task_last_end.get(task.id, end), end)
+        placements.append(PlannedPlacement(task.id, task.title, start, end, reason))
+
+    quota_goals = {q.goal_id for q in ctx.weekly_quotas}
+    quota_warnings = _place_weekly_quotas(ctx, slots, ordered_tasks, remaining, daily_minutes, last_end_by_day, place)
+
     if total_free_minutes > 0 and ordered_tasks:
         made_progress = True
         while made_progress and slots:
             made_progress = False
             for task in ordered_tasks:
                 rem = remaining[task.id]
-                if rem <= 0:
+                if rem <= 0 or task.goal_id in quota_goals:  # weekly-target goals are planned by their quota only
                     continue
                 deps = ctx.dependencies.get(task.id, frozenset())
                 unfinished_deps = [d for d in deps if d not in ctx.completed_task_ids and remaining.get(d, 0) > 0]
@@ -213,11 +236,82 @@ def schedule(ctx: PlanningContext) -> ScheduleOutput:
                 break
 
     placements.sort(key=lambda p: (p.start_at, str(p.task_id)))
-    unscheduled = sum(remaining.values())
-    warnings = _build_warnings(
+    # A weekly-target goal's work beyond this week's share is planned in later weeks, not "unscheduled".
+    unscheduled = sum(m for tid, m in remaining.items() if tasks_by_id[tid].goal_id not in quota_goals)
+    warnings = quota_warnings + _build_warnings(
         ctx, tasks_by_id, remaining, task_last_end, total_free_minutes, unscheduled, daily_minutes
     )
     return ScheduleOutput(placements=placements, unscheduled_minutes=unscheduled, warnings=warnings)
+
+
+def _place_weekly_quotas(
+    ctx: PlanningContext,
+    slots: list[Interval],
+    ordered_tasks: list[TaskCandidate],
+    remaining: dict[UUID, int],
+    daily_minutes: dict[date, int],
+    last_end_by_day: dict[date, datetime],
+    place: Callable[[TaskCandidate, list[Interval], int, datetime, int, str], None],
+) -> list[ScheduleWarning]:
+    """Plan each goal's weekly minutes evenly over the remaining days; shortfalls roll forward (weekends absorb them),
+    then into the short after-bedtime overflow windows. This is how missed sessions are compensated in-week."""
+    tz = ctx.timezone
+    overflow = _split_local_midnights(merge(ctx.overflow_windows), tz)
+    warnings: list[ScheduleWarning] = []
+
+    def fill(goal_tasks: list[TaskCandidate], pool: list[Interval], lo: datetime, hi: datetime, cap: int) -> int:
+        placed = 0
+        while cap - placed >= MIN_LEFTOVER_MINUTES:
+            task = next((t for t in goal_tasks if remaining[t.id] > 0), None)
+            if task is None:
+                break
+            idxs = [i for i, (s, _) in enumerate(pool) if lo <= s < hi]
+            choice = _best_slot(
+                task,
+                min(remaining[task.id], cap - placed),
+                ctx.window_start,
+                [pool[i] for i in idxs],
+                tz,
+                ctx.preferences,
+                daily_minutes,
+                last_end_by_day,
+                prefer_room=True,
+            )
+            if choice is None:
+                break
+            sub_idx, start, mins = choice
+            goal = f" for {task.goal_title}" if task.goal_title else ""
+            reason = f"Weekly target{goal}: {mins}m at {start.astimezone(tz).strftime('%H:%M')}."
+            place(task, pool, idxs[sub_idx], start, mins, reason)
+            placed += mins
+        return placed
+
+    for q in sorted(ctx.weekly_quotas, key=lambda x: (x.start, str(x.goal_id))):
+        goal_tasks = [t for t in ordered_tasks if t.goal_id == q.goal_id]
+        # Spread over waking days (wake-up to wake-up), so 00:30 counts as the evening before, as people think of it.
+        wake = ctx.preferences.sleep_end_obj
+        lo = max(q.start, ctx.window_start)
+        first, last = waking_day(lo, wake, tz), waking_day(q.end - timedelta(seconds=1), wake, tz)
+        days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+        left = q.minutes
+        for i, day in enumerate(days):
+            share = math.ceil(left / (len(days) - i))
+            day_lo = max(lo, local_datetime(day, wake, tz))
+            day_hi = min(q.end, local_datetime(day + timedelta(days=1), wake, tz))
+            left -= fill(goal_tasks, slots, day_lo, day_hi, share)
+        if left >= MIN_LEFTOVER_MINUTES:  # last day lost: any free time left this week, before touching sleep
+            left -= fill(goal_tasks, slots, lo, q.end, left)
+        if left >= MIN_LEFTOVER_MINUTES:
+            left -= fill(goal_tasks, overflow, q.start, q.end, left)
+        if left >= MIN_LEFTOVER_MINUTES:
+            title = goal_tasks[0].goal_title if goal_tasks and goal_tasks[0].goal_title else "a goal"
+            warnings.append(
+                ScheduleWarning(
+                    code="WEEKLY_TARGET_SHORT",
+                    message=f"{left} minutes of {title}'s weekly target don't fit in this week's free time.",
+                )
+            )
+    return warnings
 
 
 def _build_reason(task: TaskCandidate, minutes: int, start_at: datetime, tz: ZoneInfo) -> str:

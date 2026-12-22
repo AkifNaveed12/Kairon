@@ -1,9 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
-from pydantic import AliasChoices, Field, ValidationError, field_validator
+from pydantic import AliasChoices, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -39,9 +39,13 @@ class Settings(BaseSettings):
     ai_fast_model: str = "openai/gpt-oss-120b"
     ai_gemini_model: str = "gemini-3.5-flash"
     ai_timeout_seconds: float = 20.0
-    # Vision reads a whole timetable image; it runs in a background job, so a slow model is fine.
-    ai_vision_timeout_seconds: float = 120.0
-    ai_gemini_vision_fallback_models: list[str] = ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    # Vision reads a whole timetable/syllabus; successful calls measured 17-50 s. A timed-out model is not retried:
+    # the router moves on to the next model, and the whole chain stops after `ai_vision_budget_seconds`.
+    ai_vision_timeout_seconds: float = 60.0
+    ai_vision_budget_seconds: float = 150.0
+    # Measured on a real grid timetable: gemini-3.6-flash read every class correctly in ~21 s; flash-lite answers in
+    # ~5 s as a last resort. ("gemini-flash-latest" took 80-180 s and misread spans, so it is no longer a fallback.)
+    ai_gemini_vision_fallback_models: list[str] = ["gemini-3.6-flash", "gemini-3.1-flash-lite"]
     ai_max_retries: int = 2
     ai_daily_requests_per_user: int = 40
     ai_max_audio_bytes: int = 10 * 1024 * 1024
@@ -62,6 +66,8 @@ class Settings(BaseSettings):
     notion_oauth_redirect_uri: str = ""
     # Phase 19 YouTube Data API v3 key (server-side only; search/metadata return 503 when unset).
     youtube_api_key: str = Field(default="", repr=False)
+    # Shared Notion internal-integration token: a demo workspace any user can connect to without OAuth.
+    notion_api_token: str = Field(default="", repr=False)
     # Phase 17 n8n → /internal/* bearer token; unset disables those routes (404).
     internal_api_token: str = Field(default="", repr=False)
     # Phase 25 optional Sentry crash & error tracking DSN (never exposed to clients).
@@ -96,6 +102,21 @@ class Settings(BaseSettings):
         user, _, password = creds.partition(":")
         return f"{scheme}://{user}:{quote(unquote(password), safe='')}@{host}"
 
+    @model_validator(mode="after")
+    def _production_urls(self) -> "Settings":
+        """Production must not carry dev callbacks: a localhost/http redirect breaks OAuth on every phone."""
+        if self.app_env != "production":
+            return self
+        bad: list[str] = []
+        for name in ("google_oauth_redirect_uri", "github_oauth_redirect_uri", "notion_oauth_redirect_uri"):
+            url = getattr(self, name)
+            host = urlsplit(url).hostname or ""
+            if url and (not url.startswith("https://") or host in {"localhost", "127.0.0.1", "10.0.2.2"}):
+                bad.append(name.upper())
+        if bad:
+            raise ValueError(f"production requires public https:// values for {', '.join(bad)}")
+        return self
+
     @property
     def supabase_base(self) -> str:
         return self.supabase_url.rstrip("/")
@@ -115,5 +136,8 @@ def get_settings() -> Settings:
         return Settings()
     except ValidationError as e:
         # Report variable names only — never values.
-        names = sorted({str(err["loc"][0]).upper() for err in e.errors()})
-        raise RuntimeError(f"Missing or invalid environment variables: {', '.join(names)}") from None
+        names = sorted({str(err["loc"][0]).upper() for err in e.errors() if err["loc"]})
+        # Model-level checks have no field location; their messages name variables, never values.
+        notes = [str(err["msg"]) for err in e.errors() if not err["loc"]]
+        detail = "; ".join(([f"Missing or invalid environment variables: {', '.join(names)}"] if names else []) + notes)
+        raise RuntimeError(detail) from None

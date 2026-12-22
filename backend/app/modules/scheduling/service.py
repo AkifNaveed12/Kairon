@@ -1,24 +1,36 @@
 import time as pytime
+from collections.abc import Sequence
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.telemetry import app_metrics
-from app.modules.availability.domain import Rule, free_windows
+from app.modules.availability.domain import Interval, Rule, free_windows, merge, subtract
 from app.modules.availability.models import AvailabilityRule
 from app.modules.calendar import service as calendar_service
 from app.modules.goals.models import Goal
 from app.modules.personalization import service as personalization_service
 from app.modules.profile import service as profile_service
 from app.modules.profile.models import Profile
-from app.modules.profile.preferences import PlanningPreferences, sleep_rules_for_preferences
+from app.modules.profile.preferences import (
+    PlanningPreferences,
+    sleep_intervals_for_range,
+    sleep_rules_for_preferences,
+)
+from app.modules.progress.models import ProgressRecord
 from app.modules.scheduling.engine import allocator, validator
-from app.modules.scheduling.engine.types import LockedBlock, PlanningContext, TaskCandidate, context_hash
+from app.modules.scheduling.engine.types import (
+    LockedBlock,
+    PlanningContext,
+    TaskCandidate,
+    WeeklyQuota,
+    context_hash,
+)
 from app.modules.scheduling.models import ScheduleBlock, ScheduleChange, ScheduleRun
 from app.modules.scheduling.schemas import (
     FixedOccurrenceOut,
@@ -31,6 +43,7 @@ from app.modules.scheduling.schemas import (
     ScheduleWindowOut,
 )
 from app.modules.tasks.models import Task, TaskDependency
+from app.modules.weekly_targets.domain import monday, week_bounds
 from app.shared.ownership import get_owned
 from app.shared.time import local_date, local_datetime
 
@@ -102,24 +115,33 @@ async def build_context(
     free = free_windows(rules, [(o.start_at, o.end_at) for o in fixed], zone, first_day, last_day)
 
     protected_rows = (
-        await db.execute(
-            select(ScheduleBlock).where(
-                ScheduleBlock.user_id == user_id,
-                ScheduleBlock.start_at < window_end,
-                ScheduleBlock.end_at > window_start,
-                ScheduleBlock.status != "cancelled",
-                (
-                    ScheduleBlock.is_locked.is_(True)
-                    | (ScheduleBlock.source != "scheduler")
-                    | (ScheduleBlock.status != "planned")
-                ),
+        (
+            await db.execute(
+                select(ScheduleBlock).where(
+                    ScheduleBlock.user_id == user_id,
+                    ScheduleBlock.start_at < window_end,
+                    ScheduleBlock.end_at > window_start,
+                    ScheduleBlock.status != "cancelled",
+                    (
+                        ScheduleBlock.is_locked.is_(True)
+                        | (ScheduleBlock.source != "scheduler")
+                        | (ScheduleBlock.status != "planned")
+                    ),
+                )
             )
         )
-    ).scalars()
+        .scalars()
+        .all()
+    )
     locked_blocks = [LockedBlock(b.id, b.task_id, b.start_at, b.end_at) for b in protected_rows]
 
-    goal_titles = {g.id: g.title for g in (await db.execute(select(Goal).where(Goal.user_id == user_id))).scalars()}
+    goal_rows = (await db.execute(select(Goal).where(Goal.user_id == user_id))).scalars().all()
+    goal_titles = {g.id: g.title for g in goal_rows}
     task_rows = (await db.execute(select(Task).where(Task.user_id == user_id))).scalars().all()
+    weekly_goals = [g for g in goal_rows if g.weekly_target_minutes and g.status == "active"]
+    quotas = await _weekly_quotas(db, user_id, zone, window_start, window_end, current, weekly_goals, protected_rows)
+    if quotas:
+        task_rows = await _ensure_weekly_tasks(db, user_id, weekly_goals, quotas, task_rows)
     completed_ids = frozenset(t.id for t in task_rows if t.status == "completed")
     candidates = [
         TaskCandidate(
@@ -167,7 +189,135 @@ async def build_context(
         personalization_enabled=p_enabled,
         personalization_window=p_window,
         personalization_confidence=p_conf,
+        weekly_quotas=quotas,
+        overflow_windows=_overflow_windows(prefs, zone, window_start, window_end, current, fixed, locked_blocks)
+        if quotas
+        else [],
     )
+
+
+async def _weekly_quotas(
+    db: AsyncSession,
+    user_id: UUID,
+    tz: ZoneInfo,
+    window_start: datetime,
+    window_end: datetime,
+    now: datetime,
+    goals: list[Goal],
+    protected: Sequence[ScheduleBlock],
+) -> list[WeeklyQuota]:
+    """What is left of each goal's weekly minutes, per week the window touches.
+
+    Left = target - minutes actually worked this week - sessions the scheduler can't move (locked/manual). A missed
+    session adds nothing to "worked", so its time comes back here and is replanned over the rest of the same week.
+    """
+    if not goals:
+        return []
+    goal_ids = [g.id for g in goals]
+    task_goal = dict((await db.execute(select(Task.id, Task.goal_id).where(Task.goal_id.in_(goal_ids)))).tuples().all())
+    quotas: list[WeeklyQuota] = []
+    week = monday(local_date(window_start, tz))
+    while True:
+        ws, we = week_bounds(week, tz)
+        if ws >= window_end:
+            break
+        lo, hi = max(ws, window_start), min(we, window_end)
+        if hi > lo:
+            done = dict(
+                (
+                    await db.execute(
+                        select(ProgressRecord.goal_id, func.coalesce(func.sum(ProgressRecord.actual_minutes), 0))
+                        .where(
+                            ProgressRecord.user_id == user_id,
+                            ProgressRecord.goal_id.in_(goal_ids),
+                            ProgressRecord.status.in_(("completed", "partial")),
+                            ProgressRecord.recorded_at >= ws,
+                            ProgressRecord.recorded_at < we,
+                        )
+                        .group_by(ProgressRecord.goal_id)
+                    )
+                )
+                .tuples()
+                .all()
+            )
+            held: dict[UUID, int] = {}
+            for b in protected:
+                gid = task_goal.get(b.task_id) if b.task_id else None
+                if gid is not None and b.status == "planned" and b.end_at > lo and b.start_at < we:
+                    held[gid] = held.get(gid, 0) + int((min(b.end_at, we) - max(b.start_at, lo)).total_seconds() // 60)
+            # The window may cover only part of a week (e.g. Mon-Wed of next week): plan that share of what's left.
+            days_left = (local_date(we - timedelta(seconds=1), tz) - local_date(max(ws, now), tz)).days + 1
+            days_in = (local_date(hi - timedelta(seconds=1), tz) - local_date(lo, tz)).days + 1
+            for g in goals:
+                left = max(0, (g.weekly_target_minutes or 0) - int(done.get(g.id, 0)) - held.get(g.id, 0))
+                minutes = left * min(days_in, days_left) // max(1, days_left)
+                if minutes > 0:
+                    quotas.append(WeeklyQuota(g.id, lo, hi, minutes))
+        week += timedelta(days=7)
+    return quotas
+
+
+def _practice_title(goal: Goal) -> str:
+    return f"{goal.title} · weekly practice"[:200]
+
+
+async def _ensure_weekly_tasks(
+    db: AsyncSession, user_id: UUID, goals: list[Goal], quotas: list[WeeklyQuota], tasks: Sequence[Task]
+) -> Sequence[Task]:
+    """A goal with weekly hours always has enough open work to fill them: top up (or create) its practice task."""
+    need: dict[UUID, int] = {}
+    for q in quotas:
+        need[q.goal_id] = need.get(q.goal_id, 0) + q.minutes
+    changed = False
+    for g in goals:
+        if g.id not in need:
+            continue
+        open_tasks = [t for t in tasks if t.goal_id == g.id and t.status in {"todo", "in_progress", "paused"}]
+        short = need[g.id] - sum(t.remaining_minutes for t in open_tasks)
+        if short <= 0:
+            continue
+        practice = next((t for t in open_tasks if t.title == _practice_title(g)), None)
+        if practice is None:
+            practice = Task(
+                user_id=user_id,
+                goal_id=g.id,
+                title=_practice_title(g),
+                priority=g.priority,
+                original_estimate_minutes=0,
+                remaining_minutes=0,
+            )
+            db.add(practice)
+        practice.remaining_minutes = min(10000, practice.remaining_minutes + short)
+        practice.original_estimate_minutes = min(
+            10000, max(practice.original_estimate_minutes, practice.remaining_minutes)
+        )
+        changed = True
+    if not changed:
+        return tasks
+    await db.flush()
+    return (await db.execute(select(Task).where(Task.user_id == user_id))).scalars().all()
+
+
+def _overflow_windows(
+    prefs: PlanningPreferences,
+    tz: ZoneInfo,
+    window_start: datetime,
+    window_end: datetime,
+    now: datetime,
+    fixed: Sequence[Any],
+    locked: list[LockedBlock],
+) -> list[Interval]:
+    """The first `max_sleep_delay_minutes` of each night, minus anything fixed, for weekly targets only."""
+    delay = timedelta(minutes=prefs.max_sleep_delay_minutes)
+    if not delay:
+        return []
+    sleeps = sleep_intervals_for_range(prefs, tz, local_date(window_start, tz), local_date(window_end, tz))
+    starts = [(s, min(e, s + delay)) for s, e in sleeps]
+    busy = merge([(o.start_at, o.end_at) for o in fixed] + [(b.start_at, b.end_at) for b in locked])
+    lo = max(window_start, now)
+    return [
+        (max(s, lo), min(e, window_end)) for s, e in subtract(merge(starts), busy) if min(e, window_end) > max(s, lo)
+    ]
 
 
 async def generate_schedule(
