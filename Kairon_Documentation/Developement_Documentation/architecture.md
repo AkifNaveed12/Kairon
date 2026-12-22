@@ -3404,3 +3404,99 @@ When uncertain about an implementation decision, prefer the option that:
 The objective is not to build the most technologically complicated architecture.
 
 The objective is to build a **production-grade adaptive planning system that remains simple enough to understand and strong enough to scale.**
+
+---
+
+# 105. Visual Architecture & Viva Flow Diagrams
+
+## 105.1 Complete System & Runtime Architecture
+
+```mermaid
+flowchart TB
+    USER["User (Android / Web)"]
+    MOBILE["Flutter App (Riverpod + GoRouter + Dio + OfflineStore)"]
+    API["FastAPI Modular Monolith (:8000, Stateless API)"]
+    WORKER["Background Worker (--pool default, ai, imports, sync, notifications)"]
+    DB[("Supabase PostgreSQL (33 Tables + RLS + SKIP LOCKED jobs)")]
+    AUTH["Supabase Auth (JWKS / JWT)"]
+    STORAGE["Supabase Private Storage (user-uploads)"]
+    AI["AI Providers (Groq Whisper/LLM + Gemini Vision/JSON)"]
+    EXT["Integrations (Google Calendar, GitHub, Notion, YouTube)"]
+    N8N["n8n Automation (/internal/triggers/*)"]
+
+    USER --> MOBILE
+    MOBILE -->|"HTTPS + Bearer JWT"| API
+    MOBILE -->|"Sign-in / Session"| AUTH
+    API -->|"Verify JWKS"| AUTH
+    API -->|"Async SQLAlchemy"| DB
+    API -->|"Signed URLs"| STORAGE
+    API -->|"Enqueue Jobs"| DB
+    WORKER -->|"FOR UPDATE SKIP LOCKED + Lease Heartbeat"| DB
+    WORKER --> STORAGE
+    API -->|"Voice / Assistant"| AI
+    WORKER -->|"Timetable / Roadmap Extraction"| AI
+    WORKER -->|"Sync / Import"| EXT
+    API -->|"YouTube / OAuth"| EXT
+    N8N -->|"INTERNAL_API_TOKEN"| API
+```
+
+## 105.2 End-to-End User Flow (Onboarding to Adaptive Loop)
+
+```mermaid
+flowchart LR
+    S01["S01 Splash & Session Check"] --> S02["S02-S03 Welcome & Auth (Google / Email)"]
+    S02 -->|New user| S04["S04 Life Domains"]
+    S02 -->|Returning user| S12["Workspace: S12 Today"]
+    S04 --> S05["S05 Fixed Schedule & Timetable PDF/Image Import"]
+    S05 --> S06["S06 Goals & Deadlines"]
+    S06 --> S07["S07 Roadmap Builder / Voice / AI Stages"]
+    S07 --> S08["S08 Learning Resources"]
+    S08 --> S09["S09 Review & Confirm"]
+    S09 -->|"POST /onboarding/complete"| S10["S10 Generating (Poll GET /jobs/id)"]
+    S10 --> S11["S11 Initial Plan Review"]
+    S11 --> S12
+    S12 --> S13["S13/S21 Plan (Day, Week, Upcoming)"]
+    S12 --> S14["S14-S16 Goals -> Roadmap -> Step Detail"]
+    S14 --> S17["S17 Task Detail & Checklist"]
+    S17 -->|"Start session"| S18["S18 Dark Focus Mode Timer"]
+    S18 -->|"Finish"| S19["S19 Session Summary + Plan Diff"]
+    S13 -->|"Miss / Partial / Move / New Deadline"| RESCHED["Dynamic Rescheduler + Explanation"]
+    RESCHED -->|"S20 What Changed?"| S12
+```
+
+## 105.3 Data & Model Layering (Flutter -> FastAPI -> PostgreSQL)
+
+```mermaid
+flowchart LR
+    UI["Flutter Screens (Widgets)"] -->|"Watches Providers"| REPO["Flutter Repositories & Domain Models (*_models.dart)"]
+    REPO -->|"JSON over Dio / Cached in OfflineStore"| SCHEMA["Pydantic Schemas (schemas.py: Request/Response Validation)"]
+    SCHEMA -->|"Calls"| SVC["Module Services (service.py: Ownership + Transactions)"]
+    SVC -->|"Pure Logic / No IO"| DOM["Domain Dataclasses (domain.py, engine/types.py)"]
+    SVC -->|"Reads / Writes"| ORM["SQLAlchemy ORM Models (models.py: Mapped Tables)"]
+    ORM -->|"Mirrors"| SQL[("Supabase Migrations (33 Tables + RLS Policies)")]
+```
+
+## 105.4 Deterministic Scheduler vs AI & Dynamic Rescheduling Sequence
+
+```mermaid
+sequenceDiagram
+    participant U as Flutter Client
+    participant API as FastAPI Service
+    participant DB as PostgreSQL
+    participant AI as Gemini / Groq
+    participant W as Worker Pool
+
+    Note over U,AI: AI proposes structure; Scheduler owns the calendar
+    U->>API: Submit roadmap description or timetable file
+    API->>DB: Enqueue ai job + return job_id
+    W->>DB: Claim job (FOR UPDATE SKIP LOCKED + lease)
+    W->>AI: Extract structured JSON proposal
+    W->>DB: Validate & save AIProposal (pending review)
+    U->>API: Confirm proposal
+    API->>DB: Create Goal / RoadmapItems / Tasks atomically
+    API->>DB: Build PlanningContext (free windows - locked - fixed)
+    API->>API: Run deterministic allocator & validator
+    API->>DB: Save ScheduleRun, ScheduleBlocks, ScheduleChanges
+    U->>API: Report partial completion or missed block
+    API->>DB: Recompute affected horizon only & explain diff
+```
